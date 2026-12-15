@@ -32,15 +32,31 @@
 - Built dedicated `/boats/{slug}/customize/review` page with customer contact form, strict server-side customization normalization (`BoatCustomizationService`), concurrency-safe `BC-YYYY-000001` reference generation (`RequestReferenceGenerator`), idempotency deduplication, private asset uploads + signed URLs, confirmation page, and Dompdf summary download (`/customization-requests/{reference}/pdf`).
 - Exposed mobile-ready REST APIs (`/api/customization-assets`, `/api/customization-drafts*`, `/api/customization-requests*` and `/api/v1/*` aliases) with `X-Guest-Token`, Sanctum auth, pagination, and full Pest coverage.
 
-## Phase 06: User Roles, Mobile Auth API & Admin Dashboard
-- Add role support (`customer`, `admin`, `staff`) and role-based policies for administrative access.
-- Implement Sanctum token auth endpoints (`/api/v1/auth/login`, `/register`, `/logout`, `/me`) for Flutter mobile integration.
-- Build the `/admin/*` Inertia dashboard to manage boat models, versioned GLB assets, and review/update submitted `customization_requests` statuses (recording `customization_request_status_histories`).
+## Phase 06: Admin Dashboard and Customization Request Management *(Completed — Simplified Single-Role Admin)*
+- Uses a single administrative role (`users.role = 'admin'`, migrated safely via `2026_12_15_090000_simplify_admin_role_and_remove_rbac_tables.php`), active-account flags, and secure `AdminSeeder` + `boatcraft:create-admin` Artisan command without hardcoded passwords. All future administration modules must follow this single-role Admin architecture.
+- Built separate `/admin/login` authentication (`AdminLoginRequest`, rate-limiting, session regeneration, no public admin registration) and `EnsureActiveAdmin` middleware + Policies protecting `/admin/*` and `/api/admin/*`.
+- Created collapsible marine `AdminLayout` with dark/light mode, DB-backed admin notifications dropdown, and clean navigation (keeping unimplemented future modules hidden).
+- Built `/admin/dashboard` with real aggregate KPIs, date-range filters, Monthly Requests & Status Distribution charts, top boat models, and recent activity.
+- Built `/admin/customization-requests` (search, multi-filter, sort, pagination, formula-safe CSV export) and `/admin/customization-requests/{reference}` featuring Read-Only 3D vessel restoration with fullscreen mode, exact historical GLB version loading, stored preview downloads, PDF summary download, atomic locked status transitions, reviewer assignment, private internal notes, and immutable audit history.
+- Built `/admin/customers` (+ customer detail view preserving historical request snapshots), `/admin/users` (Admin user drawer CRUD with final active Admin protection & token revocation), `/admin/profile`, and full `/api/admin/*` + `/api/v1/admin/*` REST APIs.
 
-## Phase 07: Admin Quotations, Notifications & Extended Configurator Assets
-- Add quotation management, engineering/admin notes, accessory/material catalog management, and real email/notification triggers for status transitions.
-- Expand GLB production models with native UV unwrapping and mount points.
+## Phase 06.1: Admin Dashboard Frontend UI Development *(Completed — Single-Role Admin)*
+- Modularized `AdminLayout` into dedicated components: `AdminSidebar` (`Main Menu`: Dashboard, Customization Requests, Customers, `Boat Management` collapsible submenu with 7 visibly disabled upcoming items; `System`: System Users, Settings; collapsed-mode tooltips, mobile drawer, and bottom user avatar/name/profile/logout footer) and `AdminNavbar` (toggles, breadcrumb/page title, quick request search dialog, `ThemeToggle`, `NotificationDropdown`, `ProfileDropdown` showing authenticated Admin name/email without unnecessary role labels).
+- Upgraded `/admin/dashboard` with welcome `PageHeader` (`Welcome back, {name}`), 7 reusable `StatisticCard` KPIs (`Total Customization Requests`, `Newly Submitted Requests`, `Pending Requests`, `Approved Requests`, `Rejected Requests`, `Total Customers`, `Total Boat Models`), responsive SVG `RequestOverviewChart` (area + line chart with interactive hover tooltips), `RequestStatusChart` (interactive 6-status donut chart), `RecentRequestsTable`, `PopularBoatModels` (thumbnail cards without 3D bundles), `StatusIndicator`, `LoadingSkeleton`, and `EmptyState`.
+- Connected to live single-role Admin backend aggregates, dark/light mode persistence (`useAppearance`), and responsive breakpoints while preserving all customer-facing features cleanly.
 
-## Phase 08: Flutter Mobile App Integration & Production Hardening
-- Validate complete REST API v1 contract against Flutter mobile client requirements.
+## Phase 07: Dynamic Boat and Design Management *(Completed — Single-Role Admin)*
+- **07.1 Boat Categories**: Admin drawer CRUD (`/admin/boat-categories`), unique slug generation, safe image storage (`PublicMediaStorage`), display ordering, active/inactive toggle, and reference-safe deletion guard.
+- **07.2 Boat Models**: Admin CRUD + gallery management (`/admin/boat-models`, `/admin/boat-models/{id}`), capacity/engine compatibility fields, multi-image upload/reordering/primary selection, search/category/status filtering, and deletion guard for referenced models.
+- **07.3 3D Model Management**: Server-side binary glTF parser (`GlbInspector`) validating magic bytes, max upload/mesh/material limits, and rejecting external URIs; versioned GLB asset storage (`/admin/3d-models`, `/admin/3d-models/{id}`), `AdminGlbViewer` interactive inspector, orientation/scale settings, non-destructive version activation, and deletion guard for historical references.
+- **07.4 Customizable Parts**: Multi-mesh & material mapping (`/admin/customizable-parts`), auto-detection for prototype groups, per-part `allow_custom_hex` & `is_customizable` flags, live 3D highlight/colour testing, and automatic `customization_schema` syncing.
+- **07.5 Colour Management**: Global marine colour catalog (`/admin/colours`), per-part colour assignment pivot (`boat_part_colors`), and immutable preservation of historical HEX values in submitted requests.
+- **07.6 Design Pattern Management**: Procedural & UV-mask decorative templates (`/admin/design-patterns`), mask/preview uploads, channel configuration, compatible boat/asset assignments, and GLB UV-map validation preventing incompatible `uv_mask` assignments.
+- **07.7 Sticker Management**: Sticker library (`/admin/stickers`) with built-in SVG + custom raster image uploads, scale/rotation defaults, compatible boat assignments, and 3D hull placement support.
+- **07.8 Default Boat Configurations**: Asset-version-scoped 3D visual default editor (`/admin/default-configurations/{assetId}`) saving default colours, pattern, boat name, stickers, and initial camera preset without mutating existing customer drafts or submitted requests.
+- **07.9 Publishing & Customer Integration**: `BoatPublishingValidator` readiness checklist (category, GLB asset, part mappings, default config, design asset UV compatibility, preview media), unified `BoatConfiguratorOptionsService` driving dynamic Web Inertia configurator + new mobile APIs (`/boat-models/{slug}/default-configuration`, `/design-patterns`, `/stickers`), dynamic server validation in `BoatCustomizationService`, and `DynamicDesignSeeder`.
+
+## Phase 08: Quotations, Orders & Flutter Mobile App Integration
+- Add quotation generation, pricing rules, confirmed manufacturing orders, and customer revision submission workflows.
+- Add Sanctum mobile token auth endpoints (`/api/v1/auth/login`, `/register`, `/logout`, `/me`) and validate complete REST API v1 contract against Flutter mobile client requirements.
 - End-to-end API contract verification, scheduled pruning of expired temporary assets/drafts, load checks, and release documentation.

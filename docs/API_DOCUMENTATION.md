@@ -143,7 +143,22 @@ For `422 Unprocessable Entity` validation failures, `errors` contains a field-ke
 ### `GET /api/boat-models/{slug}/customization-options` *(and `/api/v1/boat-models/{slug}/customization-options`)*
 
 - **Auth**: Public (`throttle:catalogue-api`, 60 req/min)
-- **Description**: Returns `asset_available`, `asset`, `parts`, `default_colors`, `supported_patterns`, and `features` for initializing the web or Flutter 3D configurator. Returns `404` JSON envelope for unpublished, inactive, or missing slugs.
+- **Description**: Returns `asset_available`, `asset` (including `orientation` and `scale`), dynamic `parts` (`key`, `label`, `category`, `meshes`, `defaultColor`, `allowCustomHex`, `isCustomizable`, `allowedColors`), `default_colors`, `supported_patterns`, compatible active `design_patterns`, compatible active `stickers`, `default_configuration`, `default_camera_view`, and `features` for initializing the web or Flutter 3D configurator. Returns `404` JSON envelope for unpublished, inactive, or missing slugs.
+
+### `GET /api/boat-models/{slug}/default-configuration` *(and `/api/v1/boat-models/{slug}/default-configuration`)*
+
+- **Auth**: Public (`throttle:catalogue-api`, 60 req/min)
+- **Description**: Returns the active asset version's saved `default_camera_view` and `default_configuration` payload for initializing a first-time boat customization session cleanly.
+
+### `GET /api/boat-models/{slug}/design-patterns` *(and `/api/v1/boat-models/{slug}/design-patterns`)*
+
+- **Auth**: Public (`throttle:catalogue-api`, 60 req/min)
+- **Description**: Returns active, UV-compatible decorative `design_patterns` assigned to the boat model and its active GLB asset.
+
+### `GET /api/boat-models/{slug}/stickers` *(and `/api/v1/boat-models/{slug}/stickers`)*
+
+- **Auth**: Public (`throttle:catalogue-api`, 60 req/min)
+- **Description**: Returns active `stickers` compatible with the boat model and its active GLB asset (`code`, `name`, `category`, `image_url`, `default_scale`, `default_rotation`, `supports_color_customization`).
 
 ---
 
@@ -277,9 +292,54 @@ Persisted in `boat_customization_drafts.configuration` and `customization_reques
 
 ---
 
+## Administrative REST APIs *(Phase 06, Simplified Single-Role Admin)*
+
+All administrative endpoints are mounted under both `/api/admin/*` and `/api/v1/admin/*`, require `auth:sanctum` + active Admin account (`users.role = 'admin'` and `is_active = true`, enforced by `EnsureActiveAdmin` and Policy checks), and apply `throttle:admin-api` (`120 req/min`). Every active Admin account has equal access to all administrative modules. Customer accounts and deactivated admin accounts receive `403`. Internal notes, token hashes, password hashes, and private disk paths are never exposed on public/customer endpoints.
+
+### Dashboard
+- `GET /api/admin/dashboard` — Query params: `date_from`, `date_to`. Returns live aggregated KPIs (`stats`), `status_distribution`, `monthly_requests`, `recent_requests`, `recent_activity`, and `top_boat_models`.
+
+### Customization Requests Management
+- `GET /api/admin/customization-requests` — Paginated list supporting `search` (reference, customer name/phone, boat name, boat model), `status`, `boat_model_id`, `assigned_to` (`unassigned` or user ID), `assigned_to_me`, `date_from`, `date_to`, `sort_by`, `sort_dir`, `per_page`.
+- `GET /api/admin/customization-requests/{reference}` — Full inspection payload restoring original historical GLB `model_version` (never substitutes newer active asset if unavailable), preview/logo download URLs, allowed transitions, notes, status histories, and activity logs.
+- `PATCH /api/admin/customization-requests/{reference}/status` — Validates transitions (`Submitted -> Under Review | Cancelled`, `Under Review -> Approved | Rejected | Changes Requested | Cancelled`, `Changes Requested -> Under Review | Cancelled`; `Approved`/`Rejected`/`Cancelled` are terminal). Optional `expected_current_status` enforces optimistic concurrency; `reason` is required for `rejected`, `changes_requested`, and `cancelled`.
+- `PATCH /api/admin/customization-requests/{reference}/assignment` — Assign (`assigned_to` active Admin ID) or unassign (`null`), logging audit history.
+- `GET /api/admin/customization-requests/{reference}/history` — Returns `status_histories` and `activity_logs`.
+- `GET /api/admin/customization-requests/{reference}/notes` & `POST /api/admin/customization-requests/{reference}/notes` — Private administrative notes (`content`, 2..2000 chars).
+
+### Customers Management
+- `GET /api/admin/customers` — Paginated customers with `customization_requests_count`, `approved_requests_count`, `pending_requests_count`; supports `search`, `has_requests`, sorting.
+- `GET /api/admin/customers/{id}` — Customer details + request summary counts.
+- `PATCH /api/admin/customers/{id}` — Updates current customer contact fields without altering immutable `customer_snapshot` stored inside submitted requests.
+- `GET /api/admin/customers/{id}/customization-requests` — Paginated requests belonging to the customer.
+
+### System Users *(All Users Created Here Are Active/Inactive Admin Accounts)*
+- `GET /api/admin/users` — Paginated Admin accounts (`search`, `status`).
+- `POST /api/admin/users` — Create an Admin account (`name`, `email`, `password`, `password_confirmation`, optional `phone_number`, optional `is_active`).
+- `GET /api/admin/users/{id}` — Retrieve Admin user details without password hash.
+- `PATCH /api/admin/users/{id}` — Update Admin user details/optional password/active status (guards final active Admin; revokes tokens on password/deactivation changes).
+- `PATCH /api/admin/users/{id}/status` — Activate/deactivate Admin account (`is_active` boolean; blocks disabling self or final active Admin and revokes Sanctum tokens).
+
+### Admin Notifications
+- `GET /api/admin/notifications` — Paginated database notifications for authenticated active admin (`page`, `per_page`).
+- `PATCH /api/admin/notifications/{id}/read` — Marks single notification read and returns `unread_count`.
+- `POST /api/admin/notifications/read-all` — Marks all unread notifications read.
+
+### Dynamic Boat & Design Management *(Phase 07)*
+- **Boat Categories**: `GET|POST /api/admin/boat-categories`, `GET|PUT|PATCH|DELETE /api/admin/boat-categories/{id}`, `PATCH /api/admin/boat-categories/{id}/status` (supports image upload, unique slug generation, and reference delete guard).
+- **Boat Models & Publishing**: `GET|POST /api/admin/boat-models`, `GET|PUT|PATCH|DELETE /api/admin/boat-models/{id}`, `PATCH /api/admin/boat-models/{id}/status`, `GET /api/admin/boat-models/{id}/publish-check` (7-point readiness checklist), `PATCH /api/admin/boat-models/{id}/publish`, `POST /api/admin/boat-models/{id}/images`, `PATCH /api/admin/boat-models/{id}/images/reorder`, `DELETE /api/admin/boat-models/{id}/images/{imageId}`.
+- **3D Model Assets**: `GET|POST /api/admin/boat-model-assets` (multipart `.glb` upload validated server-side via `GlbInspector`), `GET|PUT|PATCH|DELETE /api/admin/boat-model-assets/{id}`, `PATCH /api/admin/boat-model-assets/{id}/activate` (safe version switching without overwriting historical assets).
+- **Customizable Parts**: `GET|POST /api/admin/boat-parts`, `POST /api/admin/boat-parts/seed-defaults`, `GET|PUT|PATCH|DELETE /api/admin/boat-parts/{id}`, `PATCH /api/admin/boat-parts/{id}/status`, `PATCH /api/admin/boat-parts/{id}/colors` (assign approved `Color` IDs to part & sync schema).
+- **Colour Palette**: `GET|POST /api/admin/colors`, `GET|PUT|PATCH|DELETE /api/admin/colors/{id}`, `PATCH /api/admin/colors/{id}/status`.
+- **Design Patterns**: `GET|POST /api/admin/design-patterns`, `POST /api/admin/design-patterns/import-defaults`, `GET|PUT|PATCH|DELETE /api/admin/design-patterns/{id}`, `PATCH /api/admin/design-patterns/{id}/status`, `PATCH /api/admin/design-patterns/{id}/compatibility` (validates `uv_mask` patterns require `has_uv_map` GLBs).
+- **Stickers**: `GET|POST /api/admin/stickers`, `POST /api/admin/stickers/import-defaults`, `GET|PUT|PATCH|DELETE /api/admin/stickers/{id}`, `PATCH /api/admin/stickers/{id}/status`, `PATCH /api/admin/stickers/{id}/compatibility`.
+- **Default Configurations**: `GET|PUT /api/admin/boat-model-assets/{assetId}/default-configuration` (persists asset-scoped default configuration & `default_camera_view` without modifying existing drafts or submitted requests).
+
+---
+
 ## Planned API v1 Modules (Future Phases)
 
 | Phase | Endpoint Group | Purpose |
 | --- | --- | --- |
-| Phase 06 | `/api/v1/auth/*` | Mobile login, registration, logout, token revocation, profile |
-| Phase 06+ | `/api/v1/admin/*` | Admin management for boat models, GLB assets, and request status workflow |
+| Phase 08 | `/api/v1/auth/*` | Customer mobile login, registration, logout, token revocation, profile |
+| Phase 08 | `/api/v1/admin/quotations`, `/orders` | Quotation generation, pricing rules, and confirmed manufacturing order workflow |

@@ -2,20 +2,60 @@ import { RangeControl } from '@/components/configurator/RangeControl';
 import { SideSelectorControl } from '@/components/configurator/SideSelectorControl';
 import { SwatchColorControl } from '@/components/configurator/SwatchColorControl';
 import { getStickerById, STICKER_CATALOG, STICKER_CATEGORIES } from '@/config/sticker-catalog';
-import { type PlacedStickerConfig, type StickerCatalogItem, type StickerCategoryId } from '@/types/configurator';
+import { type DynamicStickerOption, type PlacedStickerConfig, type StickerCatalogItem, type StickerCategoryId } from '@/types/configurator';
 import { Plus, Sticker, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 interface StickersSectionProps {
     stickers: readonly PlacedStickerConfig[];
-    onAddSticker: (item: StickerCatalogItem) => string;
+    dynamicStickers?: readonly DynamicStickerOption[];
+    onAddSticker: (item: StickerCatalogItem & { imageUrl?: string | null; defaultScale?: number; defaultRotation?: number }) => string;
     onUpdateSticker: (id: string, updater: (prev: PlacedStickerConfig) => PlacedStickerConfig, mergeKey?: string) => void;
     onRemoveSticker: (id: string) => void;
 }
 
-export function StickersSection({ stickers, onAddSticker, onUpdateSticker, onRemoveSticker }: StickersSectionProps) {
+type ResolvedStickerItem = StickerCatalogItem & {
+    imageUrl?: string | null;
+    defaultScale?: number;
+    defaultRotation?: number;
+    categoryLabel?: string;
+};
+
+function normalizeCategoryKey(rawCategory: string): StickerCategoryId {
+    const normalized = rawCategory.trim().toLowerCase();
+    if (normalized === 'fish') return 'fish';
+    if (normalized === 'shark') return 'shark';
+    if (normalized === 'dolphin') return 'dolphin';
+    if (normalized === 'anchor') return 'anchor';
+    if (normalized.includes('marine')) return 'marine_symbols';
+    return 'decorative';
+}
+
+export function StickersSection({ stickers, dynamicStickers, onAddSticker, onUpdateSticker, onRemoveSticker }: StickersSectionProps) {
     const [activeCategory, setActiveCategory] = useState<StickerCategoryId | 'all'>('all');
     const [selectedStickerInstanceId, setSelectedStickerInstanceId] = useState<string | null>(stickers[0]?.id ?? null);
+
+    const resolvedCatalog = useMemo<ResolvedStickerItem[]>(() => {
+        if (!dynamicStickers || dynamicStickers.length === 0) {
+            return STICKER_CATALOG.map((item) => ({ ...item }));
+        }
+
+        return dynamicStickers.map((dyn) => {
+            const builtIn = getStickerById(dyn.code);
+            return {
+                id: dyn.code,
+                category: normalizeCategoryKey(dyn.category),
+                categoryLabel: dyn.category,
+                name: dyn.name,
+                viewBox: builtIn?.viewBox ?? '0 0 120 120',
+                defaultColor: builtIn?.defaultColor ?? '#FFFFFF',
+                svgMarkup: builtIn?.svgMarkup ?? '',
+                imageUrl: dyn.image_url ?? null,
+                defaultScale: dyn.default_scale,
+                defaultRotation: dyn.default_rotation,
+            };
+        });
+    }, [dynamicStickers]);
 
     useEffect(() => {
         if (stickers.length === 0) {
@@ -27,11 +67,11 @@ export function StickersSection({ stickers, onAddSticker, onUpdateSticker, onRem
         }
     }, [selectedStickerInstanceId, stickers]);
 
-    const filteredCatalog = activeCategory === 'all' ? STICKER_CATALOG : STICKER_CATALOG.filter((item) => item.category === activeCategory);
+    const filteredCatalog = activeCategory === 'all' ? resolvedCatalog : resolvedCatalog.filter((item) => item.category === activeCategory);
 
     const activeSticker = stickers.find((s) => s.id === selectedStickerInstanceId) ?? null;
 
-    const handleAdd = (item: StickerCatalogItem) => {
+    const handleAdd = (item: ResolvedStickerItem) => {
         const createdId = onAddSticker(item);
         setSelectedStickerInstanceId(createdId);
     };
@@ -76,14 +116,18 @@ export function StickersSection({ stickers, onAddSticker, onUpdateSticker, onRem
                         className="group flex flex-col items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-2 text-center transition hover:border-sky-400 hover:bg-sky-50/40 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-500 dark:hover:bg-sky-950/30"
                     >
                         <div className="relative flex size-12 items-center justify-center rounded-lg bg-slate-900 p-1.5 text-white">
-                            <svg
-                                viewBox={item.viewBox}
-                                className="size-full"
-                                style={{ color: item.defaultColor }}
-                                dangerouslySetInnerHTML={{
-                                    __html: item.svgMarkup,
-                                }}
-                            />
+                            {item.imageUrl ? (
+                                <img src={item.imageUrl} alt={item.name} className="size-full object-contain" />
+                            ) : (
+                                <svg
+                                    viewBox={item.viewBox}
+                                    className="size-full"
+                                    style={{ color: item.defaultColor }}
+                                    dangerouslySetInnerHTML={{
+                                        __html: item.svgMarkup,
+                                    }}
+                                />
+                            )}
                             <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-sky-500 text-white opacity-0 shadow-xs transition group-hover:opacity-100">
                                 <Plus className="size-2.5" />
                             </span>
@@ -106,7 +150,7 @@ export function StickersSection({ stickers, onAddSticker, onUpdateSticker, onRem
                 ) : (
                     <div className="space-y-1.5">
                         {stickers.map((placed) => {
-                            const catalogItem = getStickerById(placed.stickerId);
+                            const catalogItem = getStickerById(placed.stickerId) ?? resolvedCatalog.find((r) => r.id === placed.stickerId);
                             const isSelected = placed.id === activeSticker?.id;
 
                             return (
@@ -123,18 +167,28 @@ export function StickersSection({ stickers, onAddSticker, onUpdateSticker, onRem
                                         onClick={() => setSelectedStickerInstanceId(placed.id)}
                                         className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                                     >
-                                        {catalogItem && (
+                                        {(placed.imageUrl || catalogItem) && (
                                             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 p-1">
-                                                <svg
-                                                    viewBox={catalogItem.viewBox}
-                                                    className="size-full"
-                                                    style={{
-                                                        color: placed.color,
-                                                    }}
-                                                    dangerouslySetInnerHTML={{
-                                                        __html: catalogItem.svgMarkup,
-                                                    }}
-                                                />
+                                                {placed.imageUrl ? (
+                                                    <img
+                                                        src={placed.imageUrl}
+                                                        alt={catalogItem?.name ?? placed.stickerId}
+                                                        className="size-full object-contain"
+                                                    />
+                                                ) : (
+                                                    catalogItem && (
+                                                        <svg
+                                                            viewBox={catalogItem.viewBox}
+                                                            className="size-full"
+                                                            style={{
+                                                                color: placed.color,
+                                                            }}
+                                                            dangerouslySetInnerHTML={{
+                                                                __html: catalogItem.svgMarkup,
+                                                            }}
+                                                        />
+                                                    )
+                                                )}
                                             </span>
                                         )}
                                         <div className="min-w-0">

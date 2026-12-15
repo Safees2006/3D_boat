@@ -17,13 +17,14 @@ const HULL_ASPECT_CORRECTION_X = 0.5;
 
 const stickerImageCache = new Map<string, Promise<HTMLImageElement>>();
 
-export function getCachedStickerImage(stickerId: string, color: string): Promise<HTMLImageElement | null> {
+export function getCachedStickerImage(stickerId: string, color: string, customImageUrl?: string | null): Promise<HTMLImageElement | null> {
     const item = getStickerById(stickerId);
-    if (!item) {
+    const sourceUrl = customImageUrl || (item ? buildStickerSvgDataUrl(item, color) : null);
+    if (!sourceUrl) {
         return Promise.resolve(null);
     }
 
-    const cacheKey = `${stickerId}:${color.toUpperCase()}`;
+    const cacheKey = `${stickerId}:${color.toUpperCase()}:${customImageUrl ?? ''}`;
     const existing = stickerImageCache.get(cacheKey);
     if (existing) {
         return existing;
@@ -31,12 +32,13 @@ export function getCachedStickerImage(stickerId: string, color: string): Promise
 
     const promise = new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image();
+        img.crossOrigin = 'anonymous';
         img.onload = () => resolve(img);
         img.onerror = (err) => {
             stickerImageCache.delete(cacheKey);
             reject(err);
         };
-        img.src = buildStickerSvgDataUrl(item, color);
+        img.src = sourceUrl;
     });
 
     stickerImageCache.set(cacheKey, promise);
@@ -373,8 +375,8 @@ export function renderHullGraphicsTexture(options: HullGraphicsTextureOptions): 
                 continue;
             }
 
-            const cacheKey = `${sticker.stickerId}:${sticker.color.toUpperCase()}`;
-            const img = options.stickerImages.get(cacheKey);
+            const cacheKey = `${sticker.stickerId}:${sticker.color.toUpperCase()}:${sticker.imageUrl ?? ''}`;
+            const img = options.stickerImages.get(cacheKey) ?? options.stickerImages.get(`${sticker.stickerId}:${sticker.color.toUpperCase()}`);
             if (!img) {
                 continue;
             }

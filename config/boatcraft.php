@@ -25,5 +25,20 @@ return [
     'max_preview_size_kb' => 8192,
     'max_image_dimension_px' => 4096,
     'min_image_dimension_px' => 16,
+    'max_glb_size_kb' => (int) env('BOATCRAFT_MAX_GLB_SIZE_KB', 25600),
+    'max_glb_meshes' => 256,
+    'max_glb_materials' => 128,
     'asset_storage_disk' => 'local',
+
+    /*
+    |--------------------------------------------------------------------------
+    | Initial Admin Seed Configuration (No hardcoded fallback secret)
+    |--------------------------------------------------------------------------
+    */
+    'admin' => [
+        'name' => env('BOATCRAFT_ADMIN_NAME', 'BoatCraft Admin'),
+        'email' => env('BOATCRAFT_ADMIN_EMAIL'),
+        'password' => env('BOATCRAFT_ADMIN_PASSWORD'),
+        'phone_number' => env('BOATCRAFT_ADMIN_PHONE'),
+    ],
 ];

@@ -1,6 +1,12 @@
 import { SwatchColorControl } from '@/components/configurator/SwatchColorControl';
 import { DESIGN_PATTERNS } from '@/config/design-patterns';
-import { type BoatPartColors, type BoatPartKey, type DesignPatternId } from '@/types/configurator';
+import {
+    type BoatPartColors,
+    type BoatPartKey,
+    type DesignPatternId,
+    type DynamicBoatPartOption,
+    type DynamicDesignPatternOption,
+} from '@/types/configurator';
 import { Check, Layers } from 'lucide-react';
 import { useState } from 'react';
 
@@ -8,6 +14,8 @@ interface DesignPatternSectionProps {
     patternId: DesignPatternId;
     colors: BoatPartColors;
     supportedPatterns?: DesignPatternId[];
+    dynamicPatterns?: readonly DynamicDesignPatternOption[];
+    dynamicParts?: readonly DynamicBoatPartOption[];
     onSelectPattern: (patternId: DesignPatternId) => void;
     onChangePatternColor: (partKey: BoatPartKey, hex: string) => void;
 }
@@ -91,11 +99,35 @@ function PatternThumbnail({
     );
 }
 
-export function DesignPatternSection({ patternId, colors, supportedPatterns, onSelectPattern, onChangePatternColor }: DesignPatternSectionProps) {
+export function DesignPatternSection({
+    patternId,
+    colors,
+    supportedPatterns,
+    dynamicPatterns,
+    dynamicParts,
+    onSelectPattern,
+    onChangePatternColor,
+}: DesignPatternSectionProps) {
     const [activeSlot, setActiveSlot] = useState<DesignColorSlot>('Design_01');
     const availablePatterns =
-        supportedPatterns && supportedPatterns.length > 0 ? DESIGN_PATTERNS.filter((p) => supportedPatterns.includes(p.id)) : DESIGN_PATTERNS;
+        dynamicPatterns && dynamicPatterns.length > 0
+            ? dynamicPatterns.map((dp) => {
+                  const builtIn = DESIGN_PATTERNS.find((b) => b.id === dp.code);
+                  return {
+                      id: dp.code,
+                      name: dp.name,
+                      description: dp.description || builtIn?.description || 'Custom hull design pattern.',
+                      usesMeshStripes: builtIn?.usesMeshStripes ?? dp.code !== 'plain',
+                      previewImageUrl: dp.preview_image_url ?? null,
+                  };
+              })
+            : (supportedPatterns && supportedPatterns.length > 0
+                  ? DESIGN_PATTERNS.filter((p) => supportedPatterns.includes(p.id))
+                  : DESIGN_PATTERNS
+              ).map((p) => ({ ...p, previewImageUrl: null as string | null }));
+
     const selectedPattern = availablePatterns.find((p) => p.id === patternId) ?? availablePatterns[0] ?? DESIGN_PATTERNS[0];
+    const activeSlotPart = dynamicParts?.find((p) => p.key === activeSlot);
 
     return (
         <div className="space-y-4">
@@ -123,13 +155,21 @@ export function DesignPatternSection({ patternId, colors, supportedPatterns, onS
                                         : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
                                 }`}
                             >
-                                <PatternThumbnail
-                                    patternId={pattern.id}
-                                    hullColor={colors.Hull_Main}
-                                    primaryColor={colors.Design_01}
-                                    secondaryColor={colors.Design_02}
-                                    accentColor={colors.Design_03}
-                                />
+                                {pattern.previewImageUrl ? (
+                                    <img
+                                        src={pattern.previewImageUrl}
+                                        alt={pattern.name}
+                                        className="h-12 w-full rounded-lg border border-slate-200/80 object-cover dark:border-slate-700"
+                                    />
+                                ) : (
+                                    <PatternThumbnail
+                                        patternId={pattern.id}
+                                        hullColor={colors.Hull_Main}
+                                        primaryColor={colors.Design_01}
+                                        secondaryColor={colors.Design_02}
+                                        accentColor={colors.Design_03}
+                                    />
+                                )}
                                 <div className="flex items-center justify-between gap-1">
                                     <span className="truncate text-xs font-semibold text-slate-900 dark:text-white">{pattern.name}</span>
                                     {isSelected && (
@@ -177,6 +217,8 @@ export function DesignPatternSection({ patternId, colors, supportedPatterns, onS
                     <SwatchColorControl
                         label={`${DESIGN_COLOR_SLOTS.find((s) => s.key === activeSlot)?.label} Design Colour`}
                         value={colors[activeSlot]}
+                        swatches={activeSlotPart?.allowedColors}
+                        allowCustomHex={activeSlotPart?.allowCustomHex ?? true}
                         onChange={(hex) => onChangePatternColor(activeSlot, hex)}
                         compact
                     />

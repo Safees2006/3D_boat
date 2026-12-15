@@ -59,14 +59,35 @@ function BoatConfiguratorWorkspace({ boatModel, restoredDraft = null, draftError
         () => ({
             ...DEFAULT_FISHING_BOAT_COLORS,
             ...boatModel.defaultColors,
+            ...(boatModel.defaultConfiguration?.colors ?? {}),
         }),
-        [boatModel.defaultColors],
+        [boatModel.defaultColors, boatModel.defaultConfiguration],
     );
 
-    const initialPatternId: DesignPatternId =
-        boatModel.supportedPatterns && boatModel.supportedPatterns.length > 0 && !boatModel.supportedPatterns.includes(DEFAULT_DESIGN_PATTERN_ID)
+    const initialPatternId: DesignPatternId = useMemo(() => {
+        const defaultPattern = boatModel.defaultConfiguration?.designPattern?.patternId;
+        if (defaultPattern && (!boatModel.supportedPatterns?.length || boatModel.supportedPatterns.includes(defaultPattern))) {
+            return defaultPattern;
+        }
+        return boatModel.supportedPatterns &&
+            boatModel.supportedPatterns.length > 0 &&
+            !boatModel.supportedPatterns.includes(DEFAULT_DESIGN_PATTERN_ID)
             ? boatModel.supportedPatterns[0]
             : DEFAULT_DESIGN_PATTERN_ID;
+    }, [boatModel.defaultConfiguration, boatModel.supportedPatterns]);
+
+    const initialBoatName = useMemo<BoatNameConfig>(
+        () => ({
+            ...DEFAULT_BOAT_NAME_CONFIG,
+            ...(boatModel.defaultConfiguration?.boatName ?? {}),
+        }),
+        [boatModel.defaultConfiguration],
+    );
+
+    const initialStickers = useMemo<PlacedStickerConfig[]>(
+        () => (Array.isArray(boatModel.defaultConfiguration?.stickers) ? boatModel.defaultConfiguration.stickers : []),
+        [boatModel.defaultConfiguration],
+    );
 
     const sessionWorking = useMemo(() => (restoredDraft ? null : loadWorkingConfigFromSession(boatModel.slug)), [boatModel.slug, restoredDraft]);
 
@@ -81,12 +102,12 @@ function BoatConfiguratorWorkspace({ boatModel, restoredDraft = null, draftError
         return {
             colors: initialColors,
             patternId: initialPatternId,
-            boatName: DEFAULT_BOAT_NAME_CONFIG,
-            stickers: [],
+            boatName: initialBoatName,
+            stickers: initialStickers,
             customLogo: null,
             logoPreviewKey: null,
         };
-    }, [initialColors, initialPatternId, restoredDraft, sessionWorking]);
+    }, [initialBoatName, initialColors, initialPatternId, initialStickers, restoredDraft, sessionWorking]);
 
     const { state, canUndo, canRedo, applyUpdate, undo, redo } = useCustomizationHistory<BoatCustomizationState>(initialState);
 
@@ -393,18 +414,19 @@ function BoatConfiguratorWorkspace({ boatModel, restoredDraft = null, draftError
     );
 
     const handleAddSticker = useCallback(
-        (item: StickerCatalogItem): string => {
+        (item: StickerCatalogItem & { imageUrl?: string | null; defaultScale?: number; defaultRotation?: number }): string => {
             const instanceId = `stk-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
             const offsetIndex = state.stickers.length % 5;
 
             const newSticker: PlacedStickerConfig = {
                 id: instanceId,
                 stickerId: item.id,
+                imageUrl: item.imageUrl ?? null,
                 color: item.defaultColor,
                 positionX: 30 + offsetIndex * 11,
                 positionY: 48,
-                size: 46,
-                rotation: 0,
+                size: Math.min(95, Math.max(15, Math.round(46 * (item.defaultScale ?? 1)))),
+                rotation: item.defaultRotation ?? 0,
                 side: 'both',
             };
 
@@ -509,12 +531,12 @@ function BoatConfiguratorWorkspace({ boatModel, restoredDraft = null, draftError
                 case 'boat_name':
                     return {
                         ...prev,
-                        boatName: DEFAULT_BOAT_NAME_CONFIG,
+                        boatName: initialBoatName,
                     };
                 case 'stickers':
                     return {
                         ...prev,
-                        stickers: [],
+                        stickers: initialStickers,
                     };
                 case 'logo':
                     setRestoredLogoPreviewUrl(null);
@@ -526,20 +548,20 @@ function BoatConfiguratorWorkspace({ boatModel, restoredDraft = null, draftError
             }
         });
         touchUpdatedAt();
-    }, [activeSection, applyUpdate, initialColors, initialPatternId, touchUpdatedAt]);
+    }, [activeSection, applyUpdate, initialBoatName, initialColors, initialPatternId, initialStickers, touchUpdatedAt]);
 
     const handleResetAll = useCallback(() => {
         setRestoredLogoPreviewUrl(null);
         applyUpdate(() => ({
             colors: initialColors,
             patternId: initialPatternId,
-            boatName: DEFAULT_BOAT_NAME_CONFIG,
-            stickers: [],
+            boatName: initialBoatName,
+            stickers: initialStickers,
             customLogo: null,
             logoPreviewKey: null,
         }));
         touchUpdatedAt();
-    }, [applyUpdate, initialColors, initialPatternId, touchUpdatedAt]);
+    }, [applyUpdate, initialBoatName, initialColors, initialPatternId, initialStickers, touchUpdatedAt]);
 
     const canResetCurrentSection = useMemo(() => {
         switch (activeSection) {
@@ -555,22 +577,22 @@ function BoatConfiguratorWorkspace({ boatModel, restoredDraft = null, draftError
                     state.colors.Design_03 !== initialColors.Design_03
                 );
             case 'boat_name':
-                return JSON.stringify(state.boatName) !== JSON.stringify(DEFAULT_BOAT_NAME_CONFIG);
+                return JSON.stringify(state.boatName) !== JSON.stringify(initialBoatName);
             case 'stickers':
-                return state.stickers.length > 0;
+                return JSON.stringify(state.stickers) !== JSON.stringify(initialStickers);
             case 'logo':
                 return state.customLogo !== null;
         }
-    }, [activeSection, initialColors, initialPatternId, state]);
+    }, [activeSection, initialBoatName, initialColors, initialPatternId, initialStickers, state]);
 
     const hasCustomChanges = useMemo(
         () =>
             (Object.keys(initialColors) as BoatPartKey[]).some((key) => state.colors[key] !== initialColors[key]) ||
             state.patternId !== initialPatternId ||
-            JSON.stringify(state.boatName) !== JSON.stringify(DEFAULT_BOAT_NAME_CONFIG) ||
-            state.stickers.length > 0 ||
+            JSON.stringify(state.boatName) !== JSON.stringify(initialBoatName) ||
+            JSON.stringify(state.stickers) !== JSON.stringify(initialStickers) ||
             state.customLogo !== null,
-        [initialColors, initialPatternId, state],
+        [initialBoatName, initialColors, initialPatternId, initialStickers, state],
     );
 
     const activeLogoPreview = state.logoPreviewKey ? (logoPreviewsRef.current.get(state.logoPreviewKey) ?? null) : null;
@@ -693,6 +715,9 @@ function BoatConfiguratorWorkspace({ boatModel, restoredDraft = null, draftError
                                 customLogo={state.customLogo}
                                 customLogoImage={activeLogoPreview?.image ?? null}
                                 activePart={activePart}
+                                initialPreset={boatModel.defaultCameraView}
+                                assetScale={boatModel.assetScale}
+                                assetOrientation={boatModel.assetOrientation}
                                 onSelectPart={handleSelectPartFromViewer}
                                 onRegisterCaptureApi={handleRegisterCaptureApi}
                             />

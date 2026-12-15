@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Api\V1;
 
 use App\Models\BoatModel;
+use App\Services\BoatConfiguratorOptionsService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -15,7 +16,7 @@ class BoatCustomizationOptionsResource extends JsonResource
     public function toArray(Request $request): array
     {
         $asset = $this->whenLoaded('activeAsset', fn () => $this->activeAsset);
-        $schema = $asset?->customization_schema ?? [];
+        $options = app(BoatConfiguratorOptionsService::class)->resolveForBoat($this->resource, $asset, true);
 
         return [
             'boat_model' => [
@@ -32,15 +33,14 @@ class BoatCustomizationOptionsResource extends JsonResource
             ],
             'asset_available' => $asset !== null,
             'asset' => $asset !== null ? new BoatModelAssetResource($asset) : null,
-            'parts' => $schema['parts'] ?? [],
-            'default_colors' => $schema['default_colors'] ?? [],
-            'supported_patterns' => $schema['supported_patterns'] ?? [],
-            'features' => $schema['features'] ?? [
-                'design_patterns' => false,
-                'boat_name' => false,
-                'stickers' => false,
-                'custom_logo' => false,
-            ],
+            'parts' => $options['parts'],
+            'default_colors' => $options['default_colors'],
+            'supported_patterns' => $options['supported_patterns'],
+            'design_patterns' => $options['design_patterns'],
+            'stickers' => $options['stickers'],
+            'default_configuration' => $options['default_configuration'],
+            'default_camera_view' => $options['default_camera_view'],
+            'features' => $options['features'],
         ];
     }
 }

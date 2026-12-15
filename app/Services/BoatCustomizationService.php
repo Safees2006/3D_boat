@@ -6,6 +6,8 @@ use App\Enums\CustomizationAssetType;
 use App\Models\BoatModel;
 use App\Models\BoatModelAsset;
 use App\Models\CustomizationRequestAsset;
+use App\Models\DesignPattern;
+use App\Models\Sticker;
 use App\Models\User;
 use App\Policies\CustomizationRequestAssetPolicy;
 use Illuminate\Validation\ValidationException;
@@ -98,8 +100,22 @@ class BoatCustomizationService
         }
 
         // Validate Colors against model parts
-        $allowedPartKeys = $this->resolveAllowedPartKeys($schema);
+        /** @var BoatConfiguratorOptionsService $optionsService */
+        $optionsService = app(BoatConfiguratorOptionsService::class);
+        $resolvedParts = $optionsService->resolveParts($asset);
+        $partsByKey = collect($resolvedParts)->keyBy('key');
+
+        $allowedPartKeys = $resolvedParts !== []
+            ? array_values($partsByKey->keys()->map(fn ($k) => (string) $k)->all())
+            : $this->resolveAllowedPartKeys($schema);
+
         $defaultColors = $schema['default_colors'] ?? [];
+        foreach ($resolvedParts as $part) {
+            if (isset($part['key'], $part['defaultColor'])) {
+                $defaultColors[(string) $part['key']] = strtoupper((string) $part['defaultColor']);
+            }
+        }
+
         $submittedColors = $configuration['colors'] ?? null;
 
         if (! is_array($submittedColors)) {
@@ -116,7 +132,32 @@ class BoatCustomizationService
                 ]);
             }
 
-            $normalizedColors[$partKey] = $this->normalizeHex($hex, "configuration.colors.{$partKey}");
+            $normalizedHex = $this->normalizeHex($hex, "configuration.colors.{$partKey}");
+            $partMeta = $partsByKey->get($partKey);
+            if (is_array($partMeta) && ($partMeta['isCustomizable'] ?? true) === false) {
+                $fixedColor = strtoupper((string) ($partMeta['defaultColor'] ?? $normalizedHex));
+                if ($normalizedHex !== $fixedColor) {
+                    throw ValidationException::withMessages([
+                        "configuration.colors.{$partKey}" => ["Part '{$partKey}' is locked and cannot be recoloured."],
+                    ]);
+                }
+            } elseif (
+                is_array($partMeta)
+                && ($partMeta['allowCustomHex'] ?? true) === false
+                && ! empty($partMeta['allowedColors'])
+            ) {
+                $allowedHexes = array_map(
+                    fn ($c) => strtoupper((string) ($c['hex'] ?? '')),
+                    $partMeta['allowedColors'],
+                );
+                if (! in_array($normalizedHex, $allowedHexes, true)) {
+                    throw ValidationException::withMessages([
+                        "configuration.colors.{$partKey}" => ["Selected colour {$normalizedHex} is not enabled for {$partKey}. Choose from the approved swatches."],
+                    ]);
+                }
+            }
+
+            $normalizedColors[$partKey] = $normalizedHex;
         }
 
         foreach ($allowedPartKeys as $requiredKey) {
@@ -125,8 +166,17 @@ class BoatCustomizationService
             }
         }
 
-        // Validate Design Pattern
-        $supportedPatterns = $schema['supported_patterns'] ?? self::ALLOWED_PATTERNS;
+        // Validate Design Pattern dynamically against DB & asset compatibility
+        $hasDbPatterns = DesignPattern::query()->exists() || $boatModel->designPatterns()->exists();
+        if ($hasDbPatterns) {
+            $supportedPatterns = collect($optionsService->resolveDesignPatterns($boatModel, $asset))
+                ->pluck('code')
+                ->map(fn ($code) => (string) $code)
+                ->all();
+        } else {
+            $supportedPatterns = $schema['supported_patterns'] ?? self::ALLOWED_PATTERNS;
+        }
+
         $pattern = $configuration['designPattern'] ?? [];
         if (! is_array($pattern)) {
             throw ValidationException::withMessages([
@@ -134,10 +184,14 @@ class BoatCustomizationService
             ]);
         }
 
-        $patternId = (string) ($pattern['patternId'] ?? 'classic_stripe');
-        if (! in_array($patternId, $supportedPatterns, true) || ! in_array($patternId, self::ALLOWED_PATTERNS, true)) {
+        $patternId = (string) ($pattern['patternId'] ?? ($supportedPatterns[0] ?? 'classic_stripe'));
+        $isKnownPattern = $hasDbPatterns
+            ? in_array($patternId, $supportedPatterns, true)
+            : (in_array($patternId, $supportedPatterns, true) && in_array($patternId, self::ALLOWED_PATTERNS, true));
+
+        if (! $isKnownPattern) {
             throw ValidationException::withMessages([
-                'configuration.designPattern.patternId' => ["Design pattern '{$patternId}' is not supported for this boat model."],
+                'configuration.designPattern.patternId' => ["Design pattern '{$patternId}' is not supported or active for this boat model."],
             ]);
         }
 
@@ -160,8 +214,8 @@ class BoatCustomizationService
         // Validate Boat Name
         $boatName = $this->validateBoatName($configuration['boatName'] ?? []);
 
-        // Validate Stickers
-        $stickers = $this->validateStickers($configuration['stickers'] ?? []);
+        // Validate Stickers against active DB / built-in sticker codes
+        $stickers = $this->validateStickers($configuration['stickers'] ?? [], $boatModel, $asset, $optionsService);
 
         // Validate Custom Logo Metadata & Ownership
         [$normalizedLogo, $logoAsset] = $this->validateCustomLogo(
@@ -301,8 +355,12 @@ class BoatCustomizationService
     /**
      * @return list<array<string, mixed>>
      */
-    private function validateStickers(mixed $input): array
-    {
+    private function validateStickers(
+        mixed $input,
+        BoatModel $boatModel,
+        BoatModelAsset $asset,
+        BoatConfiguratorOptionsService $optionsService,
+    ): array {
         if (! is_array($input)) {
             throw ValidationException::withMessages([
                 'configuration.stickers' => ['Stickers must be an array.'],
@@ -315,6 +373,25 @@ class BoatCustomizationService
             ]);
         }
 
+        $hasBoatAssignments = $boatModel->stickers()->exists();
+        $hasDbStickers = Sticker::query()->exists() || $hasBoatAssignments;
+        if ($hasDbStickers) {
+            $dbAllowed = collect($optionsService->resolveStickers($boatModel, $asset))
+                ->keyBy('code');
+            $allowedCodes = $dbAllowed->keys()->map(fn ($c) => (string) $c)->all();
+            if (! $hasBoatAssignments) {
+                $inactiveCodes = Sticker::query()
+                    ->where('is_active', false)
+                    ->pluck('code')
+                    ->all();
+                $fallbackBuiltIns = array_values(array_diff(self::ALLOWED_STICKER_IDS, $inactiveCodes));
+                $allowedCodes = array_values(array_unique([...$allowedCodes, ...$fallbackBuiltIns]));
+            }
+        } else {
+            $dbAllowed = collect();
+            $allowedCodes = self::ALLOWED_STICKER_IDS;
+        }
+
         $normalized = [];
         foreach ($input as $index => $sticker) {
             if (! is_array($sticker)) {
@@ -324,9 +401,9 @@ class BoatCustomizationService
             }
 
             $stickerId = (string) ($sticker['stickerId'] ?? '');
-            if (! in_array($stickerId, self::ALLOWED_STICKER_IDS, true)) {
+            if (! in_array($stickerId, $allowedCodes, true)) {
                 throw ValidationException::withMessages([
-                    "configuration.stickers.{$index}.stickerId" => ["Unsupported sticker identifier '{$stickerId}'."],
+                    "configuration.stickers.{$index}.stickerId" => ["Unsupported or inactive sticker identifier '{$stickerId}'."],
                 ]);
             }
 
@@ -348,7 +425,8 @@ class BoatCustomizationService
                 ]);
             }
 
-            $normalized[] = [
+            $matchedMeta = $dbAllowed->get($stickerId);
+            $entry = [
                 'id' => substr((string) ($sticker['id'] ?? "stk-{$index}"), 0, 64),
                 'stickerId' => $stickerId,
                 'color' => $this->normalizeHex($sticker['color'] ?? '#FFFFFF', "configuration.stickers.{$index}.color"),
@@ -358,6 +436,12 @@ class BoatCustomizationService
                 'rotation' => $rotation,
                 'side' => $side,
             ];
+
+            if (is_array($matchedMeta) && ! empty($matchedMeta['image_url'])) {
+                $entry['imageUrl'] = $matchedMeta['image_url'];
+            }
+
+            $normalized[] = $entry;
         }
 
         return $normalized;

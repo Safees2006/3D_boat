@@ -37,14 +37,42 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
+        $user = $request->user();
 
-        return array_merge(parent::share($request), [
+        $adminContext = null;
+        if ($user !== null && $user->isActiveAdmin()) {
+            $unreadCount = $user->unreadNotifications()->count();
+            $recentNotifications = $user->notifications()
+                ->latest()
+                ->limit(10)
+                ->get()
+                ->map(fn ($notification) => [
+                    'id' => $notification->id,
+                    'data' => $notification->data,
+                    'readAt' => $notification->read_at?->toIso8601String(),
+                    'createdAt' => $notification->created_at?->toIso8601String(),
+                ])
+                ->all();
+
+            $adminContext = [
+                'roleLabel' => 'Admin',
+                'unreadNotificationsCount' => $unreadCount,
+                'notifications' => $recentNotifications,
+            ];
+        }
+
+        return [
             ...parent::share($request),
             'name' => config('app.name'),
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user,
             ],
-        ]);
+            'admin' => $adminContext,
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                'error' => fn () => $request->session()->get('error'),
+            ],
+        ];
     }
 }

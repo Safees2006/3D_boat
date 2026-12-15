@@ -280,9 +280,9 @@ export function FishingBoatModel({
 
         Promise.all(
             pendingKeys.map(async (sticker) => {
-                const img = await getCachedStickerImage(sticker.stickerId, sticker.color);
+                const img = await getCachedStickerImage(sticker.stickerId, sticker.color, sticker.imageUrl);
                 if (img) {
-                    const cacheKey = `${sticker.stickerId}:${sticker.color.toUpperCase()}`;
+                    const cacheKey = `${sticker.stickerId}:${sticker.color.toUpperCase()}:${sticker.imageUrl ?? ''}`;
                     loadedStickerImagesRef.current.set(cacheKey, img);
                 }
             }),

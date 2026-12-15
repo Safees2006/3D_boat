@@ -30,6 +30,15 @@ class CustomizationRequest extends Model
         'boat_snapshot',
         'additional_requirements',
         'status',
+        'assigned_to',
+        'reviewed_by',
+        'reviewed_at',
+        'approved_by',
+        'approved_at',
+        'rejected_by',
+        'rejected_at',
+        'cancelled_by',
+        'cancelled_at',
         'confirmed_at',
         'submitted_at',
         'access_token_hash',
@@ -49,6 +58,10 @@ class CustomizationRequest extends Model
             'status' => CustomizationRequestStatus::class,
             'confirmed_at' => 'datetime',
             'submitted_at' => 'datetime',
+            'reviewed_at' => 'datetime',
+            'approved_at' => 'datetime',
+            'rejected_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 
@@ -90,5 +103,40 @@ class CustomizationRequest extends Model
     public function statusHistories(): HasMany
     {
         return $this->hasMany(CustomizationRequestStatusHistory::class)->orderBy('id');
+    }
+
+    public function assignedReviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function rejecter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'rejected_by');
+    }
+
+    public function canceller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
+    }
+
+    public function notes(): HasMany
+    {
+        return $this->hasMany(CustomizationRequestNote::class)->orderBy('created_at')->orderBy('id');
+    }
+
+    public function activityLogs(): HasMany
+    {
+        return $this->hasMany(CustomizationRequestActivityLog::class)->orderBy('created_at')->orderBy('id');
     }
 }

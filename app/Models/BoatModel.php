@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -27,6 +28,8 @@ class BoatModel extends Model
         'height',
         'measurement_unit',
         'material',
+        'capacity',
+        'engine_compatibility',
         'specifications',
         'thumbnail_path',
         'is_active',
@@ -72,6 +75,30 @@ class BoatModel extends Model
         return $this->hasOne(BoatModelAsset::class)
             ->where('is_active', true)
             ->latestOfMany();
+    }
+
+    public function customizationRequests(): HasMany
+    {
+        return $this->hasMany(CustomizationRequest::class);
+    }
+
+    public function customizationDrafts(): HasMany
+    {
+        return $this->hasMany(BoatCustomizationDraft::class);
+    }
+
+    public function designPatterns(): BelongsToMany
+    {
+        return $this->belongsToMany(DesignPattern::class, 'boat_model_design_patterns')
+            ->withPivot('boat_model_asset_id')
+            ->withTimestamps();
+    }
+
+    public function stickers(): BelongsToMany
+    {
+        return $this->belongsToMany(Sticker::class, 'boat_model_stickers')
+            ->withPivot('boat_model_asset_id')
+            ->withTimestamps();
     }
 
     #[Scope]

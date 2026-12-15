@@ -19,6 +19,8 @@ class BoatModelAssetResource extends JsonResource
             'id' => $this->id,
             'asset_version' => $this->asset_version,
             'glb_url' => PublicAssetUrl::absolute($this->glb_path),
+            'orientation' => $this->orientation ?? ['rotationX' => 0, 'rotationY' => 0, 'rotationZ' => 0],
+            'scale' => $this->scale ?? 1.0,
             'customization_schema' => $this->customization_schema ?? [],
             'notes' => $this->notes,
         ];

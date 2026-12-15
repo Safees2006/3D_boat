@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BoatCategory;
 use App\Models\BoatModel;
 use App\Support\BoatPresenter;
+use App\Support\PublicAssetUrl;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -50,6 +51,7 @@ class BoatCatalogueController extends Controller
                 'id' => $item->id,
                 'name' => $item->name,
                 'slug' => $item->slug,
+                'imageUrl' => PublicAssetUrl::web($item->image_path),
                 'boatModelsCount' => $item->boat_models_count,
             ])
             ->values()

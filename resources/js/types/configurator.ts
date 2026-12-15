@@ -72,6 +72,7 @@ export interface StickerCatalogItem {
 export interface PlacedStickerConfig {
     id: string;
     stickerId: string;
+    imageUrl?: string | null;
     color: string;
     positionX: number;
     positionY: number;
@@ -116,6 +117,50 @@ export interface BoatCustomizationState {
     logoPreviewKey: string | null;
 }
 
+export interface BoatModelAllowedColor {
+    id?: number;
+    name: string;
+    code?: string;
+    hex: string;
+}
+
+export interface DynamicBoatPartOption {
+    key: BoatPartKey;
+    label: string;
+    category: BoatPartCategory;
+    meshes: string[];
+    materials?: string[];
+    defaultColor: string;
+    allowCustomHex: boolean;
+    isCustomizable: boolean;
+    allowedColors: BoatModelAllowedColor[];
+}
+
+export interface DynamicDesignPatternOption {
+    id?: number | null;
+    code: DesignPatternId;
+    name: string;
+    description: string;
+    preview_image_url?: string | null;
+    renderer_type?: 'procedural' | 'uv_mask';
+    mask_image_url?: string | null;
+    primary_default_color?: string;
+    secondary_default_color?: string;
+    accent_default_color?: string;
+    customizable_channels?: string[];
+}
+
+export interface DynamicStickerOption {
+    id: number;
+    code: string;
+    name: string;
+    category: string;
+    image_url?: string | null;
+    default_scale: number;
+    default_rotation: number;
+    supports_color_customization: boolean;
+}
+
 export interface BoatModelMetadata {
     slug: string;
     modelVersion: string;
@@ -124,6 +169,12 @@ export interface BoatModelMetadata {
     category: string;
     modelUrl: string | null;
     assetAvailable?: boolean;
+    assetScale?: number;
+    assetOrientation?: {
+        x?: number;
+        y?: number;
+        z?: number;
+    };
     dimensions: {
         lengthMeters: number;
         beamMeters: number;
@@ -131,6 +182,11 @@ export interface BoatModelMetadata {
     };
     defaultColors: Partial<BoatPartColors>;
     supportedPatterns?: DesignPatternId[];
+    parts?: DynamicBoatPartOption[];
+    designPatterns?: DynamicDesignPatternOption[];
+    stickers?: DynamicStickerOption[];
+    defaultConfiguration?: Partial<BoatConfigurationPayload> | null;
+    defaultCameraView?: CameraViewPreset;
     features?: {
         design_patterns?: boolean;
         boat_name?: boolean;

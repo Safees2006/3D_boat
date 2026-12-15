@@ -9,13 +9,16 @@ use App\Models\BoatModel;
 use App\Models\BoatModelAsset;
 use App\Models\Customer;
 use App\Models\CustomizationRequest;
+use App\Models\CustomizationRequestActivityLog;
 use App\Models\CustomizationRequestAsset;
 use App\Models\CustomizationRequestStatusHistory;
 use App\Models\User;
+use App\Notifications\NewCustomizationRequestNotification;
 use App\Policies\CustomizationRequestAssetPolicy;
 use App\Support\GuestAccessTokenStore;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 class CustomizationRequestService
@@ -204,6 +207,19 @@ class CustomizationRequestService
                     'created_at' => $now,
                 ]);
 
+                CustomizationRequestActivityLog::create([
+                    'customization_request_id' => $requestRecord->id,
+                    'actor_user_id' => $user?->id,
+                    'event_type' => 'request_submitted',
+                    'description' => "Customization request {$referenceNumber} submitted by {$customerSnapshot['full_name']}.",
+                    'metadata' => [
+                        'reference_number' => $referenceNumber,
+                        'boat_model_id' => $boatModel->id,
+                        'model_version' => $asset->asset_version,
+                    ],
+                    'created_at' => $now,
+                ]);
+
                 return $requestRecord;
             });
         } catch (\Throwable $e) {
@@ -212,6 +228,14 @@ class CustomizationRequestService
         }
 
         $customizationRequest->load(['customer', 'boatModel.category', 'boatModelAsset', 'assets', 'statusHistories']);
+
+        $adminRecipients = User::query()
+            ->activeAdmins()
+            ->get();
+
+        if ($adminRecipients->isNotEmpty()) {
+            Notification::send($adminRecipients, new NewCustomizationRequestNotification($customizationRequest));
+        }
 
         return [
             'request' => $customizationRequest,

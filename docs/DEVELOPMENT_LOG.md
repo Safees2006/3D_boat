@@ -146,3 +146,91 @@
 
 - PHP `ext-gd` is disabled in the local XAMPP PHP runtime: client preview capture generates JPEG (`image/jpeg`) renders for request submission so Dompdf embeds preview images natively; PNG/WebP custom logo thumbnails in Dompdf PDFs are guarded on `extension_loaded('gd')` and activate automatically when `ext-gd` is enabled.
 - Starter kit files (`login.tsx`, `register.tsx`, `reset-password.tsx`, `welcome.tsx`) still retain the 4 pre-existing `tsc --noEmit` diagnostics documented in Phase 01.
+
+---
+
+## Phase 06 — Admin Dashboard and Customization Request Management (2026-12-15)
+
+### Completed Tasks
+
+1. **RBAC Schema, Admin Auth & Super Admin Initialization**
+   - Added `AdminRole` enum (`super_admin`, `admin`, `staff`), extended `CustomizationRequestStatus` with explicit allowed transitions/permissions/required-reason guards (`Submitted -> UnderReview | Cancelled`, `UnderReview -> Approved | Rejected | ChangesRequested | Cancelled`, `ChangesRequested -> UnderReview | Cancelled`), and migrated 6 tables (`2026_12_15_080000`..`080005`): `roles`, `permissions`, `permission_role`, `permission_user`, `users` admin columns, `customization_requests` workflow columns, `customization_request_notes`, `customization_request_activity_logs`, and `notifications`.
+   - Seeded canonical permission matrix via `RolePermissionSeeder` and added non-destructive env-driven `SuperAdminSeeder` (`BOATCRAFT_SUPER_ADMIN_*`) plus interactive `php artisan boatcraft:create-super-admin` command (`CreateSuperAdminCommand`).
+   - Built separate `/admin/login` (`AdminAuthenticatedSessionController`, `AdminLoginRequest`), `EnsureActiveAdmin` & `EnsureAdminPermission` middleware, `CustomerPolicy`, `UserPolicy`, expanded `CustomizationRequestPolicy`/`CustomizationRequestAssetPolicy`, and `AuthorizesRequests` on base `Controller`.
+
+2. **Admin Layout, Dashboard, Requests Management & Read-Only 3D Inspection**
+   - Created marine `AdminLayout` (`resources/js/layouts/admin-layout.tsx`) with collapsible sidebar, mobile drawer, dark/light/system theme toggle (`useAppearance`), DB notifications dropdown, profile menu, and hidden future-module slots.
+   - Built `/admin/dashboard` (`AdminDashboardService`) with live date-filtered KPIs, cross-DB monthly requests & status distribution charts (`AdminCharts.tsx`), top boat models, recent requests, and activity logs.
+   - Built `/admin/customization-requests` with search (reference, customer name, phone, boat name, model), status/boat-model/reviewer/date filters, sorting, pagination, state preservation (`return_to`), and formula-safe CSV export (`sanitizeCsvCell`).
+   - Built `/admin/customization-requests/{reference}` (`AdminCustomizationRequestService` + `show.tsx`) featuring lazy-loaded Read-Only `BoatCanvasViewer` with fullscreen mode (`requestFullscreen` + fallback), exact historical GLB `model_version` loading (never substituting active versions if missing), preview gallery + downloads, PDF summary download (`CustomizationSummaryPdfService`), locked status transitions + confirmation modal (`ConfirmActionDialog`), active reviewer assignment, private internal notes (add & edit), and immutable audit timeline.
+
+3. **Customers, Super Admin System Users, Notifications & REST APIs**
+   - Built `/admin/customers` and `/admin/customers/{id}` with right-side contact edit drawer (`RightDrawer.tsx`) preserving immutable request `customer_snapshot` data.
+   - Built Super Admin `/admin/users` CRUD drawer with optional password edit, direct Staff permission overrides, final active Super Admin deactivation/demotion protection, and automatic Sanctum token revocation on deactivation/role change.
+   - Built `/admin/profile` (`/admin/settings`) and DB-backed `NewCustomizationRequestNotification` triggered only on non-deduplicated request submissions.
+   - Implemented all `/api/admin/*` and `/api/v1/admin/*` endpoints in `routes/api/admin.php` with Sanctum + `EnsureActiveAdmin` + `throttle:admin-api` (`120/min`) + Eloquent API Resources.
+   - Added automated test suites `tests/Feature/Admin/AdminDashboardAndWorkflowTest.php` and `tests/Feature/Api/V1/AdminPortalApiTest.php`.
+
+### Known Verification & Environment Notes
+
+- `php artisan test` passes all automated unit, auth, customer, catalogue, workflow, and admin feature/API suites after refactoring PDF summary generation into `CustomizationSummaryPdfService`.
+- Interactive browser WebGL rendering of `/admin/customization-requests/{reference}` in Chrome was not executed during this CLI session; verification covers build, TypeScript, ESLint, Pint, Inertia prop/response assertions, and API behavior.
+
+---
+
+## Phase 06.1 — Admin Dashboard Frontend UI Development (2026-12-15)
+
+### Completed Tasks
+
+1. **Modular Admin Layout, Sidebar & Top Navbar Components**
+   - Extracted `AdminSidebar.tsx`, `SidebarItem.tsx`, `SidebarDropdown.tsx`, `AdminNavbar.tsx`, `ThemeToggle.tsx`, `NotificationDropdown.tsx`, and `ProfileDropdown.tsx`, keeping `AdminLayout` (`resources/js/layouts/admin-layout.tsx`) clean and strictly separate from `CustomerLayout`.
+   - Configured sidebar navigation groups (`Main Menu`: Dashboard, Customization Requests, Customers, and collapsible `Boat Management` submenu displaying its 7 future modules as visibly disabled `Soon` items without broken links; `System`: System Users, Settings) plus a bottom user avatar/name/profile/logout footer, collapsed-mode Radix tooltips, thin scrollbar styling (`.admin-scrollbar` in `resources/css/app.css`), and auto-closing mobile drawer navigation.
+   - Added quick customization request search modal (`Search requests...`), theme persistence (`useAppearance`), DB notification unread badge/read actions, and clean profile menu (`My Profile`, `Account Settings`, `Logout`) displaying only the authenticated Admin's name and email without unnecessary role badges.
+
+2. **Dashboard Overview Widgets & Interactive Marine Charts**
+   - Built reusable `PageHeader.tsx`, `StatisticCard.tsx` (7 KPIs: `Total Customization Requests`, `Newly Submitted Requests`, `Pending Requests`, `Approved Requests`, `Rejected Requests`, `Total Customers`, `Total Boat Models`), `StatusIndicator.tsx`, `LoadingSkeleton.tsx`, `EmptyState.tsx`, `RecentRequestsTable.tsx`, and `PopularBoatModels.tsx` connected to live `AdminDashboardService` backend data (`stats`, `monthly_requests`, `status_distribution`, `recent_requests`, `recent_activity`, `top_boat_models`).
+   - Built responsive SVG `RequestOverviewChart.tsx` (area + line chart with monthly labels, gradient fill, and interactive hover/focus tooltips) and `RequestStatusChart.tsx` (interactive 6-status donut chart with total count and legend percentages) cleanly supporting both dark and light mode.
+   - Updated `dashboard.tsx` with personalized `"Welcome back, {user.name}"` header, date-range filter controls, loading skeletons, and error feedback while preserving all customer-facing pages and backend endpoints.
+
+## Simplified Single-Role Admin Authentication *(Completed)*
+1. **Database & Migration**:
+   - Added `2026_12_15_090000_simplify_admin_role_and_remove_rbac_tables.php` to introduce `users.role` (`string(32)`, default `'customer'`, indexed), safely migrate existing `super_admin` and `admin` users to `'admin'` (leaving `staff` users unpromoted as `'customer'`), drop `users.role_id`, and drop `permission_user`, `permission_role`, `permissions`, and `roles`.
+   - Replaced `SuperAdminSeeder` / `RolePermissionSeeder` / `CreateSuperAdminCommand` with `AdminSeeder` (`BOATCRAFT_ADMIN_*` env config) and `php artisan boatcraft:create-admin`.
+2. **Backend Authorization & APIs**:
+   - Removed `AdminRole`, `Role`, `Permission`, `EnsureAdminPermission`, and `Gate::before` permission checks; simplified `User`, `HandleInertiaRequests`, Policies, Services, Requests, Resources, Controllers, `routes/admin.php`, and `routes/api/admin.php` so every active `admin` user (`isActiveAdmin()`) has equal administrative access while public/customer users remain blocked.
+   - Preserved `AdminUserService` protection against deactivating self or the last active Admin, plus Sanctum token revocation on deactivation or password update.
+3. **Admin UI & Verification**:
+   - Updated `AdminSidebar.tsx`, `AdminNavbar.tsx`, `ProfileDropdown.tsx`, `StatusBadge.tsx` (removed `RoleBadge`), `admin/login.tsx`, `admin/users/index.tsx` (removed role/permission selectors and columns; creates Admin accounts with Full Name, Email, Phone Number, Password, Confirm Password, Active/Inactive Status), `admin/profile.tsx`, `admin/customization-requests/*`, and `admin/customers/*`.
+   - Updated feature & API tests (`AdminDashboardAndWorkflowTest.php`, `AdminPortalApiTest.php`) to verify single-role Admin auth, user CRUD, last-Admin protection, and customer access denial.
+
+---
+
+## Phase 07 — Dynamic Boat and Design Management (2026-12-15, Single-Role Admin)
+
+### Completed Tasks
+
+1. **07.1 Boat Categories & 07.2 Boat Models + Gallery Management**
+   - Added `boat_categories.image_path`, `boat_models.capacity`, and `boat_models.engine_compatibility` migrations.
+   - Built `PublicMediaStorage` (magic-MIME/image-dimensions validator + safe storage helper), `AdminBoatCategoryService` / `Controller` (`/admin/boat-categories`, drawer CRUD, unique slug, status toggle, safe delete guard), and `AdminBoatModelService` / `Controller` (`/admin/boat-models`, `/admin/boat-models/{id}`, multi-image gallery upload, reorder, primary toggle, status/publish guards, and deletion protection).
+2. **07.3 3D Model Management (`GlbInspector`)**
+   - Extended `boat_model_assets` with `uploaded_by`, `file_size`, `orientation`, `scale`, `inspection_metadata`, and `(boat_model_id, asset_version)` uniqueness.
+   - Built server-side binary parser `GlbInspector` validating glTF magic header, chunk boundaries, max file/mesh/material budgets (`config/boatcraft.php`), rejecting external URI references, and extracting verified mesh names, material names, and `has_uv_map`.
+   - Built `/admin/3d-models`, `/admin/3d-models/{id}`, and reusable `AdminGlbViewer.tsx` for versioned uploads, interactive 3D inspection, orientation/scale tuning, and non-destructive version activation.
+3. **07.4 Customizable Parts & 07.5 Colour Palette**
+   - Created `boat_parts`, `colors`, and `boat_part_colors` migrations and models (`BoatPart`, `Color`).
+   - Built `/admin/customizable-parts` (auto-detection of prototype groups, multi-mesh/material mapping, `allow_custom_hex` & `is_customizable` flags, live 3D highlight & test recolouring, `syncAssetCustomizationSchema`) and `/admin/colours` (global marine colour CRUD, HEX validation, per-part assignment, historical snapshot isolation).
+4. **07.6 Design Patterns & 07.7 Stickers**
+   - Created `design_patterns`, `boat_model_design_patterns`, `stickers`, and `boat_model_stickers` tables.
+   - Built `/admin/design-patterns` (procedural & `uv_mask` templates, mask/preview upload, compatibility enforcement checking `has_uv_map`) and `/admin/stickers` (built-in SVG catalog import + raster PNG/WebP sticker upload, extended `hull-graphics-renderer.ts` & `FishingBoatModel.tsx` to render raster stickers directly on curved 3D hulls).
+5. **07.8 Default Configurations & 07.9 Publishing + Dynamic Customer/API Integration**
+   - Created `boat_default_configurations` and visual 3D default configuration editor (`/admin/default-configurations/{assetId}`) saving initial colours, pattern, boat name, stickers, and camera preset without affecting existing customer drafts or submitted requests.
+   - Implemented `BoatPublishingValidator` (7-point readiness checklist integrated into `AdminBoatModelService`, `/admin/boat-models/{id}`, and `GET /api/admin/boat-models/{id}/publish-check`), unified `BoatConfiguratorOptionsService`, dynamic validation in `BoatCustomizationService` (`allow_custom_hex`, active/compatible patterns & stickers), updated customer 3D configurator UI (`boat-configurator.tsx`, `ColorCustomizationPanel.tsx`, `SwatchColorControl.tsx`, `DesignPatternSection.tsx`, `StickersSection.tsx`, `BoatCanvasViewer.tsx`), added mobile endpoints (`/api/boat-models/{slug}/default-configuration`, `/design-patterns`, `/stickers`), and added idempotent `DynamicDesignSeeder` (seeded into `DatabaseSeeder`).
+   - Enabled all 7 `Boat Management` sidebar routes in `AdminSidebar.tsx` and verified with dedicated Pest tests (`AdminBoatCategoryTest`, `AdminBoatModelTest`, `AdminBoatModelAssetTest`, `AdminBoatPartTest`, `AdminColorTest`, `AdminDesignPatternTest`, `AdminStickerTest`, `AdminDefaultConfigurationTest`, `AdminPublishingAndIntegrationTest`) passing `87/87` tests (`1084` assertions).
+
+---
+
+## Global Admin Sidebar Layout & Scrolling Fix (2026-12-15)
+
+- **Viewport-Locked Shell (`resources/js/layouts/admin-layout.tsx`)**: Replaced `min-h-screen overflow-x-hidden` on the outer `AdminLayout` container with `flex h-dvh w-full overflow-hidden`, wrapped the right column in `flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden`, and confined vertical scrolling solely to `<main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6">` so the browser body never scrolls and `<AdminNavbar>` + `<AdminSidebar>` remain stationary across all 12 Admin modules.
+- **Centralized Fixed Sidebar Dimensions & Independent Nav Scroll (`resources/js/components/admin/AdminSidebar.tsx`)**: Added `ADMIN_SIDEBAR_DIMENSIONS` (`expandedWidthClass: 'w-64 min-w-64 max-w-64'`, `collapsedWidthClass: 'w-[72px] min-w-[72px] max-w-[72px]'`, `mobileWidthClass: 'w-72 min-w-72 max-w-72'`) with `h-full flex-none shrink-0 grow-0 overflow-hidden` and smooth `[width,min-width,max-width]` collapse transitions persisted in `localStorage`. Locked the sidebar header and bottom profile/logout footer (`shrink-0`) while setting `min-h-0 flex-1 overflow-x-hidden overflow-y-auto` on the middle `<nav>` so internal navigation scrolls only when overflowing.
+- **Table Container Containment (`resources/js/pages/admin/3d-models/show.tsx`)**: Updated the GLB mesh inspection container to `overflow-auto` so all admin tables scroll horizontally within their own wrappers.

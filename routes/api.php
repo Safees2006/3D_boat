@@ -11,6 +11,7 @@ Route::name('api.')
     ->group(function () {
         require base_path('routes/api/catalogue.php');
         require base_path('routes/api/customization.php');
+        require base_path('routes/api/admin.php');
     });
 
 Route::get('/user', function (Request $request) {

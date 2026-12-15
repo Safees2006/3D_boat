@@ -20,6 +20,7 @@ Route::get('/health', HealthController::class)->name('health');
 
 require __DIR__.'/catalogue.php';
 require __DIR__.'/customization.php';
+require __DIR__.'/admin.php';
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {

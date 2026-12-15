@@ -11,3 +11,14 @@ test('authenticated users can visit the dashboard', function () {
 
     $this->get('/dashboard')->assertOk();
 });
+
+test('active admins visiting dashboard are redirected to admin dashboard', function () {
+    $admin = User::factory()->create([
+        'role' => User::ROLE_ADMIN,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)
+        ->get('/dashboard')
+        ->assertRedirect(route('admin.dashboard', absolute: false));
+});

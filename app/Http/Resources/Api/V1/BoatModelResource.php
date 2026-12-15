@@ -28,6 +28,8 @@ class BoatModelResource extends JsonResource
                 'unit' => $this->measurement_unit,
             ],
             'material' => $this->material,
+            'capacity' => $this->capacity,
+            'engine_compatibility' => $this->engine_compatibility,
             'specifications' => $this->specifications,
             'thumbnail_url' => PublicAssetUrl::absolute($this->thumbnail_path),
             'is_featured' => $this->is_featured,

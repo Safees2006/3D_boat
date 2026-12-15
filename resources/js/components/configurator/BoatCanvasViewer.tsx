@@ -16,7 +16,7 @@ import {
 } from '@/types/configurator';
 import { ContactShadows, Environment, Lightformer, useGLTF, useProgress } from '@react-three/drei';
 import { Canvas, useThree } from '@react-three/fiber';
-import { Camera, Compass, Download, Loader2, Maximize2, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Camera, Compass, Download, Loader2, Maximize2, Minimize2, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
@@ -30,6 +30,13 @@ interface BoatCanvasViewerProps {
     customLogo: CustomLogoConfig | null;
     customLogoImage: HTMLImageElement | null;
     activePart: BoatPartKey;
+    initialPreset?: CameraViewPreset;
+    assetScale?: number;
+    assetOrientation?: {
+        x?: number;
+        y?: number;
+        z?: number;
+    };
     readOnly?: boolean;
     onSelectPart?: (partKey: BoatPartKey) => void;
     onRegisterCaptureApi?: (api: PreviewCaptureApi) => void;
@@ -190,19 +197,61 @@ export function BoatCanvasViewer({
     customLogo,
     customLogoImage,
     activePart,
+    initialPreset = 'perspective',
+    assetScale = 1,
+    assetOrientation,
     readOnly = false,
     onSelectPart,
     onRegisterCaptureApi,
 }: BoatCanvasViewerProps) {
-    const [activePreset, setActivePreset] = useState<CameraViewPreset>('perspective');
+    const [activePreset, setActivePreset] = useState<CameraViewPreset>(initialPreset);
     const [cameraCommand, setCameraCommand] = useState<CameraCommand | null>(null);
     const [viewerKey, setViewerKey] = useState(0);
     const [isModelReady, setIsModelReady] = useState(false);
     const [webGLSupported, setWebGLSupported] = useState<boolean>(true);
     const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
     const [captureError, setCaptureError] = useState<string | null>(null);
+    const [isFullscreen, setIsFullscreen] = useState(false);
+
+    const containerRef = useRef<HTMLDivElement | null>(null);
     const commandNonceRef = useRef(0);
     const captureApiRef = useRef<PreviewCaptureApi | null>(null);
+
+    useEffect(() => {
+        const handleFullscreenChange = () => {
+            if (document.fullscreenElement === null) {
+                setIsFullscreen(false);
+            } else if (document.fullscreenElement === containerRef.current) {
+                setIsFullscreen(true);
+            }
+        };
+
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    }, []);
+
+    const handleToggleFullscreen = async () => {
+        if (!containerRef.current) {
+            return;
+        }
+
+        if (document.fullscreenElement === containerRef.current) {
+            await document.exitFullscreen().catch(() => setIsFullscreen(false));
+            return;
+        }
+
+        if (typeof containerRef.current.requestFullscreen === 'function') {
+            try {
+                await containerRef.current.requestFullscreen();
+                setIsFullscreen(true);
+                return;
+            } catch {
+                // Fall back to fixed viewport mode if native fullscreen is blocked
+            }
+        }
+
+        setIsFullscreen((prev) => !prev);
+    };
 
     useEffect(() => {
         try {
@@ -237,7 +286,7 @@ export function BoatCanvasViewer({
     };
 
     const handleResetCamera = () => {
-        handleSelectView('perspective');
+        handleSelectView(initialPreset);
     };
 
     const handleZoom = (factor: number) => {
@@ -282,7 +331,12 @@ export function BoatCanvasViewer({
     const activePartMeta = FISHING_BOAT_PARTS.find((part) => part.key === activePart);
 
     return (
-        <div className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-800/80 bg-[radial-gradient(ellipse_at_top,_#0f2942_0%,_#091728_55%,_#040c17_100%)] shadow-2xl">
+        <div
+            ref={containerRef}
+            className={`relative flex h-full w-full flex-col overflow-hidden border border-slate-800/80 bg-[radial-gradient(ellipse_at_top,_#0f2942_0%,_#091728_55%,_#040c17_100%)] shadow-2xl ${
+                isFullscreen ? 'fixed inset-0 z-50 rounded-none' : 'rounded-2xl'
+            }`}
+        >
             {/* Top Viewer HUD */}
             <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-4">
                 <div className="pointer-events-auto inline-flex items-center gap-2 rounded-xl border border-white/10 bg-slate-950/75 px-3 py-1.5 text-xs text-slate-200 backdrop-blur-md">
@@ -343,6 +397,15 @@ export function BoatCanvasViewer({
                     >
                         <RotateCcw className="size-3.5" />
                         <span className="hidden sm:inline">Reset View</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleToggleFullscreen}
+                        title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen 3D View'}
+                        aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen 3D View'}
+                        className="inline-flex size-8 items-center justify-center rounded-lg text-slate-200 transition hover:bg-white/10 hover:text-white"
+                    >
+                        {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
                     </button>
 
                     {downloadMenuOpen && (
@@ -405,7 +468,7 @@ export function BoatCanvasViewer({
                             shadows
                             dpr={[1, 2]}
                             camera={{
-                                position: CAMERA_VIEW_PRESETS.perspective.position,
+                                position: CAMERA_VIEW_PRESETS[initialPreset].position,
                                 fov: 40,
                                 near: 0.1,
                                 far: 100,
@@ -452,23 +515,32 @@ export function BoatCanvasViewer({
                             </Environment>
 
                             <Suspense fallback={null}>
-                                <FishingBoatModel
-                                    modelUrl={modelUrl}
-                                    colors={colors}
-                                    patternId={patternId}
-                                    boatName={boatName}
-                                    stickers={stickers}
-                                    customLogo={customLogo}
-                                    customLogoImage={customLogoImage}
-                                    onSelectPart={readOnly ? undefined : onSelectPart}
-                                    onModelReady={handleModelReady}
-                                />
+                                <group
+                                    scale={assetScale > 0 ? assetScale : 1}
+                                    rotation={[
+                                        THREE.MathUtils.degToRad(assetOrientation?.x ?? 0),
+                                        THREE.MathUtils.degToRad(assetOrientation?.y ?? 0),
+                                        THREE.MathUtils.degToRad(assetOrientation?.z ?? 0),
+                                    ]}
+                                >
+                                    <FishingBoatModel
+                                        modelUrl={modelUrl}
+                                        colors={colors}
+                                        patternId={patternId}
+                                        boatName={boatName}
+                                        stickers={stickers}
+                                        customLogo={customLogo}
+                                        customLogoImage={customLogoImage}
+                                        onSelectPart={readOnly ? undefined : onSelectPart}
+                                        onModelReady={handleModelReady}
+                                    />
+                                </group>
                             </Suspense>
 
                             {/* Grounded Shadow Plane */}
                             <ContactShadows position={[0, -0.155, 0]} opacity={0.5} scale={11} blur={2.3} far={3.5} color="#041527" />
 
-                            <CameraRig command={cameraCommand} />
+                            <CameraRig command={cameraCommand} initialPreset={initialPreset} />
                             <CanvasSnapshotBridge onRegisterCaptureApi={handleRegisterCapture} />
                         </Canvas>
                     </ViewerErrorBoundary>

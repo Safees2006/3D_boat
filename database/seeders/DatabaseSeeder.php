@@ -18,7 +18,9 @@ class DatabaseSeeder extends Seeder
         $this->seedUser('Muhammed Safees', 'muhammedsafees54@gmail.com', 'safees@123');
 
         $this->call([
+            AdminSeeder::class,
             BoatCatalogueSeeder::class,
+            DynamicDesignSeeder::class,
         ]);
     }
 

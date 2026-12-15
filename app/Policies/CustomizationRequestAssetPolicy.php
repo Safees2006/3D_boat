@@ -15,6 +15,10 @@ class CustomizationRequestAssetPolicy
      */
     public function view(?User $user, CustomizationRequestAsset $asset, array $guestTokens = []): bool
     {
+        if ($user !== null && $asset->customization_request_id !== null && $user->isActiveAdmin()) {
+            return true;
+        }
+
         if ($user !== null && $asset->user_id !== null && $user->id === $asset->user_id) {
             return true;
         }

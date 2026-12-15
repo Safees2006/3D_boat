@@ -7,11 +7,16 @@ use App\Http\Resources\Api\V1\BoatCustomizationOptionsResource;
 use App\Http\Resources\Api\V1\BoatModelDetailResource;
 use App\Http\Resources\Api\V1\BoatModelResource;
 use App\Models\BoatModel;
+use App\Services\BoatConfiguratorOptionsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 
 class BoatModelController extends ApiController
 {
+    public function __construct(
+        private BoatConfiguratorOptionsService $optionsService,
+    ) {}
+
     /**
      * List active and published boat models with search, filtering, and pagination.
      */
@@ -69,6 +74,78 @@ class BoatModelController extends ApiController
         return $this->success(
             new BoatCustomizationOptionsResource($boatModel),
             'Boat customization options retrieved.',
+        );
+    }
+
+    /**
+     * Retrieve the saved default customization configuration for the boat's active 3D asset.
+     */
+    public function defaultConfiguration(string $slug): JsonResponse
+    {
+        $boatModel = BoatModel::query()
+            ->publiclyVisible()
+            ->with(['activeAsset'])
+            ->where('slug', $slug)
+            ->firstOrFail();
+
+        $options = $this->optionsService->resolveForBoat($boatModel, $boatModel->activeAsset, true);
+
+        return $this->success(
+            [
+                'boat_model_slug' => $boatModel->slug,
+                'model_version' => $boatModel->activeAsset?->asset_version ?? 'unavailable',
+                'default_camera_view' => $options['default_camera_view'],
+                'default_configuration' => $options['default_configuration'],
+            ],
+            'Boat default configuration retrieved.',
+        );
+    }
+
+    /**
+     * Retrieve active compatible design patterns for a published boat model.
+     */
+    public function designPatterns(string $slug): JsonResponse
+    {
+        $boatModel = BoatModel::query()
+            ->publiclyVisible()
+            ->with(['activeAsset'])
+            ->where('slug', $slug)
+            ->firstOrFail();
+
+        return $this->success(
+            [
+                'boat_model_slug' => $boatModel->slug,
+                'design_patterns' => $this->optionsService->resolveDesignPatterns(
+                    $boatModel,
+                    $boatModel->activeAsset,
+                    true,
+                ),
+            ],
+            'Compatible design patterns retrieved.',
+        );
+    }
+
+    /**
+     * Retrieve active compatible stickers for a published boat model.
+     */
+    public function stickers(string $slug): JsonResponse
+    {
+        $boatModel = BoatModel::query()
+            ->publiclyVisible()
+            ->with(['activeAsset'])
+            ->where('slug', $slug)
+            ->firstOrFail();
+
+        return $this->success(
+            [
+                'boat_model_slug' => $boatModel->slug,
+                'stickers' => $this->optionsService->resolveStickers(
+                    $boatModel,
+                    $boatModel->activeAsset,
+                    true,
+                ),
+            ],
+            'Compatible stickers retrieved.',
         );
     }
 }

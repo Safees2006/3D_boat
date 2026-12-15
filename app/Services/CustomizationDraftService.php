@@ -184,12 +184,7 @@ class CustomizationDraftService
         return [
             'compatible' => true,
             'error' => null,
-            'boatModel' => [
-                ...BoatPresenter::configuratorModel($boatModel),
-                'modelVersion' => $savedAsset->asset_version,
-                'modelUrl' => '/'.ltrim($savedAsset->glb_path, '/'),
-                'assetAvailable' => true,
-            ],
+            'boatModel' => BoatPresenter::configuratorModel($boatModel, $savedAsset),
             'draft' => [
                 'id' => $draft->id,
                 'title' => $draft->title,

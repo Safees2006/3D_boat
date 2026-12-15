@@ -1,5 +1,5 @@
 import { CAMERA_VIEW_PRESETS } from '@/config/fishing-boat-config';
-import { type CameraCommand } from '@/types/configurator';
+import { type CameraCommand, type CameraViewPreset } from '@/types/configurator';
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { type ComponentRef, useEffect, useRef } from 'react';
@@ -7,12 +7,13 @@ import * as THREE from 'three';
 
 interface CameraRigProps {
     command: CameraCommand | null;
+    initialPreset?: CameraViewPreset;
 }
 
 const MIN_DISTANCE = 2.8;
 const MAX_DISTANCE = 12;
 
-export function CameraRig({ command }: CameraRigProps) {
+export function CameraRig({ command, initialPreset = 'perspective' }: CameraRigProps) {
     const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
     const { camera } = useThree();
 
@@ -77,7 +78,7 @@ export function CameraRig({ command }: CameraRigProps) {
         <OrbitControls
             ref={controlsRef}
             makeDefault
-            target={CAMERA_VIEW_PRESETS.perspective.target}
+            target={CAMERA_VIEW_PRESETS[initialPreset].target}
             enableDamping
             dampingFactor={0.08}
             enablePan={false}

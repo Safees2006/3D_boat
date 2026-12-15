@@ -55,7 +55,7 @@ interface ColorCustomizationPanelProps {
     onChangePartColor: (partKey: BoatPartKey, hex: string) => void;
     onSelectPattern: (patternId: DesignPatternId) => void;
     onChangeBoatName: (updater: (prev: BoatNameConfig) => BoatNameConfig, mergeKey?: string) => void;
-    onAddSticker: (item: StickerCatalogItem) => string;
+    onAddSticker: (item: StickerCatalogItem & { imageUrl?: string | null; defaultScale?: number; defaultRotation?: number }) => string;
     onUpdateSticker: (id: string, updater: (prev: PlacedStickerConfig) => PlacedStickerConfig, mergeKey?: string) => void;
     onRemoveSticker: (id: string) => void;
     onUploadLogo: (config: CustomLogoConfig, previewAsset: LogoPreviewAsset) => void;
@@ -132,7 +132,27 @@ export function ColorCustomizationPanel({
         return true;
     });
 
-    const structureParts = FISHING_BOAT_PARTS.filter((part) => part.category === 'structure');
+    const structureParts =
+        boatModel.parts && boatModel.parts.length > 0
+            ? boatModel.parts
+                  .filter((part) => part.category === 'structure' && part.isCustomizable !== false)
+                  .map((part) => {
+                      const fallbackMeta = FISHING_BOAT_PARTS.find((p) => p.key === part.key);
+                      return {
+                          key: part.key,
+                          label: part.label || fallbackMeta?.label || part.key,
+                          description: fallbackMeta?.description ?? 'Customizable marine hull zone',
+                          allowCustomHex: part.allowCustomHex,
+                          allowedColors: part.allowedColors,
+                      };
+                  })
+            : FISHING_BOAT_PARTS.filter((part) => part.category === 'structure').map((part) => ({
+                  key: part.key,
+                  label: part.label,
+                  description: part.description,
+                  allowCustomHex: true,
+                  allowedColors: undefined,
+              }));
     const selectedStructurePart = structureParts.find((part) => part.key === activePart) ?? structureParts[0];
 
     return (
@@ -262,21 +282,29 @@ export function ColorCustomizationPanel({
             <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
                 {activeSection === 'colours' && (
                     <div className="space-y-4">
-                        <section
-                            aria-label="Selected boat part colour controls"
-                            className="space-y-3 rounded-xl border border-sky-200/80 bg-sky-50/40 p-4 dark:border-sky-900/60 dark:bg-sky-950/20"
-                        >
-                            <div>
-                                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{selectedStructurePart.label}</h3>
-                                <p className="text-xs text-slate-600 dark:text-slate-400">{selectedStructurePart.description}</p>
-                            </div>
+                        {selectedStructurePart ? (
+                            <section
+                                aria-label="Selected boat part colour controls"
+                                className="space-y-3 rounded-xl border border-sky-200/80 bg-sky-50/40 p-4 dark:border-sky-900/60 dark:bg-sky-950/20"
+                            >
+                                <div>
+                                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{selectedStructurePart.label}</h3>
+                                    <p className="text-xs text-slate-600 dark:text-slate-400">{selectedStructurePart.description}</p>
+                                </div>
 
-                            <SwatchColorControl
-                                label="Marine Gelcoat &amp; Finish"
-                                value={state.colors[selectedStructurePart.key]}
-                                onChange={(hex) => onChangePartColor(selectedStructurePart.key, hex)}
-                            />
-                        </section>
+                                <SwatchColorControl
+                                    label="Marine Gelcoat &amp; Finish"
+                                    value={state.colors[selectedStructurePart.key]}
+                                    swatches={selectedStructurePart.allowedColors}
+                                    allowCustomHex={selectedStructurePart.allowCustomHex}
+                                    onChange={(hex) => onChangePartColor(selectedStructurePart.key, hex)}
+                                />
+                            </section>
+                        ) : (
+                            <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
+                                No customizable hull structure parts configured for this boat model.
+                            </p>
+                        )}
 
                         <section className="space-y-2.5" aria-label="Hull and structure parts">
                             <div className="flex items-center justify-between">
@@ -324,6 +352,8 @@ export function ColorCustomizationPanel({
                         patternId={state.patternId}
                         colors={state.colors}
                         supportedPatterns={boatModel.supportedPatterns}
+                        dynamicPatterns={boatModel.designPatterns}
+                        dynamicParts={boatModel.parts}
                         onSelectPattern={onSelectPattern}
                         onChangePatternColor={onChangePartColor}
                     />
@@ -334,6 +364,7 @@ export function ColorCustomizationPanel({
                 {activeSection === 'stickers' && (
                     <StickersSection
                         stickers={state.stickers}
+                        dynamicStickers={boatModel.stickers}
                         onAddSticker={onAddSticker}
                         onUpdateSticker={onUpdateSticker}
                         onRemoveSticker={onRemoveSticker}

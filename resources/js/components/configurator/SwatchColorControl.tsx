@@ -1,6 +1,7 @@
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MARINE_COLOR_SWATCHES, normalizeHexColor } from '@/config/fishing-boat-config';
+import { type ColorSwatch } from '@/types/configurator';
 import { Check } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 
@@ -8,10 +9,13 @@ interface SwatchColorControlProps {
     label: string;
     value: string;
     onChange: (hex: string) => void;
+    swatches?: readonly ColorSwatch[];
+    allowCustomHex?: boolean;
     compact?: boolean;
 }
 
-export function SwatchColorControl({ label, value, onChange, compact = false }: SwatchColorControlProps) {
+export function SwatchColorControl({ label, value, onChange, swatches, allowCustomHex = true, compact = false }: SwatchColorControlProps) {
+    const activeSwatches = swatches && swatches.length > 0 ? swatches : MARINE_COLOR_SWATCHES;
     const inputId = useId();
     const pickerId = useId();
     const [hexInput, setHexInput] = useState(value);
@@ -58,9 +62,10 @@ export function SwatchColorControl({ label, value, onChange, compact = false }: 
             </div>
 
             <div className={`grid gap-1.5 ${compact ? 'grid-cols-7' : 'grid-cols-7'}`}>
-                {MARINE_COLOR_SWATCHES.map((swatch) => {
+                {activeSwatches.map((swatch) => {
                     const isSelected = value.toUpperCase() === swatch.hex.toUpperCase();
-                    const isLightSwatch = swatch.hex === '#FFFFFF' || swatch.hex === '#F1F5F9' || swatch.hex === '#EAB308';
+                    const isLightSwatch =
+                        swatch.hex.toUpperCase() === '#FFFFFF' || swatch.hex.toUpperCase() === '#F1F5F9' || swatch.hex.toUpperCase() === '#EAB308';
 
                     return (
                         <button
@@ -83,35 +88,41 @@ export function SwatchColorControl({ label, value, onChange, compact = false }: 
                 })}
             </div>
 
-            <div className="flex items-center gap-2">
-                <label
-                    htmlFor={pickerId}
-                    className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-slate-300 shadow-xs dark:border-slate-700"
-                    style={{ backgroundColor: value }}
-                    title={`Pick custom colour for ${label}`}
-                >
-                    <input
-                        id={pickerId}
-                        type="color"
-                        value={value}
-                        onChange={(e) => onChange(e.target.value.toUpperCase())}
-                        aria-label={`Custom colour picker for ${label}`}
-                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                    />
-                </label>
-                <Input
-                    id={inputId}
-                    type="text"
-                    value={hexInput}
-                    onChange={(e) => handleTextChange(e.target.value)}
-                    onBlur={handleBlur}
-                    placeholder="#2563EB"
-                    maxLength={7}
-                    className="h-9 font-mono text-xs uppercase"
-                    aria-invalid={Boolean(hexError)}
-                />
-            </div>
-            {hexError && <p className="text-xs text-rose-600 dark:text-rose-400">{hexError}</p>}
+            {allowCustomHex ? (
+                <>
+                    <div className="flex items-center gap-2">
+                        <label
+                            htmlFor={pickerId}
+                            className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-slate-300 shadow-xs dark:border-slate-700"
+                            style={{ backgroundColor: value }}
+                            title={`Pick custom colour for ${label}`}
+                        >
+                            <input
+                                id={pickerId}
+                                type="color"
+                                value={value}
+                                onChange={(e) => onChange(e.target.value.toUpperCase())}
+                                aria-label={`Custom colour picker for ${label}`}
+                                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                            />
+                        </label>
+                        <Input
+                            id={inputId}
+                            type="text"
+                            value={hexInput}
+                            onChange={(e) => handleTextChange(e.target.value)}
+                            onBlur={handleBlur}
+                            placeholder="#2563EB"
+                            maxLength={7}
+                            className="h-9 font-mono text-xs uppercase"
+                            aria-invalid={Boolean(hexError)}
+                        />
+                    </div>
+                    {hexError && <p className="text-xs text-rose-600 dark:text-rose-400">{hexError}</p>}
+                </>
+            ) : (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">Approved marine colour swatches only for this part.</p>
+            )}
         </div>
     );
 }

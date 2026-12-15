@@ -3,7 +3,9 @@
 namespace App\Support;
 
 use App\Models\BoatModel;
+use App\Models\BoatModelAsset;
 use App\Models\BoatModelImage;
+use App\Services\BoatConfiguratorOptionsService;
 
 class BoatPresenter
 {
@@ -27,6 +29,8 @@ class BoatPresenter
                 'unit' => $boat->measurement_unit,
             ],
             'material' => $boat->material,
+            'capacity' => $boat->capacity,
+            'engineCompatibility' => $boat->engine_compatibility,
             'specifications' => $boat->specifications,
             'thumbnailUrl' => PublicAssetUrl::web($boat->thumbnail_path),
             'isFeatured' => $boat->is_featured,
@@ -77,16 +81,14 @@ class BoatPresenter
     }
 
     /**
-     * Format a boat model and its active GLB asset for the 3D configurator page.
+     * Format a boat model and its active (or draft-pinned) GLB asset for the 3D configurator page.
      *
      * @return array<string, mixed>
      */
-    public static function configuratorModel(BoatModel $boat): array
+    public static function configuratorModel(BoatModel $boat, ?BoatModelAsset $assetOverride = null): array
     {
-        $activeAsset = $boat->relationLoaded('activeAsset')
-            ? $boat->activeAsset
-            : null;
-        $schema = $activeAsset?->customization_schema ?? [];
+        $activeAsset = $assetOverride ?? ($boat->relationLoaded('activeAsset') ? $boat->activeAsset : null);
+        $options = app(BoatConfiguratorOptionsService::class)->resolveForBoat($boat, $activeAsset, false);
 
         return [
             'slug' => $boat->slug,
@@ -100,27 +102,21 @@ class BoatPresenter
                 ? PublicAssetUrl::web($activeAsset->glb_path)
                 : null,
             'assetAvailable' => $activeAsset !== null,
+            'assetScale' => $activeAsset?->scale ?? 1.0,
+            'assetOrientation' => $activeAsset?->orientation ?? ['x' => 0, 'y' => 0, 'z' => 0],
             'dimensions' => [
                 'lengthMeters' => $boat->length ?? 5.3,
                 'beamMeters' => $boat->width ?? 2.09,
                 'heightMeters' => $boat->height ?? 1.44,
             ],
-            'defaultColors' => $schema['default_colors'] ?? [],
-            'supportedPatterns' => $schema['supported_patterns'] ?? [
-                'plain',
-                'classic_stripe',
-                'wave',
-                'arrow',
-                'shark',
-                'multi_colour',
-            ],
-            'parts' => $schema['parts'] ?? [],
-            'features' => $schema['features'] ?? [
-                'design_patterns' => true,
-                'boat_name' => true,
-                'stickers' => true,
-                'custom_logo' => true,
-            ],
+            'defaultColors' => $options['default_colors'],
+            'supportedPatterns' => $options['supported_patterns'],
+            'parts' => $options['parts'],
+            'designPatterns' => $options['design_patterns'],
+            'stickers' => $options['stickers'],
+            'defaultConfiguration' => $options['default_configuration'],
+            'defaultCameraView' => $options['default_camera_view'],
+            'features' => $options['features'],
         ];
     }
 }

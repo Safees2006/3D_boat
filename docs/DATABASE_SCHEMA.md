@@ -184,16 +184,43 @@ Verified from `database/migrations/`:
 - `created_at` (`timestamp`)
 - Index: `['customization_request_id', 'created_at']` (`crsh_req_created_idx`)
 
+### `users` Single-Role Admin Architecture (`2026_12_15_080001_add_admin_fields_to_users_table.php` & `2026_12_15_090000_simplify_admin_role_and_remove_rbac_tables.php`)
+- BoatCraft uses a single administrative role (`users.role = 'admin'`) vs customer accounts (`users.role = 'customer'`).
+- `2026_12_15_090000_simplify_admin_role_and_remove_rbac_tables.php` safely added `users.role` (`string(32)`, default `'customer'`, indexed), migrated existing `super_admin` and `admin` users to `'admin'` (leaving `staff` users unpromoted as `'customer'`), dropped `users.role_id`, and dropped the obsolete `permission_user`, `permission_role`, `permissions`, and `roles` tables.
+- Active columns on `users` for administration: `role` (`'admin'` | `'customer'`), `phone_number` (`string(30)` nullable), `is_active` (boolean default `true`, indexed), `last_login_at` (`dateTime` nullable).
+- Initial Admin accounts are provisioned without hardcoded passwords via `AdminSeeder` (`BOATCRAFT_ADMIN_*` environment variables) or `php artisan boatcraft:create-admin`.
+
+### `customization_requests` Workflow Extensions (`2026_12_15_080002_add_admin_workflow_columns_to_customization_requests_table.php`)
+- Adds `assigned_to`, `reviewed_by`, `reviewed_at` (`dateTime`), `approved_by`, `approved_at` (`dateTime`), `rejected_by`, `rejected_at` (`dateTime`), `cancelled_by`, `cancelled_at` (`dateTime`), and index `cr_assigned_status_idx` (`['assigned_to', 'status']`)
+
+### `customization_request_notes` (`2026_12_15_080003_create_customization_request_notes_table.php`)
+- `id`, `customization_request_id` (FK `crn_request_fk`), `user_id` (nullable FK `crn_user_fk`), `content` (text), `is_edited` (boolean), `timestamps`, index `crn_req_created_idx`
+
+### `customization_request_activity_logs` (`2026_12_15_080004_create_customization_request_activity_logs_table.php`)
+- `id`, `customization_request_id` (FK `cral_request_fk`), `actor_user_id` (nullable FK `cral_actor_fk`), `event_type` (`string(64)`, indexed), `description` (`string(500)`), `metadata` (json nullable), `created_at` (`timestamp`), index `cral_req_created_idx`
+
+### `notifications` (`2026_12_15_080005_create_notifications_table.php`)
+- Standard Laravel UUID database notifications table (`id` UUID PK, `type`, `notifiable` morphs, `data` text, `read_at`, `timestamps`)
+
+### Phase 07 Dynamic Boat & Design Management Extensions (`2026_12_15_100000`–`100700`)
+
+- **`boat_categories.image_path`** (`2026_12_15_100000_add_image_path_to_boat_categories_table.php`): adds nullable `image_path` (`string`).
+- **`boat_models.capacity` & `engine_compatibility`** (`2026_12_15_100100_add_capacity_and_engine_to_boat_models_table.php`): adds nullable `capacity` (`string(120)`) and `engine_compatibility` (`string(200)`).
+- **`boat_model_assets` Management Columns** (`2026_12_15_100200_add_management_fields_to_boat_model_assets_table.php`): adds `uploaded_by` (nullable FK -> `users.id`, `nullOnDelete`), `file_size` (`unsignedBigInteger`), `orientation` (`json`), `scale` (`decimal(8,3)`, default `1.000`), `inspection_metadata` (`json` storing parsed glTF mesh count, material names, and `has_uv_map`), plus unique index `['boat_model_id', 'asset_version']`.
+- **`boat_parts`** (`2026_12_15_100300_create_boat_parts_table.php`): `id`, `boat_model_asset_id` (FK -> `boat_model_assets.id`, `cascadeOnDelete`), `part_key` (`string(64)`), `display_name` (`string(120)`), `mesh_names` (`json`), `material_names` (`json` nullable), `default_color` (`string(16)`), `allow_custom_hex` (`boolean`, default `true`), `is_customizable` (`boolean`, default `true`), `sort_order`, `is_active`, timestamps; unique `['boat_model_asset_id', 'part_key']`.
+- **`colors` & `boat_part_colors`** (`2026_12_15_100400_create_colors_and_boat_part_colors_tables.php`): global marine swatch catalog (`id`, `name`, `code` unique, `hex_code`, `description`, `sort_order`, `is_active`, timestamps) and per-part pivot (`boat_part_id` + `color_id` cascadeOnDelete, unique pair).
+- **`design_patterns` & `boat_model_design_patterns`** (`2026_12_15_100500_create_design_patterns_and_compatibility_tables.php`): `id`, `name`, `code` unique, `description`, `preview_image_path`, `renderer_type` (`procedural` | `uv_mask`), `mask_image_path`, `renderer_config` (`json`), `primary_default_color`, `secondary_default_color`, `accent_default_color`, `customizable_channels` (`json`), `sort_order`, `is_active`, timestamps; compatibility pivot `boat_model_design_patterns` (`boat_model_id`, `design_pattern_id`, nullable `boat_model_asset_id`).
+- **`stickers` & `boat_model_stickers`** (`2026_12_15_100600_create_stickers_and_compatibility_tables.php`): `id`, `name`, `code` unique, `category` (indexed), `image_path` (nullable), `default_scale` (`decimal(5,2)`), `default_rotation` (`integer`), `supports_color_customization` (`boolean`), `sort_order`, `is_active`, timestamps; compatibility pivot `boat_model_stickers` (`boat_model_id`, `sticker_id`, nullable `boat_model_asset_id`).
+- **`boat_default_configurations`** (`2026_12_15_100700_create_boat_default_configurations_table.php`): `id`, `boat_model_id` (FK `cascadeOnDelete`), `boat_model_asset_id` (unique FK `cascadeOnDelete`), `configuration` (`json`), `default_camera_view` (`string(24)`, default `'perspective'`), `updated_by` (nullable FK -> `users.id`, `nullOnDelete`), timestamps.
+
 ---
 
 ## 2. Planned Domain Schema (Not Yet Migrated)
 
 These tables will be designed and migrated incrementally in upcoming phases:
 
-1. **Users & Roles**
-   - `users.role` (enum/string: `customer`, `admin`, `staff`)
-2. **Customizable Zones, Materials, Accessories & Quotations**
-   - Extended PBR material/accessory compatibility tables and quotation/order tables for future Admin phases.
+1. **Quotations, Pricing Rules & Confirmed Manufacturing Orders**
+   - Pricing tiers, customer quotation PDFs/approvals, and manufacturing order schedules.
 
 ## Schema Conventions
 

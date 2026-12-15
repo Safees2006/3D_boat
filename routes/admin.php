@@ -1,23 +1,227 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminBoatCategoryController;
+use App\Http\Controllers\Admin\AdminBoatDefaultConfigurationController;
+use App\Http\Controllers\Admin\AdminBoatModelAssetController;
+use App\Http\Controllers\Admin\AdminBoatModelController;
+use App\Http\Controllers\Admin\AdminBoatPartController;
+use App\Http\Controllers\Admin\AdminColorController;
+use App\Http\Controllers\Admin\AdminCustomerController;
+use App\Http\Controllers\Admin\AdminCustomizationRequestController;
+use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminDesignPatternController;
+use App\Http\Controllers\Admin\AdminNotificationController;
+use App\Http\Controllers\Admin\AdminProfileController;
+use App\Http\Controllers\Admin\AdminStickerController;
+use App\Http\Controllers\Admin\AdminUserController;
+use App\Http\Controllers\Admin\Auth\AdminAuthenticatedSessionController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Administration Routes
+| Administration Web Routes (/admin/*)
 |--------------------------------------------------------------------------
-|
-| Administration dashboard Inertia web routes (boat models, 3D assets,
-| materials, accessories, and customization request management).
-|
-| Role-based authorization middleware and admin routes will be added
-| incrementally in subsequent phases.
-|
 */
 
-Route::prefix('admin')
-    ->name('admin.')
-    ->middleware(['auth'])
-    ->group(function () {
-        // Admin module routes will be registered here.
+Route::prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', fn () => redirect()->route('admin.dashboard'))->name('root');
+
+    Route::get('login', [AdminAuthenticatedSessionController::class, 'create'])
+        ->name('login');
+    Route::post('login', [AdminAuthenticatedSessionController::class, 'store'])
+        ->name('login.store');
+
+    Route::middleware(['auth', 'admin.active'])->group(function () {
+        Route::post('logout', [AdminAuthenticatedSessionController::class, 'destroy'])
+            ->name('logout');
+
+        Route::get('dashboard', AdminDashboardController::class)
+            ->name('dashboard');
+
+        // Customization Requests
+        Route::get('customization-requests', [AdminCustomizationRequestController::class, 'index'])
+            ->name('customization-requests.index');
+
+        Route::get('customization-requests/export', [AdminCustomizationRequestController::class, 'exportCsv'])
+            ->name('customization-requests.export');
+
+        Route::get('customization-requests/{reference}', [AdminCustomizationRequestController::class, 'show'])
+            ->name('customization-requests.show');
+
+        Route::patch('customization-requests/{reference}/status', [AdminCustomizationRequestController::class, 'updateStatus'])
+            ->name('customization-requests.status');
+
+        Route::patch('customization-requests/{reference}/assignment', [AdminCustomizationRequestController::class, 'assignReviewer'])
+            ->name('customization-requests.assignment');
+
+        Route::post('customization-requests/{reference}/notes', [AdminCustomizationRequestController::class, 'storeNote'])
+            ->name('customization-requests.notes.store');
+
+        Route::patch('customization-requests/{reference}/notes/{note}', [AdminCustomizationRequestController::class, 'updateNote'])
+            ->name('customization-requests.notes.update');
+
+        Route::get('customization-requests/{reference}/pdf', [AdminCustomizationRequestController::class, 'downloadPdf'])
+            ->name('customization-requests.pdf');
+
+        Route::get('customization-requests/{reference}/assets/{uuid}', [AdminCustomizationRequestController::class, 'streamAsset'])
+            ->name('customization-requests.asset-preview');
+
+        Route::get('customization-requests/{reference}/assets/{uuid}/download', [AdminCustomizationRequestController::class, 'downloadAsset'])
+            ->name('customization-requests.asset-download');
+
+        // Customers
+        Route::get('customers', [AdminCustomerController::class, 'index'])
+            ->name('customers.index');
+
+        Route::get('customers/{id}', [AdminCustomerController::class, 'show'])
+            ->name('customers.show');
+
+        Route::patch('customers/{id}', [AdminCustomerController::class, 'update'])
+            ->name('customers.update');
+
+        // Boat Management: Categories
+        Route::get('boat-categories', [AdminBoatCategoryController::class, 'index'])
+            ->name('boat-categories.index');
+        Route::post('boat-categories', [AdminBoatCategoryController::class, 'store'])
+            ->name('boat-categories.store');
+        Route::patch('boat-categories/{id}', [AdminBoatCategoryController::class, 'update'])
+            ->name('boat-categories.update');
+        Route::patch('boat-categories/{id}/status', [AdminBoatCategoryController::class, 'updateStatus'])
+            ->name('boat-categories.status');
+        Route::delete('boat-categories/{id}', [AdminBoatCategoryController::class, 'destroy'])
+            ->name('boat-categories.destroy');
+
+        // Boat Management: Boat Models
+        Route::get('boat-models', [AdminBoatModelController::class, 'index'])
+            ->name('boat-models.index');
+        Route::get('boat-models/{id}', [AdminBoatModelController::class, 'show'])
+            ->name('boat-models.show');
+        Route::post('boat-models', [AdminBoatModelController::class, 'store'])
+            ->name('boat-models.store');
+        Route::patch('boat-models/{id}', [AdminBoatModelController::class, 'update'])
+            ->name('boat-models.update');
+        Route::patch('boat-models/{id}/status', [AdminBoatModelController::class, 'updateStatus'])
+            ->name('boat-models.status');
+        Route::patch('boat-models/{id}/publish', [AdminBoatModelController::class, 'updatePublish'])
+            ->name('boat-models.publish');
+        Route::post('boat-models/{id}/images', [AdminBoatModelController::class, 'storeImages'])
+            ->name('boat-models.images.store');
+        Route::patch('boat-models/{id}/images/reorder', [AdminBoatModelController::class, 'reorderImages'])
+            ->name('boat-models.images.reorder');
+        Route::delete('boat-models/{id}/images/{imageId}', [AdminBoatModelController::class, 'destroyImage'])
+            ->name('boat-models.images.destroy');
+        Route::delete('boat-models/{id}', [AdminBoatModelController::class, 'destroy'])
+            ->name('boat-models.destroy');
+
+        // Boat Management: 3D Models
+        Route::get('3d-models', [AdminBoatModelAssetController::class, 'index'])
+            ->name('3d-models.index');
+        Route::get('3d-models/{id}', [AdminBoatModelAssetController::class, 'show'])
+            ->name('3d-models.show');
+        Route::post('3d-models', [AdminBoatModelAssetController::class, 'store'])
+            ->name('3d-models.store');
+        Route::patch('3d-models/{id}', [AdminBoatModelAssetController::class, 'update'])
+            ->name('3d-models.update');
+        Route::patch('3d-models/{id}/activate', [AdminBoatModelAssetController::class, 'activate'])
+            ->name('3d-models.activate');
+        Route::delete('3d-models/{id}', [AdminBoatModelAssetController::class, 'destroy'])
+            ->name('3d-models.destroy');
+
+        // Boat Management: Customizable Parts
+        Route::get('customizable-parts', [AdminBoatPartController::class, 'index'])
+            ->name('customizable-parts.index');
+        Route::post('customizable-parts', [AdminBoatPartController::class, 'store'])
+            ->name('customizable-parts.store');
+        Route::post('customizable-parts/seed-defaults', [AdminBoatPartController::class, 'seedDefaults'])
+            ->name('customizable-parts.seed-defaults');
+        Route::patch('customizable-parts/{id}', [AdminBoatPartController::class, 'update'])
+            ->name('customizable-parts.update');
+        Route::patch('customizable-parts/{id}/status', [AdminBoatPartController::class, 'updateStatus'])
+            ->name('customizable-parts.status');
+        Route::delete('customizable-parts/{id}', [AdminBoatPartController::class, 'destroy'])
+            ->name('customizable-parts.destroy');
+
+        // Boat Management: Colours
+        Route::get('colours', [AdminColorController::class, 'index'])
+            ->name('colours.index');
+        Route::post('colours', [AdminColorController::class, 'store'])
+            ->name('colours.store');
+        Route::post('colours/assign-part', [AdminColorController::class, 'assignPart'])
+            ->name('colours.assign-part');
+        Route::patch('colours/{id}', [AdminColorController::class, 'update'])
+            ->name('colours.update');
+        Route::patch('colours/{id}/status', [AdminColorController::class, 'updateStatus'])
+            ->name('colours.status');
+        Route::delete('colours/{id}', [AdminColorController::class, 'destroy'])
+            ->name('colours.destroy');
+
+        // Boat Management: Design Patterns
+        Route::get('design-patterns', [AdminDesignPatternController::class, 'index'])
+            ->name('design-patterns.index');
+        Route::post('design-patterns', [AdminDesignPatternController::class, 'store'])
+            ->name('design-patterns.store');
+        Route::post('design-patterns/seed-templates', [AdminDesignPatternController::class, 'seedTemplates'])
+            ->name('design-patterns.seed-templates');
+        Route::patch('design-patterns/{id}', [AdminDesignPatternController::class, 'update'])
+            ->name('design-patterns.update');
+        Route::patch('design-patterns/{id}/status', [AdminDesignPatternController::class, 'updateStatus'])
+            ->name('design-patterns.status');
+        Route::post('design-patterns/{id}/compatibility', [AdminDesignPatternController::class, 'syncCompatibility'])
+            ->name('design-patterns.compatibility');
+        Route::delete('design-patterns/{id}', [AdminDesignPatternController::class, 'destroy'])
+            ->name('design-patterns.destroy');
+
+        // Boat Management: Stickers
+        Route::get('stickers', [AdminStickerController::class, 'index'])
+            ->name('stickers.index');
+        Route::post('stickers', [AdminStickerController::class, 'store'])
+            ->name('stickers.store');
+        Route::post('stickers/seed-defaults', [AdminStickerController::class, 'seedDefaults'])
+            ->name('stickers.seed-defaults');
+        Route::patch('stickers/{id}', [AdminStickerController::class, 'update'])
+            ->name('stickers.update');
+        Route::patch('stickers/{id}/status', [AdminStickerController::class, 'updateStatus'])
+            ->name('stickers.status');
+        Route::post('stickers/{id}/compatibility', [AdminStickerController::class, 'syncCompatibility'])
+            ->name('stickers.compatibility');
+        Route::delete('stickers/{id}', [AdminStickerController::class, 'destroy'])
+            ->name('stickers.destroy');
+
+        // Boat Management: Default Configurations
+        Route::get('default-configurations/{assetId?}', [AdminBoatDefaultConfigurationController::class, 'show'])
+            ->name('default-configurations.show');
+        Route::put('default-configurations/{assetId}', [AdminBoatDefaultConfigurationController::class, 'upsert'])
+            ->name('default-configurations.upsert');
+        Route::delete('default-configurations/{assetId}', [AdminBoatDefaultConfigurationController::class, 'destroy'])
+            ->name('default-configurations.destroy');
+
+        // System Users (all active Admins manage Admin accounts)
+        Route::get('users', [AdminUserController::class, 'index'])
+            ->name('users.index');
+
+        Route::post('users', [AdminUserController::class, 'store'])
+            ->name('users.store');
+
+        Route::patch('users/{id}', [AdminUserController::class, 'update'])
+            ->name('users.update');
+
+        Route::patch('users/{id}/status', [AdminUserController::class, 'updateStatus'])
+            ->name('users.status');
+
+        // Profile & Settings
+        Route::get('profile', [AdminProfileController::class, 'show'])
+            ->name('profile');
+        Route::patch('profile', [AdminProfileController::class, 'updateProfile'])
+            ->name('profile.update');
+        Route::put('profile/password', [AdminProfileController::class, 'updatePassword'])
+            ->name('profile.password');
+        Route::get('settings', [AdminProfileController::class, 'show'])
+            ->name('settings');
+
+        // Admin Notifications
+        Route::patch('notifications/{id}/read', [AdminNotificationController::class, 'markAsRead'])
+            ->name('notifications.read');
+        Route::post('notifications/read-all', [AdminNotificationController::class, 'markAllAsRead'])
+            ->name('notifications.read-all');
     });
+});
