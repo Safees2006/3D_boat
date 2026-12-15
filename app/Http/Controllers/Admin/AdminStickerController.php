@@ -46,7 +46,7 @@ class AdminStickerController extends Controller
         ]);
 
         $boatModels = BoatModel::query()
-            ->with('activeAsset:id,boat_model_id,glb_path')
+            ->with('activeAsset')
             ->ordered()
             ->get()
             ->map(fn (BoatModel $boat) => [
