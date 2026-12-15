@@ -129,6 +129,7 @@ export function getStickerById(stickerId: string): StickerCatalogItem | undefine
 }
 
 export function buildStickerSvgDataUrl(sticker: StickerCatalogItem, color: string): string {
-    const resolvedSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${sticker.viewBox}" width="256" height="256" color="${color}">${sticker.svgMarkup}</svg>`;
+    const coloredMarkup = sticker.svgMarkup.replaceAll('currentColor', color);
+    const resolvedSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${sticker.viewBox}" width="256" height="256" color="${color}" fill="${color}">${coloredMarkup}</svg>`;
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(resolvedSvg)}`;
 }

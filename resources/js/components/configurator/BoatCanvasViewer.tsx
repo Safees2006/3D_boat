@@ -465,7 +465,7 @@ export function BoatCanvasViewer({
                     <ViewerErrorBoundary key={viewerKey} onRetry={handleRetry}>
                         <LoadingOverlay isReady={isModelReady} />
                         <Canvas
-                            shadows
+                            shadows={{ type: THREE.PCFShadowMap }}
                             dpr={[1, 2]}
                             camera={{
                                 position: CAMERA_VIEW_PRESETS[initialPreset].position,

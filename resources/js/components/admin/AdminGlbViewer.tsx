@@ -242,7 +242,7 @@ export function AdminGlbViewer({
                 <ViewerErrorBoundary>
                     <ViewerLoaderOverlay />
                     <Canvas
-                        shadows
+                        shadows={{ type: THREE.PCFShadowMap }}
                         dpr={[1, 2]}
                         camera={{
                             position: CAMERA_VIEW_PRESETS.perspective.position,

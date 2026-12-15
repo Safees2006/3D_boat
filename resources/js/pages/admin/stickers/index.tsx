@@ -136,6 +136,7 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
         setTestingSticker(st);
         setTestScale(Math.round(st.defaultScale * 28));
         setTestRot(st.defaultRotation);
+        setTestColor(getStickerById(st.code)?.defaultColor ?? '#FFFFFF');
     };
 
     const handleSubmit = (e: FormEvent) => {
@@ -470,12 +471,24 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                                     {testingSticker.supportsColorCustomization && (
                                         <div className="space-y-1">
                                             <Label className="text-xs">Test Tint</Label>
-                                            <Input
-                                                type="color"
-                                                value={testColor}
-                                                onChange={(e) => setTestColor(e.target.value)}
-                                                className="h-8 p-1"
-                                            />
+                                            <label
+                                                className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-2 dark:border-slate-700 dark:bg-slate-950"
+                                                title="Choose sticker test tint"
+                                            >
+                                                <span
+                                                    className="h-5 w-5 shrink-0 rounded border border-slate-300 dark:border-slate-600"
+                                                    style={{ backgroundColor: testColor }}
+                                                />
+                                                <span className="font-mono text-[11px] font-medium text-slate-700 uppercase dark:text-slate-200">
+                                                    {testColor}
+                                                </span>
+                                                <input
+                                                    type="color"
+                                                    value={testColor}
+                                                    onChange={(e) => setTestColor(e.target.value.toUpperCase())}
+                                                    className="sr-only"
+                                                />
+                                            </label>
                                         </div>
                                     )}
                                 </div>
@@ -512,11 +525,20 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                                             <tr key={st.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                                                 <td className="px-4 py-3">
                                                     <div className="flex items-center gap-3">
-                                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800">
+                                                        <div
+                                                            className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 p-1.5 dark:border-slate-700 ${
+                                                                !st.imageUrl && builtIn ? 'bg-[#092D40]' : 'bg-slate-100 dark:bg-slate-800'
+                                                            }`}
+                                                        >
                                                             {st.imageUrl ? (
                                                                 <img src={st.imageUrl} alt={st.name} className="h-full w-full object-contain" />
                                                             ) : builtIn ? (
-                                                                <Sticker className="h-5 w-5 text-[#126B9A] dark:text-sky-400" />
+                                                                <svg
+                                                                    viewBox={builtIn.viewBox}
+                                                                    className="h-full w-full"
+                                                                    style={{ color: builtIn.defaultColor }}
+                                                                    dangerouslySetInnerHTML={{ __html: builtIn.svgMarkup }}
+                                                                />
                                                             ) : (
                                                                 <Sticker className="h-5 w-5 text-slate-400" />
                                                             )}

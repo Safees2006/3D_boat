@@ -157,7 +157,7 @@ export function FishingBoatModel({
 
                 hullSides[side] = { mesh, material: primaryClonedMat };
 
-                const overlayGeometry = createCurvedOverlayGeometry(clonedGeometry, side, 0.009);
+                const overlayGeometry = createCurvedOverlayGeometry(clonedGeometry, side, 0.015);
                 overlayGeos.push(overlayGeometry);
 
                 const overlayMaterial = new THREE.MeshStandardMaterial({
@@ -168,6 +168,7 @@ export function FishingBoatModel({
                     depthWrite: false,
                     polygonOffset: true,
                     polygonOffsetFactor: -2,
+                    polygonOffsetUnits: -2,
                     roughness: 0.34,
                     metalness: 0,
                     side: THREE.DoubleSide,
@@ -176,7 +177,7 @@ export function FishingBoatModel({
                 const overlayMesh = new THREE.Mesh(overlayGeometry, overlayMaterial);
                 overlayMesh.name = `Hull_Overlay_${side === 'left' ? 'Port' : 'Starboard'}`;
                 overlayMesh.visible = false;
-                overlayMesh.renderOrder = 2;
+                overlayMesh.renderOrder = 4;
                 mesh.parent?.add(overlayMesh);
 
                 overlays[side] = overlayMesh;
@@ -270,7 +271,7 @@ export function FishingBoatModel({
         let cancelled = false;
 
         const pendingKeys = stickers.filter((sticker) => {
-            const cacheKey = `${sticker.stickerId}:${sticker.color.toUpperCase()}`;
+            const cacheKey = `${sticker.stickerId}:${sticker.color.toUpperCase()}:${sticker.imageUrl ?? ''}`;
             return !loadedStickerImagesRef.current.has(cacheKey);
         });
 
