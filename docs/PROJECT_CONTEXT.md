@@ -1,0 +1,42 @@
+# Project Context — BoatCraft
+
+## 1. Overview
+
+**BoatCraft** is a 3D Boat Customization and Configuration System built for a boat manufacturing yard. It enables customers to browse boat models, customize exterior and interior colors, designs, materials, and compatible accessories with live 3D visual feedback, and submit formal customization requests to the yard's administration and engineering team.
+
+## 2. System Pillars
+
+1. **Customer-Facing Website** (Inertia.js + React + Tailwind CSS)
+   - Marine-themed public website (`/`, `/boats`, `/boats/{slug}`, `/boats/{slug}/customize`, `/boats/{slug}/customize/review`, `/saved-designs`, `/customization-requests/{reference}/confirmation`), boat catalogue with search/filtering/pagination, verified specification sheets, versioned draft save/restore (`?draft=`), multi-angle 3D preview capture & download, request submission with sequential `BC-YYYY-000001` references, and downloadable PDF request summaries.
+   - Global CSS variables in `resources/css/app.css`: `#092D40` Primary Navy, `#126B9A` Ocean Blue, `#0891B2` Marine Teal, `#F4F7FA` Light Surface, `#FFFFFF` White, `#F59E0B` Accent Orange.
+2. **Interactive 3D Boat Configurator** (Three.js + React Three Fiber + React Three Drei)
+   - Real-time GLB/GLTF rendering, camera orbit/presets, dynamic zone materials/colors, procedural curved-hull design patterns, multilingual boat naming (English/Tamil/Sinhala), SVG hull stickers, custom logo preview, and Undo/Redo state history.
+3. **Administration Dashboard** (Inertia.js + React + Tailwind CSS — future phase)
+   - Management of boat models, 3D GLB assets, customizable zones, materials, color palettes, accessories, pricing rules, and customer customization requests.
+4. **Centralized Backend & REST API v1** (Laravel 12 + Sanctum)
+   - Shared domain logic and versioned JSON endpoints (`/api/v1/*`) designed for the **Flutter mobile application** and external integrations.
+
+## 3. Verified Technology Stack
+
+| Layer | Technology | Version / Notes |
+| --- | --- | --- |
+| Backend Framework | Laravel | `^12.0` (12.77.0 installed) |
+| Language (Backend) | PHP | `^8.2` |
+| API Auth | Laravel Sanctum & Guest Tokens | `^4.0` (`HasApiTokens` on `User` + SHA-256 `X-Guest-Token` access) |
+| PDF Generation | barryvdh/laravel-dompdf | `^3.1.2` (`dompdf/dompdf ^3.1.6` for customization request summaries) |
+| Frontend Bridge | Inertia.js | `inertiajs/inertia-laravel ^2.0`, `@inertiajs/react ^2.0.0` |
+| UI Library | React + TypeScript | React `^19.0.0`, TypeScript `^5.7.2` |
+| Styling | Tailwind CSS | `^4.0.0` (`@tailwindcss/vite ^4.0.6`), Radix UI primitives |
+| Routing Helper | Ziggy | `tightenco/ziggy ^2.4` |
+| Database | MySQL | `boatcraft` on `127.0.0.1:3306` |
+| Automated Testing | Pest PHP | `^3.8` (`pestphp/pest-plugin-laravel ^3.2`, SQLite `:memory:`) |
+| Formatting / Linting | Pint, ESLint, Prettier | Installed and configured |
+| 3D Rendering Stack | Three.js, R3F, Drei | `three ^0.187.0`, `@react-three/fiber ^9.8.2`, `@react-three/drei ^10.7.9`, `@types/three ^0.187.0` |
+| Future Mobile App | Flutter | Consumes `/api/v1/*` via Sanctum Bearer tokens |
+
+## 4. Core Architectural Principles
+
+- **Clean Separation of Concerns**: Customer web pages, Admin web pages, and REST API v1 endpoints live in dedicated route files, controller namespaces, and frontend page folders while sharing domain Actions/Services/Models.
+- **API-First Parity**: Every business module exposed to the web UI must also expose clean, authenticated, paginated, and validated `/api/v1/*` endpoints for Flutter mobile parity.
+- **Incremental Delivery**: Build module by module. Do not install 3D packages or implement domain tables/pages before their scheduled phase.
+- **Security by Default**: Policy-based authorization, FormRequest validation, explicit `$fillable` allow-lists, CSRF for stateful web routes, Sanctum Bearer tokens for mobile APIs, and safe file upload handling for 3D GLB assets.

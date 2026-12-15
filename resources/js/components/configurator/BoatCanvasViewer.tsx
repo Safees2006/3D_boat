@@ -1,0 +1,510 @@
+import { CameraRig } from '@/components/configurator/CameraRig';
+import { FishingBoatModel } from '@/components/configurator/FishingBoatModel';
+import { ViewerErrorBoundary } from '@/components/configurator/ViewerErrorBoundary';
+import { CAMERA_VIEW_PRESETS, FISHING_BOAT_PARTS } from '@/config/fishing-boat-config';
+import { downloadDataUrl } from '@/lib/customization-client';
+import {
+    type BoatNameConfig,
+    type BoatPartColors,
+    type BoatPartKey,
+    type CameraCommand,
+    type CameraViewPreset,
+    type CustomLogoConfig,
+    type DesignPatternId,
+    type PlacedStickerConfig,
+    type PreviewCaptureApi,
+} from '@/types/configurator';
+import { ContactShadows, Environment, Lightformer, useGLTF, useProgress } from '@react-three/drei';
+import { Canvas, useThree } from '@react-three/fiber';
+import { Camera, Compass, Download, Loader2, Maximize2, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+
+interface BoatCanvasViewerProps {
+    modelUrl: string;
+    modelName: string;
+    colors: BoatPartColors;
+    patternId: DesignPatternId;
+    boatName: BoatNameConfig;
+    stickers: readonly PlacedStickerConfig[];
+    customLogo: CustomLogoConfig | null;
+    customLogoImage: HTMLImageElement | null;
+    activePart: BoatPartKey;
+    readOnly?: boolean;
+    onSelectPart?: (partKey: BoatPartKey) => void;
+    onRegisterCaptureApi?: (api: PreviewCaptureApi) => void;
+}
+
+interface OrbitControlsLike {
+    target: THREE.Vector3;
+    enableDamping: boolean;
+    update: () => void;
+}
+
+function CanvasSnapshotBridge({ onRegisterCaptureApi }: { onRegisterCaptureApi?: (api: PreviewCaptureApi) => void }) {
+    const { gl, scene, camera, controls } = useThree();
+
+    useEffect(() => {
+        if (!onRegisterCaptureApi) {
+            return;
+        }
+
+        const captureAngle = (preset: CameraViewPreset, mimeType: 'image/png' | 'image/jpeg' = 'image/jpeg', quality = 0.9): string | null => {
+            const orbit = controls as unknown as OrbitControlsLike | null;
+            const prevPos = camera.position.clone();
+            const prevTarget = orbit ? orbit.target.clone() : new THREE.Vector3(...CAMERA_VIEW_PRESETS.perspective.target);
+            const prevDamping = orbit?.enableDamping ?? false;
+
+            try {
+                if (orbit) {
+                    orbit.enableDamping = false;
+                }
+
+                const cfg = CAMERA_VIEW_PRESETS[preset];
+                camera.position.set(...cfg.position);
+                if (orbit) {
+                    orbit.target.set(...cfg.target);
+                    orbit.update();
+                } else {
+                    camera.lookAt(...cfg.target);
+                }
+                camera.updateProjectionMatrix();
+
+                gl.render(scene, camera);
+                const dataUrl = gl.domElement.toDataURL(mimeType, quality);
+                if (!dataUrl || !dataUrl.startsWith('data:image/') || dataUrl.length < 100) {
+                    return null;
+                }
+                return dataUrl;
+            } catch {
+                return null;
+            } finally {
+                camera.position.copy(prevPos);
+                if (orbit) {
+                    orbit.target.copy(prevTarget);
+                    orbit.enableDamping = prevDamping;
+                    orbit.update();
+                } else {
+                    camera.lookAt(prevTarget);
+                }
+                camera.updateProjectionMatrix();
+                gl.render(scene, camera);
+            }
+        };
+
+        const captureAngles = (
+            presets: readonly CameraViewPreset[],
+            mimeType: 'image/png' | 'image/jpeg' = 'image/jpeg',
+            quality = 0.9,
+        ): Partial<Record<CameraViewPreset, string>> => {
+            const orbit = controls as unknown as OrbitControlsLike | null;
+            const prevPos = camera.position.clone();
+            const prevTarget = orbit ? orbit.target.clone() : new THREE.Vector3(...CAMERA_VIEW_PRESETS.perspective.target);
+            const prevDamping = orbit?.enableDamping ?? false;
+            const results: Partial<Record<CameraViewPreset, string>> = {};
+
+            try {
+                if (orbit) {
+                    orbit.enableDamping = false;
+                }
+
+                for (const preset of presets) {
+                    const cfg = CAMERA_VIEW_PRESETS[preset];
+                    camera.position.set(...cfg.position);
+                    if (orbit) {
+                        orbit.target.set(...cfg.target);
+                        orbit.update();
+                    } else {
+                        camera.lookAt(...cfg.target);
+                    }
+                    camera.updateProjectionMatrix();
+                    gl.render(scene, camera);
+
+                    const dataUrl = gl.domElement.toDataURL(mimeType, quality);
+                    if (dataUrl && dataUrl.startsWith('data:image/') && dataUrl.length >= 100) {
+                        results[preset] = dataUrl;
+                    }
+                }
+            } catch {
+                // Return only successfully captured views
+            } finally {
+                camera.position.copy(prevPos);
+                if (orbit) {
+                    orbit.target.copy(prevTarget);
+                    orbit.enableDamping = prevDamping;
+                    orbit.update();
+                } else {
+                    camera.lookAt(prevTarget);
+                }
+                camera.updateProjectionMatrix();
+                gl.render(scene, camera);
+            }
+
+            return results;
+        };
+
+        onRegisterCaptureApi({ captureAngle, captureAngles });
+    }, [camera, controls, gl, onRegisterCaptureApi, scene]);
+
+    return null;
+}
+
+const VIEW_PRESET_ORDER: readonly CameraViewPreset[] = ['perspective', 'front', 'back', 'left', 'right', 'top'];
+
+function LoadingOverlay({ isReady }: { isReady: boolean }) {
+    const { active, progress } = useProgress();
+
+    if (isReady && !active) {
+        return null;
+    }
+
+    const roundedProgress = Math.min(100, Math.round(progress));
+
+    return (
+        <div
+            className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-slate-950/70 backdrop-blur-sm"
+            role="status"
+            aria-live="polite"
+        >
+            <div className="flex items-center gap-2.5 text-sky-200">
+                <Loader2 className="size-5 animate-spin text-cyan-400" />
+                <span className="text-sm font-medium tracking-wide">Loading 3D Boat Model... {roundedProgress}%</span>
+            </div>
+            <div className="h-1.5 w-48 overflow-hidden rounded-full bg-slate-800">
+                <div
+                    className="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-400 transition-all duration-200"
+                    style={{ width: `${roundedProgress}%` }}
+                />
+            </div>
+        </div>
+    );
+}
+
+export function BoatCanvasViewer({
+    modelUrl,
+    modelName,
+    colors,
+    patternId,
+    boatName,
+    stickers,
+    customLogo,
+    customLogoImage,
+    activePart,
+    readOnly = false,
+    onSelectPart,
+    onRegisterCaptureApi,
+}: BoatCanvasViewerProps) {
+    const [activePreset, setActivePreset] = useState<CameraViewPreset>('perspective');
+    const [cameraCommand, setCameraCommand] = useState<CameraCommand | null>(null);
+    const [viewerKey, setViewerKey] = useState(0);
+    const [isModelReady, setIsModelReady] = useState(false);
+    const [webGLSupported, setWebGLSupported] = useState<boolean>(true);
+    const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+    const [captureError, setCaptureError] = useState<string | null>(null);
+    const commandNonceRef = useRef(0);
+    const captureApiRef = useRef<PreviewCaptureApi | null>(null);
+
+    useEffect(() => {
+        try {
+            const canvas = document.createElement('canvas');
+            const gl = canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            setWebGLSupported(Boolean(gl));
+        } catch {
+            setWebGLSupported(false);
+        }
+    }, []);
+
+    const handleRegisterCapture = useCallback(
+        (api: PreviewCaptureApi) => {
+            captureApiRef.current = api;
+            onRegisterCaptureApi?.(api);
+        },
+        [onRegisterCaptureApi],
+    );
+
+    const nextNonce = () => {
+        commandNonceRef.current += 1;
+        return commandNonceRef.current;
+    };
+
+    const handleSelectView = (preset: CameraViewPreset) => {
+        setActivePreset(preset);
+        setCameraCommand({
+            type: 'view',
+            preset,
+            nonce: nextNonce(),
+        });
+    };
+
+    const handleResetCamera = () => {
+        handleSelectView('perspective');
+    };
+
+    const handleZoom = (factor: number) => {
+        setCameraCommand({
+            type: 'zoom',
+            factor,
+            nonce: nextNonce(),
+        });
+    };
+
+    const handleModelReady = useCallback(() => {
+        setIsModelReady(true);
+    }, []);
+
+    const handleRetry = () => {
+        useGLTF.clear(modelUrl);
+        setIsModelReady(false);
+        setCaptureError(null);
+        setViewerKey((prev) => prev + 1);
+    };
+
+    const handleDownloadPreview = (preset: CameraViewPreset, format: 'png' | 'jpeg') => {
+        setCaptureError(null);
+        setDownloadMenuOpen(false);
+
+        if (!captureApiRef.current || !isModelReady) {
+            setCaptureError('Please wait for the 3D boat model to finish loading before downloading a preview.');
+            return;
+        }
+
+        const mime = format === 'png' ? 'image/png' : 'image/jpeg';
+        const dataUrl = captureApiRef.current.captureAngle(preset, mime, 0.92);
+        if (!dataUrl) {
+            setCaptureError('Unable to capture 3D preview image from the WebGL canvas.');
+            return;
+        }
+
+        const safeName = modelName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        downloadDataUrl(dataUrl, `${safeName}-${preset}.${format}`);
+    };
+
+    const activePartMeta = FISHING_BOAT_PARTS.find((part) => part.key === activePart);
+
+    return (
+        <div className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-800/80 bg-[radial-gradient(ellipse_at_top,_#0f2942_0%,_#091728_55%,_#040c17_100%)] shadow-2xl">
+            {/* Top Viewer HUD */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-4">
+                <div className="pointer-events-auto inline-flex items-center gap-2 rounded-xl border border-white/10 bg-slate-950/75 px-3 py-1.5 text-xs text-slate-200 backdrop-blur-md">
+                    <Compass className="size-3.5 text-cyan-400" />
+                    <span className="font-medium text-white">{modelName}</span>
+                    {!readOnly && activePartMeta && (
+                        <>
+                            <span className="text-slate-500">•</span>
+                            <span className="inline-flex items-center gap-1.5 text-cyan-300">
+                                <span
+                                    className="size-2.5 rounded-full border border-white/40"
+                                    style={{
+                                        backgroundColor: colors[activePart],
+                                    }}
+                                />
+                                {activePartMeta.label}
+                            </span>
+                        </>
+                    )}
+                </div>
+
+                {/* Zoom, Download & Reset Camera Toolbar */}
+                <div className="pointer-events-auto relative flex items-center gap-1 rounded-xl border border-white/10 bg-slate-950/75 p-1 backdrop-blur-md">
+                    <button
+                        type="button"
+                        onClick={() => handleZoom(0.8)}
+                        title="Zoom In"
+                        aria-label="Zoom In"
+                        className="inline-flex size-8 items-center justify-center rounded-lg text-slate-200 transition hover:bg-white/10 hover:text-white"
+                    >
+                        <ZoomIn className="size-4" />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleZoom(1.25)}
+                        title="Zoom Out"
+                        aria-label="Zoom Out"
+                        className="inline-flex size-8 items-center justify-center rounded-lg text-slate-200 transition hover:bg-white/10 hover:text-white"
+                    >
+                        <ZoomOut className="size-4" />
+                    </button>
+                    <div className="mx-0.5 h-4 w-px bg-white/15" />
+                    <button
+                        type="button"
+                        onClick={() => setDownloadMenuOpen((prev) => !prev)}
+                        title="Download 3D Preview"
+                        aria-expanded={downloadMenuOpen}
+                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10 hover:text-white"
+                    >
+                        <Download className="size-3.5" />
+                        <span className="hidden sm:inline">Preview</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleResetCamera}
+                        title="Reset Camera"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10 hover:text-white"
+                    >
+                        <RotateCcw className="size-3.5" />
+                        <span className="hidden sm:inline">Reset View</span>
+                    </button>
+
+                    {downloadMenuOpen && (
+                        <div className="absolute top-full right-0 z-30 mt-2 w-60 rounded-xl border border-slate-700 bg-slate-950/95 p-2 text-xs text-slate-200 shadow-2xl backdrop-blur-md">
+                            <p className="mb-1.5 flex items-center gap-1.5 px-2 py-1 text-[11px] font-semibold text-cyan-300">
+                                <Camera className="size-3.5" />
+                                Download Angle Preview
+                            </p>
+                            <div className="space-y-1">
+                                {VIEW_PRESET_ORDER.map((preset) => (
+                                    <div key={preset} className="flex items-center justify-between rounded-lg px-2 py-1 hover:bg-white/5">
+                                        <span>{CAMERA_VIEW_PRESETS[preset].label}</span>
+                                        <div className="flex gap-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDownloadPreview(preset, 'png')}
+                                                className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold hover:bg-sky-500 hover:text-white"
+                                            >
+                                                PNG
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDownloadPreview(preset, 'jpeg')}
+                                                className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold hover:bg-sky-500 hover:text-white"
+                                            >
+                                                JPG
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {captureError && (
+                <div
+                    role="alert"
+                    className="absolute inset-x-4 top-16 z-20 rounded-xl border border-rose-500/40 bg-rose-950/90 px-3 py-2 text-xs text-rose-200 shadow-lg"
+                >
+                    {captureError}
+                </div>
+            )}
+
+            {/* 3D Canvas Viewport */}
+            <div className="relative flex-1 touch-none">
+                {!webGLSupported ? (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center text-slate-200">
+                        <Maximize2 className="size-8 text-cyan-400" />
+                        <p className="text-sm font-semibold text-white">WebGL is unavailable in this browser</p>
+                        <p className="max-w-sm text-xs text-slate-400">
+                            Hardware acceleration or WebGL support is required to render the interactive 3D fishing boat model.
+                        </p>
+                    </div>
+                ) : (
+                    <ViewerErrorBoundary key={viewerKey} onRetry={handleRetry}>
+                        <LoadingOverlay isReady={isModelReady} />
+                        <Canvas
+                            shadows
+                            dpr={[1, 2]}
+                            camera={{
+                                position: CAMERA_VIEW_PRESETS.perspective.position,
+                                fov: 40,
+                                near: 0.1,
+                                far: 100,
+                            }}
+                            gl={{
+                                antialias: true,
+                                toneMapping: THREE.ACESFilmicToneMapping,
+                                toneMappingExposure: 1.05,
+                            }}
+                        >
+                            {/* Marine Sky & Studio Lighting */}
+                            <hemisphereLight args={['#e0f2fe', '#0c4a6e', 0.75]} />
+                            <ambientLight intensity={0.35} />
+                            <directionalLight
+                                position={[6, 9, 5]}
+                                intensity={2.15}
+                                castShadow
+                                shadow-mapSize={[2048, 2048]}
+                                shadow-bias={-0.0004}
+                                shadow-camera-near={1}
+                                shadow-camera-far={22}
+                                shadow-camera-left={-4.5}
+                                shadow-camera-right={4.5}
+                                shadow-camera-top={4.5}
+                                shadow-camera-bottom={-4.5}
+                            />
+                            <directionalLight position={[-6, 4, -5]} intensity={0.8} color="#bae6fd" />
+
+                            {/* Procedural Local Studio Reflections (zero external HDRI requests) */}
+                            <Environment resolution={256}>
+                                <group rotation={[-Math.PI / 3, 0, 0]}>
+                                    <Lightformer form="rect" intensity={2.2} position={[0, 6, -4]} scale={[12, 6, 1]} color="#f0f9ff" />
+                                    <Lightformer form="rect" intensity={1.3} position={[6, 3, 4]} scale={[8, 4, 1]} color="#bae6fd" />
+                                    <Lightformer form="rect" intensity={0.9} position={[-6, 2, -2]} scale={[8, 4, 1]} color="#e0f2fe" />
+                                    <Lightformer
+                                        form="ring"
+                                        intensity={0.6}
+                                        position={[0, -5, 0]}
+                                        rotation={[Math.PI / 2, 0, 0]}
+                                        scale={[10, 10, 1]}
+                                        color="#0284c7"
+                                    />
+                                </group>
+                            </Environment>
+
+                            <Suspense fallback={null}>
+                                <FishingBoatModel
+                                    modelUrl={modelUrl}
+                                    colors={colors}
+                                    patternId={patternId}
+                                    boatName={boatName}
+                                    stickers={stickers}
+                                    customLogo={customLogo}
+                                    customLogoImage={customLogoImage}
+                                    onSelectPart={readOnly ? undefined : onSelectPart}
+                                    onModelReady={handleModelReady}
+                                />
+                            </Suspense>
+
+                            {/* Grounded Shadow Plane */}
+                            <ContactShadows position={[0, -0.155, 0]} opacity={0.5} scale={11} blur={2.3} far={3.5} color="#041527" />
+
+                            <CameraRig command={cameraCommand} />
+                            <CanvasSnapshotBridge onRegisterCaptureApi={handleRegisterCapture} />
+                        </Canvas>
+                    </ViewerErrorBoundary>
+                )}
+            </div>
+
+            {/* Bottom Camera Presets & Interaction Hint */}
+            <div className="z-10 flex flex-col gap-2 border-t border-white/10 bg-slate-950/85 px-3 py-2.5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:px-4">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0" role="group" aria-label="Camera angle presets">
+                    {VIEW_PRESET_ORDER.map((presetKey) => {
+                        const preset = CAMERA_VIEW_PRESETS[presetKey];
+                        const isActive = activePreset === presetKey;
+
+                        return (
+                            <button
+                                key={presetKey}
+                                type="button"
+                                onClick={() => handleSelectView(presetKey)}
+                                aria-pressed={isActive}
+                                className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                                    isActive
+                                        ? 'bg-sky-500 text-white shadow-sm shadow-sky-500/30'
+                                        : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                                }`}
+                            >
+                                {preset.label}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                <p className="hidden text-[11px] text-slate-400 xl:block">
+                    Drag to rotate • Scroll or pinch to zoom
+                    {!readOnly && ' • Click a boat part to customize'}
+                </p>
+            </div>
+        </div>
+    );
+}

@@ -1,0 +1,449 @@
+import { getCanvasFontFamily } from '@/config/design-patterns';
+import { buildStickerSvgDataUrl, getStickerById } from '@/config/sticker-catalog';
+import { type BoatNameConfig, type CustomLogoConfig, type DesignPatternId, type PlacedStickerConfig } from '@/types/configurator';
+import * as THREE from 'three';
+
+export type HullSide = 'left' | 'right';
+
+export const HULL_CANVAS_WIDTH = 2048;
+export const HULL_CANVAS_HEIGHT = 512;
+
+/**
+ * Physical hull aspect ratio is ~5.30m length by ~0.66m curved arc height (~8:1).
+ * With a 2048x512 canvas (4:1), scaling X by 0.5 during drawing keeps fonts,
+ * stickers, and uploaded logos 1:1 proportional in 3D space.
+ */
+const HULL_ASPECT_CORRECTION_X = 0.5;
+
+const stickerImageCache = new Map<string, Promise<HTMLImageElement>>();
+
+export function getCachedStickerImage(stickerId: string, color: string): Promise<HTMLImageElement | null> {
+    const item = getStickerById(stickerId);
+    if (!item) {
+        return Promise.resolve(null);
+    }
+
+    const cacheKey = `${stickerId}:${color.toUpperCase()}`;
+    const existing = stickerImageCache.get(cacheKey);
+    if (existing) {
+        return existing;
+    }
+
+    const promise = new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = (err) => {
+            stickerImageCache.delete(cacheKey);
+            reject(err);
+        };
+        img.src = buildStickerSvgDataUrl(item, color);
+    });
+
+    stickerImageCache.set(cacheKey, promise);
+    return promise;
+}
+
+/**
+ * Computes sheerline-normalized planar/curved UVs on `Hull_Main_Port` and
+ * `Hull_Main_Starboard`, which ship without TEXCOORD_0 in the prototype GLB.
+ */
+export function applyCurvedHullUVs(geometry: THREE.BufferGeometry, side: HullSide): void {
+    const position = geometry.getAttribute('position');
+    if (!position) {
+        return;
+    }
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    const slices = new Map<number, { minY: number; maxY: number }>();
+
+    for (let i = 0; i < position.count; i += 1) {
+        const x = position.getX(i);
+        const y = position.getY(i);
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+
+        const bucket = Math.round(x * 1000);
+        const existing = slices.get(bucket);
+        if (existing) {
+            existing.minY = Math.min(existing.minY, y);
+            existing.maxY = Math.max(existing.maxY, y);
+        } else {
+            slices.set(bucket, { minY: y, maxY: y });
+        }
+    }
+
+    const spanX = Math.max(maxX - minX, 0.001);
+    const uvs = new Float32Array(position.count * 2);
+
+    for (let i = 0; i < position.count; i += 1) {
+        const x = position.getX(i);
+        const y = position.getY(i);
+        const bucket = Math.round(x * 1000);
+        const slice = slices.get(bucket);
+
+        const uLinear = (x - minX) / spanX;
+        const u = side === 'left' ? uLinear : 1 - uLinear;
+
+        const minY = slice?.minY ?? y;
+        const maxY = slice?.maxY ?? y;
+        const spanY = Math.max(maxY - minY, 0.001);
+        const v = THREE.MathUtils.clamp((y - minY) / spanY, 0, 1);
+
+        uvs[i * 2] = u;
+        uvs[i * 2 + 1] = v;
+    }
+
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    if (!geometry.getAttribute('normal')) {
+        geometry.computeVertexNormals();
+    }
+}
+
+/**
+ * Clones a curved hull mesh geometry and displaces vertices outward along
+ * smooth normals so boat names, stickers, and logos sit cleanly above hull and
+ * stripe meshes with zero z-fighting.
+ */
+export function createCurvedOverlayGeometry(sourceGeometry: THREE.BufferGeometry, side: HullSide, offsetMeters = 0.009): THREE.BufferGeometry {
+    const overlayGeometry = sourceGeometry.clone();
+    if (!overlayGeometry.getAttribute('normal')) {
+        overlayGeometry.computeVertexNormals();
+    }
+
+    const position = overlayGeometry.getAttribute('position');
+    const normal = overlayGeometry.getAttribute('normal');
+
+    if (position && normal) {
+        let normalZSum = 0;
+        for (let i = 0; i < normal.count; i += 1) {
+            normalZSum += normal.getZ(i);
+        }
+
+        const expectedSign = side === 'left' ? 1 : -1;
+        const direction = normalZSum * expectedSign >= 0 ? offsetMeters : -offsetMeters;
+
+        for (let i = 0; i < position.count; i += 1) {
+            position.setXYZ(
+                i,
+                position.getX(i) + normal.getX(i) * direction,
+                position.getY(i) + normal.getY(i) * direction,
+                position.getZ(i) + normal.getZ(i) * direction,
+            );
+        }
+
+        position.needsUpdate = true;
+    }
+
+    overlayGeometry.computeBoundingBox();
+    overlayGeometry.computeBoundingSphere();
+
+    return overlayGeometry;
+}
+
+export interface PatternTextureOptions {
+    side: HullSide;
+    patternId: DesignPatternId;
+    hullColor: string;
+    primaryColor: string;
+    secondaryColor: string;
+    accentColor: string;
+}
+
+export function renderHullPatternTexture(options: PatternTextureOptions): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = HULL_CANVAS_WIDTH;
+    canvas.height = HULL_CANVAS_HEIGHT;
+
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+        const w = canvas.width;
+        const h = canvas.height;
+
+        ctx.fillStyle = options.hullColor;
+        ctx.fillRect(0, 0, w, h);
+
+        if (options.patternId !== 'plain' && options.patternId !== 'classic_stripe') {
+            ctx.save();
+            if (options.side === 'right') {
+                // Canonical pattern coordinates: x=0 is Stern, x=w is Bow.
+                ctx.translate(w, 0);
+                ctx.scale(-1, 1);
+            }
+
+            drawPatternArtwork(ctx, w, h, options);
+            ctx.restore();
+        }
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+
+    return texture;
+}
+
+function drawPatternArtwork(ctx: CanvasRenderingContext2D, w: number, h: number, options: PatternTextureOptions): void {
+    const { patternId, primaryColor, secondaryColor, accentColor } = options;
+
+    switch (patternId) {
+        case 'wave': {
+            ctx.fillStyle = primaryColor;
+            ctx.beginPath();
+            ctx.moveTo(0, h * 0.62);
+            ctx.bezierCurveTo(w * 0.25, h * 0.34, w * 0.55, h * 0.84, w, h * 0.36);
+            ctx.lineTo(w, h * 0.56);
+            ctx.bezierCurveTo(w * 0.6, h * 0.98, w * 0.26, h * 0.54, 0, h * 0.79);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = secondaryColor;
+            ctx.beginPath();
+            ctx.moveTo(0, h * 0.5);
+            ctx.bezierCurveTo(w * 0.28, h * 0.24, w * 0.56, h * 0.72, w, h * 0.27);
+            ctx.lineTo(w, h * 0.36);
+            ctx.bezierCurveTo(w * 0.55, h * 0.84, w * 0.25, h * 0.34, 0, h * 0.62);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = accentColor;
+            ctx.beginPath();
+            ctx.moveTo(0, h * 0.79);
+            ctx.bezierCurveTo(w * 0.26, h * 0.54, w * 0.6, h * 0.98, w, h * 0.56);
+            ctx.lineTo(w, h * 0.64);
+            ctx.bezierCurveTo(w * 0.62, h * 1.02, w * 0.28, h * 0.62, 0, h * 0.86);
+            ctx.closePath();
+            ctx.fill();
+            break;
+        }
+        case 'arrow': {
+            ctx.fillStyle = primaryColor;
+            ctx.beginPath();
+            ctx.moveTo(w * 0.08, h * 0.34);
+            ctx.lineTo(w * 0.82, h * 0.34);
+            ctx.lineTo(w * 0.96, h * 0.52);
+            ctx.lineTo(w * 0.78, h * 0.7);
+            ctx.lineTo(w * 0.08, h * 0.7);
+            ctx.lineTo(w * 0.16, h * 0.52);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = secondaryColor;
+            ctx.beginPath();
+            ctx.moveTo(w * 0.12, h * 0.42);
+            ctx.lineTo(w * 0.78, h * 0.42);
+            ctx.lineTo(w * 0.88, h * 0.52);
+            ctx.lineTo(w * 0.76, h * 0.62);
+            ctx.lineTo(w * 0.12, h * 0.62);
+            ctx.lineTo(w * 0.18, h * 0.52);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = accentColor;
+            ctx.beginPath();
+            ctx.moveTo(w * 0.24, h * 0.26);
+            ctx.lineTo(w * 0.86, h * 0.26);
+            ctx.lineTo(w * 0.94, h * 0.32);
+            ctx.lineTo(w * 0.28, h * 0.32);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(w * 0.24, h * 0.72);
+            ctx.lineTo(w * 0.82, h * 0.72);
+            ctx.lineTo(w * 0.76, h * 0.78);
+            ctx.lineTo(w * 0.2, h * 0.78);
+            ctx.closePath();
+            ctx.fill();
+            break;
+        }
+        case 'shark': {
+            // Bold predator sweep from midship toward bow
+            ctx.fillStyle = primaryColor;
+            ctx.beginPath();
+            ctx.moveTo(w * 0.34, h * 0.64);
+            ctx.quadraticCurveTo(w * 0.58, h * 0.22, w * 0.97, h * 0.38);
+            ctx.quadraticCurveTo(w * 0.84, h * 0.76, w * 0.52, h * 0.78);
+            ctx.lineTo(w * 0.26, h * 0.86);
+            ctx.closePath();
+            ctx.fill();
+
+            // Upper dorsal fin slash
+            ctx.fillStyle = secondaryColor;
+            ctx.beginPath();
+            ctx.moveTo(w * 0.54, h * 0.32);
+            ctx.lineTo(w * 0.64, h * 0.14);
+            ctx.lineTo(w * 0.68, h * 0.34);
+            ctx.closePath();
+            ctx.fill();
+
+            // Gill slits
+            ctx.fillStyle = accentColor;
+            for (let g = 0; g < 3; g += 1) {
+                const gx = w * (0.58 + g * 0.032);
+                ctx.beginPath();
+                ctx.moveTo(gx, h * 0.44);
+                ctx.lineTo(gx + w * 0.013, h * 0.44);
+                ctx.lineTo(gx - w * 0.006, h * 0.64);
+                ctx.lineTo(gx - w * 0.019, h * 0.64);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Bow eye
+            ctx.fillStyle = secondaryColor;
+            ctx.beginPath();
+            ctx.ellipse(w * 0.84, h * 0.42, w * 0.012, h * 0.04, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = accentColor;
+            ctx.beginPath();
+            ctx.ellipse(w * 0.843, h * 0.42, w * 0.005, h * 0.02, 0, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+        }
+        case 'multi_colour': {
+            ctx.fillStyle = primaryColor;
+            ctx.beginPath();
+            ctx.moveTo(0, h * 0.22);
+            ctx.lineTo(w * 0.72, h * 0.22);
+            ctx.lineTo(w * 0.58, h * 0.56);
+            ctx.lineTo(0, h * 0.56);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = secondaryColor;
+            ctx.beginPath();
+            ctx.moveTo(w * 0.72, h * 0.22);
+            ctx.lineTo(w, h * 0.22);
+            ctx.lineTo(w, h * 0.56);
+            ctx.lineTo(w * 0.58, h * 0.56);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = accentColor;
+            ctx.beginPath();
+            ctx.moveTo(0, h * 0.56);
+            ctx.lineTo(w, h * 0.56);
+            ctx.lineTo(w, h * 0.76);
+            ctx.lineTo(0, h * 0.76);
+            ctx.closePath();
+            ctx.fill();
+            break;
+        }
+        default:
+            break;
+    }
+}
+
+export interface HullGraphicsTextureOptions {
+    side: HullSide;
+    boatName: BoatNameConfig;
+    stickers: readonly PlacedStickerConfig[];
+    stickerImages: ReadonlyMap<string, HTMLImageElement>;
+    customLogo: CustomLogoConfig | null;
+    customLogoImage: HTMLImageElement | null;
+}
+
+export function renderHullGraphicsTexture(options: HullGraphicsTextureOptions): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = HULL_CANVAS_WIDTH;
+    canvas.height = HULL_CANVAS_HEIGHT;
+
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const toCanvasX = (percentX: number): number => {
+            const clamped = THREE.MathUtils.clamp(percentX, 0, 100);
+            const u = options.side === 'left' ? clamped / 100 : 1 - clamped / 100;
+            return u * w;
+        };
+
+        const toCanvasY = (percentY: number): number => {
+            const clamped = THREE.MathUtils.clamp(percentY, 0, 100);
+            return ((100 - clamped) / 100) * h;
+        };
+
+        // 1. Render Stickers belonging to this side
+        for (const sticker of options.stickers) {
+            if (sticker.side !== 'both' && sticker.side !== options.side) {
+                continue;
+            }
+
+            const cacheKey = `${sticker.stickerId}:${sticker.color.toUpperCase()}`;
+            const img = options.stickerImages.get(cacheKey);
+            if (!img) {
+                continue;
+            }
+
+            const cx = toCanvasX(sticker.positionX);
+            const cy = toCanvasY(sticker.positionY);
+            const pixelHeight = (sticker.size / 100) * (h * 0.72);
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(HULL_ASPECT_CORRECTION_X, 1);
+            ctx.rotate((sticker.rotation * Math.PI) / 180);
+            ctx.drawImage(img, -pixelHeight / 2, -pixelHeight / 2, pixelHeight, pixelHeight);
+            ctx.restore();
+        }
+
+        // 2. Render Custom Uploaded Logo belonging to this side
+        if (options.customLogo && options.customLogoImage && (options.customLogo.side === 'both' || options.customLogo.side === options.side)) {
+            const logo = options.customLogo;
+            const img = options.customLogoImage;
+            const cx = toCanvasX(logo.positionX);
+            const cy = toCanvasY(logo.positionY);
+            const targetHeight = (logo.size / 100) * (h * 0.75);
+            const ratio = img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
+            const drawWidth = targetHeight * ratio;
+            const drawHeight = targetHeight;
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(HULL_ASPECT_CORRECTION_X, 1);
+            ctx.rotate((logo.rotation * Math.PI) / 180);
+            ctx.drawImage(img, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+            ctx.restore();
+        }
+
+        // 3. Render Boat Name (English, Tamil, Sinhala Unicode) belonging to this side
+        const trimmedName = options.boatName.text.trim();
+        if (trimmedName.length > 0 && (options.boatName.side === 'both' || options.boatName.side === options.side)) {
+            const { boatName } = options;
+            const cx = toCanvasX(boatName.positionX);
+            const cy = toCanvasY(boatName.positionY);
+            const fontPx = Math.round(boatName.fontSize * 3.1);
+            const fontFamily = getCanvasFontFamily(boatName.fontFamily);
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(HULL_ASPECT_CORRECTION_X, 1);
+            ctx.rotate((boatName.rotation * Math.PI) / 180);
+
+            ctx.font = `${boatName.fontWeight} ${fontPx}px ${fontFamily}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.lineJoin = 'round';
+            ctx.miterLimit = 2;
+
+            ctx.lineWidth = Math.max(4, Math.round(fontPx * 0.1));
+            ctx.strokeStyle = boatName.outlineColor;
+            ctx.strokeText(trimmedName, 0, 0);
+
+            ctx.fillStyle = boatName.color;
+            ctx.fillText(trimmedName, 0, 0);
+            ctx.restore();
+        }
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+
+    return texture;
+}

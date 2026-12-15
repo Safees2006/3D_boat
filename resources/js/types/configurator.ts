@@ -1,0 +1,188 @@
+export type BoatPartKey =
+    | 'Hull_Main'
+    | 'Hull_Bottom'
+    | 'Interior'
+    | 'Bow'
+    | 'Stern'
+    | 'Gunwale'
+    | 'Rubber_Beading'
+    | 'Design_01'
+    | 'Design_02'
+    | 'Design_03';
+
+export type BoatPartCategory = 'structure' | 'design';
+
+export type BoatSide = 'left' | 'right' | 'both';
+
+export type CameraViewPreset = 'perspective' | 'front' | 'back' | 'left' | 'right' | 'top';
+
+export interface BoatPartDefinition {
+    key: BoatPartKey;
+    label: string;
+    description: string;
+    category: BoatPartCategory;
+    defaultColor: string;
+    meshNames: readonly string[];
+}
+
+export interface ColorSwatch {
+    name: string;
+    hex: string;
+}
+
+export type BoatPartColors = Record<BoatPartKey, string>;
+
+export type DesignPatternId = 'plain' | 'classic_stripe' | 'wave' | 'arrow' | 'shark' | 'multi_colour';
+
+export interface DesignPatternDefinition {
+    id: DesignPatternId;
+    name: string;
+    description: string;
+    usesMeshStripes: boolean;
+}
+
+export type BoatNameFontKey = 'sans' | 'serif' | 'display' | 'mono' | 'tamil' | 'sinhala';
+
+export type BoatNameFontWeight = '400' | '600' | '700' | '800';
+
+export interface BoatNameConfig {
+    text: string;
+    fontFamily: BoatNameFontKey;
+    fontSize: number;
+    fontWeight: BoatNameFontWeight;
+    color: string;
+    outlineColor: string;
+    positionX: number;
+    positionY: number;
+    rotation: number;
+    side: BoatSide;
+}
+
+export type StickerCategoryId = 'fish' | 'shark' | 'dolphin' | 'anchor' | 'marine_symbols' | 'decorative';
+
+export interface StickerCatalogItem {
+    id: string;
+    category: StickerCategoryId;
+    name: string;
+    viewBox: string;
+    defaultColor: string;
+    svgMarkup: string;
+}
+
+export interface PlacedStickerConfig {
+    id: string;
+    stickerId: string;
+    color: string;
+    positionX: number;
+    positionY: number;
+    size: number;
+    rotation: number;
+    side: BoatSide;
+}
+
+export type AllowedLogoMimeType = 'image/png' | 'image/jpeg' | 'image/webp';
+
+export interface CustomLogoConfig {
+    assetId: string | null;
+    fileName: string;
+    mimeType: AllowedLogoMimeType;
+    fileSizeBytes: number;
+    width: number;
+    height: number;
+    positionX: number;
+    positionY: number;
+    size: number;
+    rotation: number;
+    side: BoatSide;
+}
+
+/**
+ * Transient client-side preview asset kept out of serialized API payloads.
+ */
+export interface LogoPreviewAsset {
+    previewKey: string;
+    objectUrl: string;
+    image: HTMLImageElement;
+}
+
+export type ConfiguratorSectionId = 'colours' | 'patterns' | 'boat_name' | 'stickers' | 'logo';
+
+export interface BoatCustomizationState {
+    colors: BoatPartColors;
+    patternId: DesignPatternId;
+    boatName: BoatNameConfig;
+    stickers: PlacedStickerConfig[];
+    customLogo: CustomLogoConfig | null;
+    logoPreviewKey: string | null;
+}
+
+export interface BoatModelMetadata {
+    slug: string;
+    modelVersion: string;
+    name: string;
+    modelNumber?: string;
+    category: string;
+    modelUrl: string | null;
+    assetAvailable?: boolean;
+    dimensions: {
+        lengthMeters: number;
+        beamMeters: number;
+        heightMeters: number;
+    };
+    defaultColors: Partial<BoatPartColors>;
+    supportedPatterns?: DesignPatternId[];
+    features?: {
+        design_patterns?: boolean;
+        boat_name?: boolean;
+        stickers?: boolean;
+        custom_logo?: boolean;
+    };
+}
+
+export interface BoatConfigurationPayload {
+    schemaVersion: number;
+    boatModelSlug: string;
+    modelVersion: string;
+    colors: BoatPartColors;
+    designPattern: {
+        patternId: DesignPatternId;
+        primaryColor: string;
+        secondaryColor: string;
+        accentColor: string;
+    };
+    boatName: BoatNameConfig;
+    stickers: PlacedStickerConfig[];
+    customLogo: CustomLogoConfig | null;
+    updatedAt: string;
+}
+
+export interface RestoredDraftPayload {
+    id: number;
+    title: string | null;
+    modelVersion: string;
+    schemaVersion: number;
+    configuration: BoatConfigurationPayload;
+    logoPreviewUrl: string | null;
+    updatedAt: string | null;
+}
+
+export interface PreviewCaptureApi {
+    captureAngle: (preset: CameraViewPreset, mimeType?: 'image/png' | 'image/jpeg', quality?: number) => string | null;
+    captureAngles: (
+        presets: readonly CameraViewPreset[],
+        mimeType?: 'image/png' | 'image/jpeg',
+        quality?: number,
+    ) => Partial<Record<CameraViewPreset, string>>;
+}
+
+export type CameraCommand =
+    | {
+          type: 'view';
+          preset: CameraViewPreset;
+          nonce: number;
+      }
+    | {
+          type: 'zoom';
+          factor: number;
+          nonce: number;
+      };
