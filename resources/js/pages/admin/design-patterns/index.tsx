@@ -3,18 +3,24 @@ import { ConfirmActionDialog } from '@/components/admin/ConfirmActionDialog';
 import { EmptyState } from '@/components/admin/EmptyState';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { RightDrawer } from '@/components/admin/RightDrawer';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { FileInput } from '@astryxdesign/core/FileInput';
+import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { Selector } from '@astryxdesign/core/Selector';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { DEFAULT_BOAT_NAME_CONFIG } from '@/config/design-patterns';
 import { DEFAULT_FISHING_BOAT_COLORS } from '@/config/fishing-boat-config';
 import AdminLayout from '@/layouts/admin-layout';
 import { AdminDesignPatternBoatOption, AdminDesignPatternRow, PaginatedPayload } from '@/types/admin';
 import { type DesignPatternId } from '@/types/configurator';
 import { Head, router } from '@inertiajs/react';
-import { Eye, ImagePlus, Link2, Loader2, Pencil, Plus, Power, RotateCcw, Search, Sparkles, Trash2 } from 'lucide-react';
-import { ChangeEvent, FormEvent, lazy, Suspense, useState } from 'react';
+import { Eye, Link2, Loader2, Pencil, Plus, Power, RotateCcw, Search, Sparkles, Trash2 } from 'lucide-react';
+import { FormEvent, lazy, Suspense, useState } from 'react';
 
 const LazyBoatCanvasViewer = lazy(() => import('@/components/configurator/BoatCanvasViewer').then((mod) => ({ default: mod.BoatCanvasViewer })));
 
@@ -224,137 +230,124 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
                             <Button
-                                type="button"
-                                variant="outline"
+                                label="Import Built-In Templates"
                                 size="sm"
+                                variant="secondary"
+                                icon={<Sparkles className="h-3.5 w-3.5 text-[#0891B2]" />}
                                 onClick={() => router.post('/admin/design-patterns/seed-templates', {}, { preserveScroll: true })}
-                            >
-                                <Sparkles className="mr-1.5 h-3.5 w-3.5 text-[#0891B2]" />
-                                Import Built-In Templates
-                            </Button>
+                            />
                             <Button
-                                type="button"
+                                label="Add Pattern"
                                 size="sm"
+                                variant="primary"
+                                icon={<Plus className="h-3.5 w-3.5" />}
                                 onClick={openCreateDrawer}
-                                className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]"
-                            >
-                                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                                Add Pattern
-                            </Button>
+                            />
                         </div>
                     }
                 />
 
                 {/* Search & Filters */}
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        runQuery();
-                    }}
-                    className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-12 dark:border-slate-800 dark:bg-slate-900"
-                >
-                    <div className="space-y-1 sm:col-span-4">
-                        <Label htmlFor="dp-search" className="text-xs">
-                            Search Patterns
-                        </Label>
-                        <div className="relative">
-                            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <Input
-                                id="dp-search"
+                <Card padding={4} elevation="low">
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            runQuery();
+                        }}
+                        className="grid gap-3 sm:grid-cols-12"
+                    >
+                        <div className="sm:col-span-4">
+                            <TextInput
+                                label="Search Patterns"
+                                startIcon={<Search className="h-4 w-4" />}
+                                hasClear
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={setSearch}
                                 placeholder="Name, code, description..."
-                                className="pl-9 dark:border-slate-700 dark:bg-slate-950"
+                                width="100%"
                             />
                         </div>
-                    </div>
 
-                    <div className="space-y-1 sm:col-span-3">
-                        <Label htmlFor="dp-boat" className="text-xs">
-                            Boat Model Compatibility
-                        </Label>
-                        <select
-                            id="dp-boat"
-                            value={boatFilter}
-                            onChange={(e) => {
-                                setBoatFilter(e.target.value);
-                                runQuery({ boat_model_id: e.target.value });
-                            }}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="">All Boats</option>
-                            {boatModels.map((b) => (
-                                <option key={b.id} value={String(b.id)}>
-                                    {b.name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <div className="space-y-1 sm:col-span-2">
-                        <Label htmlFor="dp-type" className="text-xs">
-                            Renderer Type
-                        </Label>
-                        <select
-                            id="dp-type"
-                            value={rendererType}
-                            onChange={(e) => {
-                                setRendererType(e.target.value);
-                                runQuery({ renderer_type: e.target.value });
-                            }}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="">All Types</option>
-                            <option value="procedural">Procedural Hull</option>
-                            <option value="uv_mask">UV Mask Texture</option>
-                        </select>
-                    </div>
-
-                    <div className="space-y-1 sm:col-span-2">
-                        <Label htmlFor="dp-status" className="text-xs">
-                            Status
-                        </Label>
-                        <select
-                            id="dp-status"
-                            value={status}
-                            onChange={(e) => {
-                                setStatus(e.target.value);
-                                runQuery({ status: e.target.value });
-                            }}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="">All</option>
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                        </select>
-                    </div>
-
-                    <div className="flex items-end gap-1 sm:col-span-1">
-                        <Button type="submit" size="sm" className="w-full bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            Go
-                        </Button>
-                        {(search || status || rendererType || boatFilter) && (
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                    setSearch('');
-                                    setStatus('');
-                                    setRendererType('');
-                                    setBoatFilter('');
-                                    router.get('/admin/design-patterns');
+                        <div className="sm:col-span-3">
+                            <Selector
+                                label="Boat Model Compatibility"
+                                hasSearch
+                                value={boatFilter || '__all__'}
+                                onChange={(val) => {
+                                    const next = !val || val === '__all__' ? '' : val;
+                                    setBoatFilter(next);
+                                    runQuery({ boat_model_id: next });
                                 }}
-                            >
-                                <RotateCcw className="h-3.5 w-3.5" />
-                            </Button>
-                        )}
-                    </div>
-                </form>
+                                options={[
+                                    { value: '__all__', label: 'All Boats' },
+                                    ...boatModels.map((b) => ({ value: String(b.id), label: b.name })),
+                                ]}
+                                width="100%"
+                            />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                            <Selector
+                                label="Renderer Type"
+                                value={rendererType || '__all__'}
+                                onChange={(val) => {
+                                    const next = !val || val === '__all__' ? '' : val;
+                                    setRendererType(next);
+                                    runQuery({ renderer_type: next });
+                                }}
+                                options={[
+                                    { value: '__all__', label: 'All Types' },
+                                    { value: 'procedural', label: 'Procedural Hull' },
+                                    { value: 'uv_mask', label: 'UV Mask Texture' },
+                                ]}
+                                width="100%"
+                            />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                            <Selector
+                                label="Status"
+                                value={status || '__all__'}
+                                onChange={(val) => {
+                                    const next = !val || val === '__all__' ? '' : val;
+                                    setStatus(next);
+                                    runQuery({ status: next });
+                                }}
+                                options={[
+                                    { value: '__all__', label: 'All' },
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'inactive', label: 'Inactive' },
+                                ]}
+                                width="100%"
+                            />
+                        </div>
+
+                        <div className="flex items-end gap-1 sm:col-span-1">
+                            <Button label="Go" type="submit" size="sm" variant="primary" width="100%" />
+                            {(search || status || rendererType || boatFilter) && (
+                                <Button
+                                    label="Clear Filters"
+                                    tooltip="Clear Filters"
+                                    size="sm"
+                                    variant="secondary"
+                                    isIconOnly
+                                    icon={<RotateCcw className="h-3.5 w-3.5" />}
+                                    onClick={() => {
+                                        setSearch('');
+                                        setStatus('');
+                                        setRendererType('');
+                                        setBoatFilter('');
+                                        router.get('/admin/design-patterns');
+                                    }}
+                                />
+                            )}
+                        </div>
+                    </form>
+                </Card>
 
                 {/* Live 3D Pattern Preview Card (when selected) */}
                 {previewingPattern && (
-                    <div className="rounded-xl border border-[#0891B2]/40 bg-white p-5 shadow-xs dark:border-sky-800 dark:bg-slate-900">
+                    <Card padding={5} elevation="low">
                         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                             <div>
                                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">3D Pattern Preview: {previewingPattern.name}</h3>
@@ -364,22 +357,18 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
                                 </p>
                             </div>
                             <div className="flex items-center gap-2">
-                                <select
-                                    value={previewBoatId}
-                                    onChange={(e) => setPreviewBoatId(Number(e.target.value))}
-                                    className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                                >
-                                    {boatModels
+                                <Selector
+                                    label="Preview boat model"
+                                    isLabelHidden
+                                    size="sm"
+                                    value={String(previewBoatId)}
+                                    onChange={(val) => val && setPreviewBoatId(Number(val))}
+                                    options={boatModels
                                         .filter((b) => b.glbUrl)
-                                        .map((b) => (
-                                            <option key={b.id} value={b.id}>
-                                                {b.name}
-                                            </option>
-                                        ))}
-                                </select>
-                                <Button type="button" size="sm" variant="outline" onClick={() => setPreviewingPattern(null)}>
-                                    Close 3D Preview
-                                </Button>
+                                        .map((b) => ({ value: String(b.id), label: b.name }))}
+                                    width={220}
+                                />
+                                <Button label="Close 3D Preview" size="sm" variant="secondary" onClick={() => setPreviewingPattern(null)} />
                             </div>
                         </div>
 
@@ -414,11 +403,11 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
                         ) : (
                             <p className="text-xs text-amber-600">Select a boat model with an active 3D GLB asset to preview.</p>
                         )}
-                    </div>
+                    </Card>
                 )}
 
                 {/* Patterns Table */}
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <Card padding={0} elevation="low">
                     {patterns.data.length === 0 ? (
                         <EmptyState
                             icon={Sparkles}
@@ -488,55 +477,57 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
                                                 {pat.boatModelsCount} boat(s)
                                             </td>
                                             <td className="px-4 py-3">
-                                                <span
-                                                    className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                                        pat.isActive
-                                                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                                                            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                                                    }`}
-                                                >
-                                                    {pat.isActive ? 'Active' : 'Inactive'}
-                                                </span>
+                                                <Badge
+                                                    variant={pat.isActive ? 'success' : 'neutral'}
+                                                    icon={
+                                                        <StatusDot
+                                                            variant={pat.isActive ? 'success' : 'neutral'}
+                                                            label={pat.isActive ? 'Active' : 'Inactive'}
+                                                        />
+                                                    }
+                                                    label={pat.isActive ? 'Active' : 'Inactive'}
+                                                />
                                             </td>
                                             <td className="px-4 py-3">
                                                 <div className="flex justify-end gap-1">
                                                     <Button
-                                                        type="button"
+                                                        label="Preview on 3D Boat"
+                                                        tooltip="Preview on 3D Boat"
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="secondary"
+                                                        isIconOnly
+                                                        icon={<Eye className="h-3.5 w-3.5" />}
                                                         onClick={() => setPreviewingPattern(pat)}
-                                                        title="Preview on 3D Boat"
-                                                        className="h-7 px-2"
-                                                    >
-                                                        <Eye className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                     <Button
-                                                        type="button"
+                                                        label="Assign Compatible Boat Models"
+                                                        tooltip="Assign Compatible Boat Models"
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="secondary"
+                                                        isIconOnly
+                                                        icon={<Link2 className="h-3.5 w-3.5" />}
                                                         onClick={() => {
                                                             setErrors({});
                                                             setCompatPattern(pat);
                                                             setCompatBoatIds(pat.compatibleBoatIds);
                                                         }}
-                                                        title="Assign Compatible Boat Models"
-                                                        className="h-7 px-2"
-                                                    >
-                                                        <Link2 className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                     <Button
-                                                        type="button"
+                                                        label="Edit Pattern"
+                                                        tooltip="Edit Pattern"
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="secondary"
+                                                        isIconOnly
+                                                        icon={<Pencil className="h-3.5 w-3.5" />}
                                                         onClick={() => openEditDrawer(pat)}
-                                                        className="h-7 px-2"
-                                                    >
-                                                        <Pencil className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                     <Button
-                                                        type="button"
+                                                        label={pat.isActive ? 'Deactivate Pattern' : 'Activate Pattern'}
+                                                        tooltip={pat.isActive ? 'Deactivate Pattern' : 'Activate Pattern'}
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="secondary"
+                                                        isIconOnly
+                                                        icon={<Power className="h-3.5 w-3.5" />}
                                                         onClick={() =>
                                                             router.patch(
                                                                 `/admin/design-patterns/${pat.id}/status`,
@@ -544,22 +535,19 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
                                                                 { preserveScroll: true },
                                                             )
                                                         }
-                                                        className="h-7 px-2"
-                                                    >
-                                                        <Power className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                     <Button
-                                                        type="button"
+                                                        label="Delete Pattern"
+                                                        tooltip="Delete Pattern"
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="destructive"
+                                                        isIconOnly
+                                                        icon={<Trash2 className="h-3.5 w-3.5" />}
                                                         onClick={() => {
                                                             setDeleteError(null);
                                                             setDeletingPattern(pat);
                                                         }}
-                                                        className="h-7 px-2 text-rose-600 dark:text-rose-400"
-                                                    >
-                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                 </div>
                                             </td>
                                         </tr>
@@ -576,7 +564,7 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
                         to={patterns.to}
                         links={patterns.links}
                     />
-                </div>
+                </Card>
             </div>
 
             {/* Add/Edit Pattern Drawer */}
@@ -588,168 +576,150 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
             >
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="pat-name">Pattern Name *</Label>
-                            <Input id="pat-name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} required />
-                            <InputError message={errors.name} />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="pat-code">Unique Pattern Code *</Label>
-                            <Input
-                                id="pat-code"
-                                value={form.code}
-                                onChange={(e) => setForm((p) => ({ ...p, code: e.target.value.toLowerCase() }))}
-                                placeholder="e.g. wave"
-                                required
-                            />
-                            <InputError message={errors.code} />
-                        </div>
+                        <TextInput
+                            label="Pattern Name"
+                            isRequired
+                            value={form.name}
+                            onChange={(value) => setForm((p) => ({ ...p, name: value }))}
+                            status={errors.name ? { type: 'error', message: errors.name } : undefined}
+                            width="100%"
+                        />
+                        <TextInput
+                            label="Unique Pattern Code"
+                            isRequired
+                            value={form.code}
+                            onChange={(value) => setForm((p) => ({ ...p, code: value.toLowerCase() }))}
+                            placeholder="e.g. wave"
+                            status={errors.code ? { type: 'error', message: errors.code } : undefined}
+                            width="100%"
+                        />
                     </div>
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="pat-renderer">Renderer Type *</Label>
-                        <select
-                            id="pat-renderer"
-                            value={form.renderer_type}
-                            onChange={(e) => setForm((p) => ({ ...p, renderer_type: e.target.value === 'uv_mask' ? 'uv_mask' : 'procedural' }))}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="procedural">Curved Hull Procedural Template</option>
-                            <option value="uv_mask">Uploaded UV Texture Mask</option>
-                        </select>
-                    </div>
+                    <Selector
+                        label="Renderer Type"
+                        isRequired
+                        value={form.renderer_type}
+                        onChange={(val) =>
+                            setForm((p) => ({ ...p, renderer_type: val === 'uv_mask' ? 'uv_mask' : 'procedural' }))
+                        }
+                        options={[
+                            { value: 'procedural', label: 'Curved Hull Procedural Template' },
+                            { value: 'uv_mask', label: 'Uploaded UV Texture Mask' },
+                        ]}
+                        width="100%"
+                    />
 
                     <div className="grid grid-cols-3 gap-2.5">
-                        <div className="space-y-1">
-                            <Label className="text-xs">Primary</Label>
-                            <Input
+                        <label className="space-y-1">
+                            <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">Primary</span>
+                            <input
                                 type="color"
                                 value={form.primary_default_color}
                                 onChange={(e) => setForm((p) => ({ ...p, primary_default_color: e.target.value.toUpperCase() }))}
-                                className="h-9 p-1"
+                                className="h-9 w-full cursor-pointer rounded-lg border border-slate-200 p-1 dark:border-slate-700"
                             />
-                        </div>
-                        <div className="space-y-1">
-                            <Label className="text-xs">Secondary</Label>
-                            <Input
+                        </label>
+                        <label className="space-y-1">
+                            <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">Secondary</span>
+                            <input
                                 type="color"
                                 value={form.secondary_default_color}
                                 onChange={(e) => setForm((p) => ({ ...p, secondary_default_color: e.target.value.toUpperCase() }))}
-                                className="h-9 p-1"
+                                className="h-9 w-full cursor-pointer rounded-lg border border-slate-200 p-1 dark:border-slate-700"
                             />
-                        </div>
-                        <div className="space-y-1">
-                            <Label className="text-xs">Accent</Label>
-                            <Input
+                        </label>
+                        <label className="space-y-1">
+                            <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">Accent</span>
+                            <input
                                 type="color"
                                 value={form.accent_default_color}
                                 onChange={(e) => setForm((p) => ({ ...p, accent_default_color: e.target.value.toUpperCase() }))}
-                                className="h-9 p-1"
+                                className="h-9 w-full cursor-pointer rounded-lg border border-slate-200 p-1 dark:border-slate-700"
                             />
-                        </div>
+                        </label>
                     </div>
 
                     <div className="space-y-2 rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800">
                         <p className="font-semibold text-slate-700 dark:text-slate-200">Customizable Colour Channels</p>
-                        <div className="flex gap-4">
-                            <label className="flex items-center gap-1.5">
-                                <input
-                                    type="checkbox"
-                                    checked={form.ch_primary}
-                                    onChange={(e) => setForm((p) => ({ ...p, ch_primary: e.target.checked }))}
-                                />
-                                Primary
-                            </label>
-                            <label className="flex items-center gap-1.5">
-                                <input
-                                    type="checkbox"
-                                    checked={form.ch_secondary}
-                                    onChange={(e) => setForm((p) => ({ ...p, ch_secondary: e.target.checked }))}
-                                />
-                                Secondary
-                            </label>
-                            <label className="flex items-center gap-1.5">
-                                <input
-                                    type="checkbox"
-                                    checked={form.ch_accent}
-                                    onChange={(e) => setForm((p) => ({ ...p, ch_accent: e.target.checked }))}
-                                />
-                                Accent
-                            </label>
+                        <div className="flex flex-wrap gap-4">
+                            <CheckboxInput
+                                label="Primary"
+                                size="sm"
+                                value={form.ch_primary}
+                                onChange={(checked) => setForm((p) => ({ ...p, ch_primary: checked }))}
+                            />
+                            <CheckboxInput
+                                label="Secondary"
+                                size="sm"
+                                value={form.ch_secondary}
+                                onChange={(checked) => setForm((p) => ({ ...p, ch_secondary: checked }))}
+                            />
+                            <CheckboxInput
+                                label="Accent"
+                                size="sm"
+                                value={form.ch_accent}
+                                onChange={(checked) => setForm((p) => ({ ...p, ch_accent: checked }))}
+                            />
                         </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="pat-preview-file">Preview Thumbnail (PNG, JPG, WebP)</Label>
-                        <Input
-                            id="pat-preview-file"
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp"
-                            onChange={(e: ChangeEvent<HTMLInputElement>) => setForm((p) => ({ ...p, preview_image: e.target.files?.[0] ?? null }))}
-                        />
-                        <InputError message={errors.preview_image} />
-                    </div>
+                    <FileInput
+                        label="Preview Thumbnail (PNG, JPG, WebP)"
+                        accept="image/png,image/jpeg,image/webp"
+                        value={form.preview_image}
+                        onChange={(file) => setForm((p) => ({ ...p, preview_image: Array.isArray(file) ? (file[0] ?? null) : file }))}
+                        status={errors.preview_image ? { type: 'error', message: errors.preview_image } : undefined}
+                        width="100%"
+                    />
 
                     {form.renderer_type === 'uv_mask' && (
-                        <div className="space-y-1.5">
-                            <Label htmlFor="pat-mask-file">
-                                <span className="inline-flex items-center gap-1">
-                                    <ImagePlus className="h-3.5 w-3.5 text-[#0891B2]" /> Texture Mask PNG/WebP *
-                                </span>
-                            </Label>
-                            <Input
-                                id="pat-mask-file"
-                                type="file"
-                                accept="image/png,image/webp,image/jpeg"
-                                onChange={(e: ChangeEvent<HTMLInputElement>) => setForm((p) => ({ ...p, mask_image: e.target.files?.[0] ?? null }))}
-                            />
-                            <InputError message={errors.mask_image} />
-                        </div>
+                        <FileInput
+                            label="Texture Mask PNG/WebP"
+                            isRequired
+                            accept="image/png,image/webp,image/jpeg"
+                            value={form.mask_image}
+                            onChange={(file) => setForm((p) => ({ ...p, mask_image: Array.isArray(file) ? (file[0] ?? null) : file }))}
+                            status={errors.mask_image ? { type: 'error', message: errors.mask_image } : undefined}
+                            width="100%"
+                        />
                     )}
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="pat-desc">Description</Label>
-                        <textarea
-                            id="pat-desc"
-                            rows={2}
-                            value={form.description}
-                            onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        />
-                    </div>
+                    <TextArea
+                        label="Description"
+                        rows={2}
+                        value={form.description}
+                        onChange={(value) => setForm((p) => ({ ...p, description: value }))}
+                        width="100%"
+                    />
 
                     <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                            <Label htmlFor="pat-order" className="text-xs">
-                                Display Order
-                            </Label>
-                            <Input
-                                id="pat-order"
-                                type="number"
-                                min={0}
-                                value={form.sort_order}
-                                onChange={(e) => setForm((p) => ({ ...p, sort_order: Number(e.target.value) || 0 }))}
-                            />
-                        </div>
+                        <NumberInput
+                            label="Display Order"
+                            size="sm"
+                            min={0}
+                            isIntegerOnly
+                            value={form.sort_order}
+                            onChange={(val) => setForm((p) => ({ ...p, sort_order: val }))}
+                            width="100%"
+                        />
                         <div className="flex items-end pb-2">
-                            <label className="flex items-center gap-2 text-xs font-medium">
-                                <input
-                                    type="checkbox"
-                                    checked={form.is_active}
-                                    onChange={(e) => setForm((p) => ({ ...p, is_active: e.target.checked }))}
-                                />
-                                Active Pattern
-                            </label>
+                            <CheckboxInput
+                                label="Active Pattern"
+                                size="sm"
+                                value={form.is_active}
+                                onChange={(checked) => setForm((p) => ({ ...p, is_active: checked }))}
+                            />
                         </div>
                     </div>
 
                     <div className="flex justify-end gap-2 pt-2">
-                        <Button type="button" variant="outline" onClick={() => setDrawerOpen(false)}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={submitting} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            {editingPattern ? 'Save Pattern' : 'Create Pattern'}
-                        </Button>
+                        <Button label="Cancel" variant="secondary" onClick={() => setDrawerOpen(false)} />
+                        <Button
+                            label={editingPattern ? 'Save Pattern' : 'Create Pattern'}
+                            type="submit"
+                            variant="primary"
+                            isLoading={submitting}
+                        />
                     </div>
                 </form>
             </RightDrawer>
@@ -762,7 +732,9 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
                 subtitle="UV texture patterns validate that the target boat GLB asset includes UV mapping (TEXCOORD_0)."
             >
                 <form onSubmit={handleSaveCompatibility} className="space-y-4">
-                    <InputError message={errors.compatibility} />
+                    {errors.compatibility && (
+                        <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{errors.compatibility}</p>
+                    )}
                     <div className="space-y-2">
                         {boatModels.map((boat) => {
                             const checked = compatBoatIds.includes(boat.id);
@@ -790,12 +762,8 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
                     </div>
 
                     <div className="flex justify-end gap-2">
-                        <Button type="button" variant="outline" onClick={() => setCompatPattern(null)}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            Save Compatibility
-                        </Button>
+                        <Button label="Cancel" variant="secondary" onClick={() => setCompatPattern(null)} />
+                        <Button label="Save Compatibility" type="submit" variant="primary" />
                     </div>
                 </form>
             </RightDrawer>

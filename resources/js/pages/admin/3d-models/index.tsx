@@ -3,15 +3,21 @@ import { ConfirmActionDialog } from '@/components/admin/ConfirmActionDialog';
 import { EmptyState } from '@/components/admin/EmptyState';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { RightDrawer } from '@/components/admin/RightDrawer';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { FileInput } from '@astryxdesign/core/FileInput';
+import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { Selector } from '@astryxdesign/core/Selector';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import AdminLayout from '@/layouts/admin-layout';
 import { AdminBoatModelAssetRow, AdminBoatModelOption, PaginatedPayload } from '@/types/admin';
-import { Head, Link, router } from '@inertiajs/react';
-import { Box, CheckCircle2, Eye, Layers, Plus, RotateCcw, Search, Trash2, UploadCloud } from 'lucide-react';
-import { ChangeEvent, FormEvent, useState } from 'react';
+import { Head, router } from '@inertiajs/react';
+import { Box, CheckCircle2, Eye, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { FormEvent, useState } from 'react';
 
 interface AdminThreeDModelsIndexProps {
     assets: PaginatedPayload<AdminBoatModelAssetRow>;
@@ -148,7 +154,9 @@ export default function AdminThreeDModelsIndex({ assets, boatModels, maxGlbSizeK
                     description="Upload binary GLB v2 boat hulls, verify server-inspected meshes and UV channels, configure scale & orientation, and manage active versions."
                     actions={
                         <Button
-                            type="button"
+                            label="Upload GLB Version"
+                            variant="primary"
+                            icon={<Plus className="h-4 w-4" />}
                             onClick={() => {
                                 setErrors({});
                                 setUploadProgress(0);
@@ -165,104 +173,91 @@ export default function AdminThreeDModelsIndex({ assets, boatModels, maxGlbSizeK
                                 });
                                 setUploadOpen(true);
                             }}
-                            className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]"
-                        >
-                            <Plus className="mr-1.5 h-4 w-4" />
-                            Upload GLB Version
-                        </Button>
+                        />
                     }
                 />
 
                 {/* Filters */}
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        runQuery();
-                    }}
-                    className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-12 dark:border-slate-800 dark:bg-slate-900"
-                >
-                    <div className="space-y-1 sm:col-span-5">
-                        <Label htmlFor="glb-search" className="text-xs text-slate-600 dark:text-slate-300">
-                            Search Version or Boat
-                        </Label>
-                        <div className="relative">
-                            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <Input
-                                id="glb-search"
+                <Card padding={4} elevation="low">
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            runQuery();
+                        }}
+                        className="grid gap-3 sm:grid-cols-12"
+                    >
+                        <div className="sm:col-span-5">
+                            <TextInput
+                                label="Search Version or Boat"
+                                startIcon={<Search className="h-4 w-4" />}
+                                hasClear
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={setSearch}
                                 placeholder="Version (e.g. 1.0.0), boat name, or notes..."
-                                className="pl-9 dark:border-slate-700 dark:bg-slate-950"
+                                width="100%"
                             />
                         </div>
-                    </div>
 
-                    <div className="space-y-1 sm:col-span-3">
-                        <Label htmlFor="glb-boat" className="text-xs text-slate-600 dark:text-slate-300">
-                            Boat Model
-                        </Label>
-                        <select
-                            id="glb-boat"
-                            value={boatModelId}
-                            onChange={(e) => {
-                                setBoatModelId(e.target.value);
-                                runQuery({ boat_model_id: e.target.value });
-                            }}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="">All Boat Models</option>
-                            {boatModels.map((b) => (
-                                <option key={b.id} value={String(b.id)}>
-                                    {b.name} ({b.modelNumber})
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <div className="space-y-1 sm:col-span-2">
-                        <Label htmlFor="glb-status" className="text-xs text-slate-600 dark:text-slate-300">
-                            Version Status
-                        </Label>
-                        <select
-                            id="glb-status"
-                            value={status}
-                            onChange={(e) => {
-                                setStatus(e.target.value);
-                                runQuery({ status: e.target.value });
-                            }}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="">All Versions</option>
-                            <option value="active">Active Only</option>
-                            <option value="archived">Previous Versions</option>
-                        </select>
-                    </div>
-
-                    <div className="flex items-end gap-2 sm:col-span-2">
-                        <Button type="submit" size="sm" className="w-full bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            Filter
-                        </Button>
-                        {(search || boatModelId || status) && (
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                    setSearch('');
-                                    setBoatModelId('');
-                                    setStatus('');
-                                    router.get('/admin/3d-models');
+                        <div className="sm:col-span-3">
+                            <Selector
+                                label="Boat Model"
+                                hasSearch
+                                value={boatModelId || '__all__'}
+                                onChange={(val) => {
+                                    const next = !val || val === '__all__' ? '' : val;
+                                    setBoatModelId(next);
+                                    runQuery({ boat_model_id: next });
                                 }}
-                                title="Clear Filters"
-                            >
-                                <RotateCcw className="h-3.5 w-3.5" />
-                            </Button>
-                        )}
-                    </div>
-                </form>
+                                options={[
+                                    { value: '__all__', label: 'All Boat Models' },
+                                    ...boatModels.map((b) => ({ value: String(b.id), label: `${b.name} (${b.modelNumber})` })),
+                                ]}
+                                width="100%"
+                            />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                            <Selector
+                                label="Version Status"
+                                value={status || '__all__'}
+                                onChange={(val) => {
+                                    const next = !val || val === '__all__' ? '' : val;
+                                    setStatus(next);
+                                    runQuery({ status: next });
+                                }}
+                                options={[
+                                    { value: '__all__', label: 'All Versions' },
+                                    { value: 'active', label: 'Active Only' },
+                                    { value: 'archived', label: 'Previous Versions' },
+                                ]}
+                                width="100%"
+                            />
+                        </div>
+
+                        <div className="flex items-end gap-2 sm:col-span-2">
+                            <Button label="Filter" type="submit" size="sm" variant="primary" width="100%" />
+                            {(search || boatModelId || status) && (
+                                <Button
+                                    label="Clear Filters"
+                                    tooltip="Clear Filters"
+                                    size="sm"
+                                    variant="secondary"
+                                    isIconOnly
+                                    icon={<RotateCcw className="h-3.5 w-3.5" />}
+                                    onClick={() => {
+                                        setSearch('');
+                                        setBoatModelId('');
+                                        setStatus('');
+                                        router.get('/admin/3d-models');
+                                    }}
+                                />
+                            )}
+                        </div>
+                    </form>
+                </Card>
 
                 {/* Table */}
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <Card padding={0} elevation="low">
                     {assets.data.length === 0 ? (
                         <EmptyState
                             icon={Box}
@@ -326,50 +321,49 @@ export default function AdminThreeDModelsIndex({ assets, boatModels, maxGlbSizeK
                                                 {asset.customizationRequestsCount} req · {asset.customizationDraftsCount} drafts
                                             </td>
                                             <td className="px-4 py-3">
-                                                <span
-                                                    className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                                                        asset.isActive
-                                                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                                                            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                                                    }`}
-                                                >
-                                                    {asset.isActive ? 'Active Version' : 'Historical'}
-                                                </span>
+                                                <Badge
+                                                    variant={asset.isActive ? 'success' : 'neutral'}
+                                                    icon={
+                                                        <StatusDot
+                                                            variant={asset.isActive ? 'success' : 'neutral'}
+                                                            label={asset.isActive ? 'Active Version' : 'Historical'}
+                                                        />
+                                                    }
+                                                    label={asset.isActive ? 'Active Version' : 'Historical'}
+                                                />
                                             </td>
                                             <td className="px-4 py-3">
                                                 <div className="flex items-center justify-end gap-1.5">
-                                                    <Link
-                                                        href={`/admin/3d-models/${asset.id}`}
-                                                        className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                                                    >
-                                                        <Eye className="h-3.5 w-3.5" />
-                                                        Inspect 3D
-                                                    </Link>
+                                                    <Button
+                                                        label="Inspect 3D"
+                                                        size="sm"
+                                                        variant="secondary"
+                                                        icon={<Eye className="h-3.5 w-3.5" />}
+                                                        onClick={() => router.visit(`/admin/3d-models/${asset.id}`)}
+                                                    />
                                                     {!asset.isActive && (
                                                         <Button
-                                                            type="button"
+                                                            label="Set as Active Version"
+                                                            tooltip="Set as Active Version"
                                                             size="sm"
-                                                            variant="outline"
+                                                            variant="secondary"
+                                                            isIconOnly
+                                                            icon={<CheckCircle2 className="h-3.5 w-3.5" />}
                                                             onClick={() => handleActivate(asset)}
-                                                            title="Set as Active Version"
-                                                            className="h-8 px-2 text-emerald-600 dark:text-emerald-400"
-                                                        >
-                                                            <CheckCircle2 className="h-3.5 w-3.5" />
-                                                        </Button>
+                                                        />
                                                     )}
                                                     <Button
-                                                        type="button"
+                                                        label="Delete Unreferenced Asset"
+                                                        tooltip="Delete Unreferenced Asset"
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="destructive"
+                                                        isIconOnly
+                                                        icon={<Trash2 className="h-3.5 w-3.5" />}
                                                         onClick={() => {
                                                             setDeleteError(null);
                                                             setDeletingAsset(asset);
                                                         }}
-                                                        title="Delete Unreferenced Asset"
-                                                        className="h-8 px-2 text-rose-600 hover:bg-rose-50 dark:text-rose-400"
-                                                    >
-                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                 </div>
                                             </td>
                                         </tr>
@@ -387,7 +381,7 @@ export default function AdminThreeDModelsIndex({ assets, boatModels, maxGlbSizeK
                         to={assets.to}
                         links={assets.links}
                     />
-                </div>
+                </Card>
             </div>
 
             {/* Upload New GLB Asset Drawer */}
@@ -398,61 +392,42 @@ export default function AdminThreeDModelsIndex({ assets, boatModels, maxGlbSizeK
                 subtitle="Uploads create a new versioned asset record and run server-side glTF 2.0 binary & mesh inspection."
             >
                 <form onSubmit={handleUploadSubmit} className="space-y-4">
-                    <div className="space-y-1.5">
-                        <Label htmlFor="glb-up-boat">Target Boat Model *</Label>
-                        <select
-                            id="glb-up-boat"
-                            value={form.boat_model_id}
-                            onChange={(e) => setForm((p) => ({ ...p, boat_model_id: e.target.value }))}
-                            required
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="">Select boat model...</option>
-                            {boatModels.map((b) => (
-                                <option key={b.id} value={String(b.id)}>
-                                    {b.name} ({b.modelNumber})
-                                </option>
-                            ))}
-                        </select>
-                        <InputError message={errors.boat_model_id} />
-                    </div>
+                    <Selector
+                        label="Target Boat Model"
+                        isRequired
+                        hasSearch
+                        value={form.boat_model_id}
+                        onChange={(val) => setForm((p) => ({ ...p, boat_model_id: val ?? '' }))}
+                        placeholder="Select boat model..."
+                        options={boatModels.map((b) => ({
+                            value: String(b.id),
+                            label: `${b.name} (${b.modelNumber})`,
+                        }))}
+                        status={errors.boat_model_id ? { type: 'error', message: errors.boat_model_id } : undefined}
+                        width="100%"
+                    />
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="glb-up-ver">Asset Version Identifier *</Label>
-                        <Input
-                            id="glb-up-ver"
-                            value={form.asset_version}
-                            onChange={(e) => setForm((p) => ({ ...p, asset_version: e.target.value }))}
-                            placeholder="e.g. 1.1.0-hull-uv"
-                            required
-                        />
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Letters, numbers, dots, hyphens, and underscores only. Never overwrites previous versions.
-                        </p>
-                        <InputError message={errors.asset_version} />
-                    </div>
+                    <TextInput
+                        label="Asset Version Identifier"
+                        isRequired
+                        value={form.asset_version}
+                        onChange={(value) => setForm((p) => ({ ...p, asset_version: value }))}
+                        placeholder="e.g. 1.1.0-hull-uv"
+                        description="Letters, numbers, dots, hyphens, and underscores only. Never overwrites previous versions."
+                        status={errors.asset_version ? { type: 'error', message: errors.asset_version } : undefined}
+                        width="100%"
+                    />
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="glb-up-file">Binary GLB File (.glb, max {Math.round(maxGlbSizeKb / 1024)} MB) *</Label>
-                        <label
-                            htmlFor="glb-up-file"
-                            className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-6 text-center transition hover:border-[#0891B2] dark:border-slate-700 dark:bg-slate-950/60"
-                        >
-                            <UploadCloud className="h-6 w-6 text-[#0891B2]" />
-                            <span className="mt-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
-                                {form.glb_file ? form.glb_file.name : 'Choose .glb binary 3D model file'}
-                            </span>
-                            {form.glb_file && <span className="mt-0.5 text-[11px] text-slate-500">{formatBytes(form.glb_file.size)}</span>}
-                        </label>
-                        <input
-                            id="glb-up-file"
-                            type="file"
-                            accept=".glb,model/gltf-binary"
-                            onChange={(e: ChangeEvent<HTMLInputElement>) => setForm((p) => ({ ...p, glb_file: e.target.files?.[0] ?? null }))}
-                            className="sr-only"
-                        />
-                        <InputError message={errors.glb_file} />
-                    </div>
+                    <FileInput
+                        label={`Binary GLB File (.glb, max ${Math.round(maxGlbSizeKb / 1024)} MB)`}
+                        isRequired
+                        mode="dropzone"
+                        accept=".glb,model/gltf-binary"
+                        value={form.glb_file}
+                        onChange={(file) => setForm((p) => ({ ...p, glb_file: Array.isArray(file) ? (file[0] ?? null) : file }))}
+                        status={errors.glb_file ? { type: 'error', message: errors.glb_file } : undefined}
+                        width="100%"
+                    />
 
                     {uploading && (
                         <div className="space-y-1">
@@ -470,87 +445,69 @@ export default function AdminThreeDModelsIndex({ assets, boatModels, maxGlbSizeK
                     )}
 
                     <div className="grid grid-cols-4 gap-2">
-                        <div className="space-y-1">
-                            <Label htmlFor="glb-rx" className="text-xs">
-                                Rot X°
-                            </Label>
-                            <Input
-                                id="glb-rx"
-                                type="number"
-                                step="1"
-                                value={form.rotation_x}
-                                onChange={(e) => setForm((p) => ({ ...p, rotation_x: e.target.value }))}
-                            />
-                        </div>
-                        <div className="space-y-1">
-                            <Label htmlFor="glb-ry" className="text-xs">
-                                Rot Y°
-                            </Label>
-                            <Input
-                                id="glb-ry"
-                                type="number"
-                                step="1"
-                                value={form.rotation_y}
-                                onChange={(e) => setForm((p) => ({ ...p, rotation_y: e.target.value }))}
-                            />
-                        </div>
-                        <div className="space-y-1">
-                            <Label htmlFor="glb-rz" className="text-xs">
-                                Rot Z°
-                            </Label>
-                            <Input
-                                id="glb-rz"
-                                type="number"
-                                step="1"
-                                value={form.rotation_z}
-                                onChange={(e) => setForm((p) => ({ ...p, rotation_z: e.target.value }))}
-                            />
-                        </div>
-                        <div className="space-y-1">
-                            <Label htmlFor="glb-scale" className="text-xs">
-                                Scale
-                            </Label>
-                            <Input
-                                id="glb-scale"
-                                type="number"
-                                step="0.05"
-                                min="0.05"
-                                max="100"
-                                value={form.scale}
-                                onChange={(e) => setForm((p) => ({ ...p, scale: e.target.value }))}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                        <Label htmlFor="glb-notes">Version Notes</Label>
-                        <textarea
-                            id="glb-notes"
-                            rows={2}
-                            value={form.notes}
-                            onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
-                            placeholder="Changelog, UV unwrapping updates, or part naming adjustments..."
-                            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                        <NumberInput
+                            label="Rot X°"
+                            size="sm"
+                            step={1}
+                            isIntegerOnly
+                            value={Number(form.rotation_x) || 0}
+                            onChange={(val) => setForm((p) => ({ ...p, rotation_x: String(val) }))}
+                            width="100%"
+                        />
+                        <NumberInput
+                            label="Rot Y°"
+                            size="sm"
+                            step={1}
+                            isIntegerOnly
+                            value={Number(form.rotation_y) || 0}
+                            onChange={(val) => setForm((p) => ({ ...p, rotation_y: String(val) }))}
+                            width="100%"
+                        />
+                        <NumberInput
+                            label="Rot Z°"
+                            size="sm"
+                            step={1}
+                            isIntegerOnly
+                            value={Number(form.rotation_z) || 0}
+                            onChange={(val) => setForm((p) => ({ ...p, rotation_z: String(val) }))}
+                            width="100%"
+                        />
+                        <NumberInput
+                            label="Scale"
+                            size="sm"
+                            step={0.05}
+                            min={0.05}
+                            max={100}
+                            value={Number(form.scale) || 1}
+                            onChange={(val) => setForm((p) => ({ ...p, scale: String(val || 1) }))}
+                            width="100%"
                         />
                     </div>
 
-                    <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
-                        <input
-                            type="checkbox"
-                            checked={form.activate_immediately}
-                            onChange={(e) => setForm((p) => ({ ...p, activate_immediately: e.target.checked }))}
-                        />
-                        <Layers className="h-3.5 w-3.5 text-[#0891B2]" />
-                        Activate immediately for new customer sessions
-                    </label>
+                    <TextArea
+                        label="Version Notes"
+                        rows={2}
+                        value={form.notes}
+                        onChange={(value) => setForm((p) => ({ ...p, notes: value }))}
+                        placeholder="Changelog, UV unwrapping updates, or part naming adjustments..."
+                        width="100%"
+                    />
+
+                    <CheckboxInput
+                        label="Activate immediately for new customer sessions"
+                        value={form.activate_immediately}
+                        onChange={(checked) => setForm((p) => ({ ...p, activate_immediately: checked }))}
+                        size="sm"
+                    />
 
                     <div className="flex justify-end gap-2 pt-2">
-                        <Button type="button" variant="outline" onClick={() => setUploadOpen(false)}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={uploading} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            {uploading ? 'Uploading...' : 'Upload & Inspect GLB'}
-                        </Button>
+                        <Button label="Cancel" variant="secondary" onClick={() => setUploadOpen(false)} />
+                        <Button
+                            label={uploading ? 'Uploading...' : 'Upload & Inspect GLB'}
+                            type="submit"
+                            variant="primary"
+                            isLoading={uploading}
+                        />
                     </div>
                 </form>
             </RightDrawer>

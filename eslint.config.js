@@ -38,7 +38,15 @@ export default [
         },
     },
     {
-        ignores: ['vendor', 'node_modules', 'public', 'bootstrap/ssr', 'tailwind.config.js'],
+        ignores: [
+            'vendor',
+            'node_modules',
+            'public',
+            'bootstrap/ssr',
+            'tailwind.config.js',
+            'resources/js/themes/boatcraft/*.js',
+            'resources/js/themes/boatcraft/*.d.ts',
+        ],
     },
     prettier, // Turn off all rules that might conflict with Prettier
 ];

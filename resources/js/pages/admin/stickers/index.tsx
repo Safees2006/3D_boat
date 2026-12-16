@@ -3,10 +3,16 @@ import { ConfirmActionDialog } from '@/components/admin/ConfirmActionDialog';
 import { EmptyState } from '@/components/admin/EmptyState';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { RightDrawer } from '@/components/admin/RightDrawer';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { FileInput } from '@astryxdesign/core/FileInput';
+import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Slider } from '@astryxdesign/core/Slider';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { DEFAULT_BOAT_NAME_CONFIG } from '@/config/design-patterns';
 import { DEFAULT_FISHING_BOAT_COLORS } from '@/config/fishing-boat-config';
 import { getStickerById } from '@/config/sticker-catalog';
@@ -14,8 +20,8 @@ import AdminLayout from '@/layouts/admin-layout';
 import { AdminStickerBoatOption, AdminStickerRow, PaginatedPayload } from '@/types/admin';
 import { type BoatSide } from '@/types/configurator';
 import { Head, router } from '@inertiajs/react';
-import { Eye, ImagePlus, Link2, Loader2, Pencil, Plus, Power, RotateCcw, Search, Sparkles, Sticker, Trash2 } from 'lucide-react';
-import { ChangeEvent, FormEvent, lazy, Suspense, useState } from 'react';
+import { Eye, Link2, Loader2, Pencil, Plus, Power, RotateCcw, Search, Sparkles, Sticker, Trash2 } from 'lucide-react';
+import { FormEvent, lazy, Suspense, useState } from 'react';
 
 const LazyBoatCanvasViewer = lazy(() => import('@/components/configurator/BoatCanvasViewer').then((mod) => ({ default: mod.BoatCanvasViewer })));
 
@@ -204,140 +210,123 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
                             <Button
-                                type="button"
-                                variant="outline"
+                                label="Import Built-In Stickers"
                                 size="sm"
+                                variant="secondary"
+                                icon={<Sparkles className="h-3.5 w-3.5 text-[#0891B2]" />}
                                 onClick={() => router.post('/admin/stickers/seed-defaults', {}, { preserveScroll: true })}
-                            >
-                                <Sparkles className="mr-1.5 h-3.5 w-3.5 text-[#0891B2]" />
-                                Import Built-In Stickers
-                            </Button>
+                            />
                             <Button
-                                type="button"
+                                label="Upload Sticker"
                                 size="sm"
+                                variant="primary"
+                                icon={<Plus className="h-3.5 w-3.5" />}
                                 onClick={openCreateDrawer}
-                                className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]"
-                            >
-                                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                                Upload Sticker
-                            </Button>
+                            />
                         </div>
                     }
                 />
 
                 {/* Search & Filters */}
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        runQuery();
-                    }}
-                    className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-12 dark:border-slate-800 dark:bg-slate-900"
-                >
-                    <div className="space-y-1 sm:col-span-4">
-                        <Label htmlFor="st-search" className="text-xs">
-                            Search Stickers
-                        </Label>
-                        <div className="relative">
-                            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <Input
-                                id="st-search"
+                <Card padding={4} elevation="low">
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            runQuery();
+                        }}
+                        className="grid gap-3 sm:grid-cols-12"
+                    >
+                        <div className="sm:col-span-4">
+                            <TextInput
+                                label="Search Stickers"
+                                startIcon={<Search className="h-4 w-4" />}
+                                hasClear
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={setSearch}
                                 placeholder="Name, code, category..."
-                                className="pl-9 dark:border-slate-700 dark:bg-slate-950"
+                                width="100%"
                             />
                         </div>
-                    </div>
 
-                    <div className="space-y-1 sm:col-span-3">
-                        <Label htmlFor="st-cat" className="text-xs">
-                            Category
-                        </Label>
-                        <select
-                            id="st-cat"
-                            value={category}
-                            onChange={(e) => {
-                                setCategory(e.target.value);
-                                runQuery({ category: e.target.value });
-                            }}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="">All Categories</option>
-                            {categories.map((cat) => (
-                                <option key={cat} value={cat}>
-                                    {cat}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <div className="space-y-1 sm:col-span-2">
-                        <Label htmlFor="st-boat" className="text-xs">
-                            Boat Model
-                        </Label>
-                        <select
-                            id="st-boat"
-                            value={boatFilter}
-                            onChange={(e) => {
-                                setBoatFilter(e.target.value);
-                                runQuery({ boat_model_id: e.target.value });
-                            }}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="">All Boats</option>
-                            {boatModels.map((b) => (
-                                <option key={b.id} value={String(b.id)}>
-                                    {b.name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <div className="space-y-1 sm:col-span-2">
-                        <Label htmlFor="st-status" className="text-xs">
-                            Status
-                        </Label>
-                        <select
-                            id="st-status"
-                            value={status}
-                            onChange={(e) => {
-                                setStatus(e.target.value);
-                                runQuery({ status: e.target.value });
-                            }}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="">All</option>
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                        </select>
-                    </div>
-
-                    <div className="flex items-end gap-1 sm:col-span-1">
-                        <Button type="submit" size="sm" className="w-full bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            Go
-                        </Button>
-                        {(search || category || status || boatFilter) && (
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                    setSearch('');
-                                    setCategory('');
-                                    setStatus('');
-                                    setBoatFilter('');
-                                    router.get('/admin/stickers');
+                        <div className="sm:col-span-3">
+                            <Selector
+                                label="Category"
+                                value={category || '__all__'}
+                                onChange={(val) => {
+                                    const next = !val || val === '__all__' ? '' : val;
+                                    setCategory(next);
+                                    runQuery({ category: next });
                                 }}
-                            >
-                                <RotateCcw className="h-3.5 w-3.5" />
-                            </Button>
-                        )}
-                    </div>
-                </form>
+                                options={[
+                                    { value: '__all__', label: 'All Categories' },
+                                    ...categories.map((cat) => ({ value: cat, label: cat })),
+                                ]}
+                                width="100%"
+                            />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                            <Selector
+                                label="Boat Model"
+                                hasSearch
+                                value={boatFilter || '__all__'}
+                                onChange={(val) => {
+                                    const next = !val || val === '__all__' ? '' : val;
+                                    setBoatFilter(next);
+                                    runQuery({ boat_model_id: next });
+                                }}
+                                options={[
+                                    { value: '__all__', label: 'All Boats' },
+                                    ...boatModels.map((b) => ({ value: String(b.id), label: b.name })),
+                                ]}
+                                width="100%"
+                            />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                            <Selector
+                                label="Status"
+                                value={status || '__all__'}
+                                onChange={(val) => {
+                                    const next = !val || val === '__all__' ? '' : val;
+                                    setStatus(next);
+                                    runQuery({ status: next });
+                                }}
+                                options={[
+                                    { value: '__all__', label: 'All' },
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'inactive', label: 'Inactive' },
+                                ]}
+                                width="100%"
+                            />
+                        </div>
+
+                        <div className="flex items-end gap-1 sm:col-span-1">
+                            <Button label="Go" type="submit" size="sm" variant="primary" width="100%" />
+                            {(search || category || status || boatFilter) && (
+                                <Button
+                                    label="Clear Filters"
+                                    tooltip="Clear Filters"
+                                    size="sm"
+                                    variant="secondary"
+                                    isIconOnly
+                                    icon={<RotateCcw className="h-3.5 w-3.5" />}
+                                    onClick={() => {
+                                        setSearch('');
+                                        setCategory('');
+                                        setStatus('');
+                                        setBoatFilter('');
+                                        router.get('/admin/stickers');
+                                    }}
+                                />
+                            )}
+                        </div>
+                    </form>
+                </Card>
 
                 {/* 3D Placement Test Panel */}
                 {testingSticker && (
-                    <div className="rounded-xl border border-[#0891B2]/40 bg-white p-5 shadow-xs dark:border-sky-800 dark:bg-slate-900">
+                    <Card padding={5} elevation="low">
                         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -347,9 +336,7 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                                     Verify curved hull projection, scale, and orientation directly on a 3D fishing boat.
                                 </p>
                             </div>
-                            <Button type="button" size="sm" variant="outline" onClick={() => setTestingSticker(null)}>
-                                Close 3D Test
-                            </Button>
+                            <Button label="Close 3D Test" size="sm" variant="secondary" onClick={() => setTestingSticker(null)} />
                         </div>
 
                         <div className="grid gap-5 lg:grid-cols-12">
@@ -395,82 +382,87 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                             </div>
 
                             <div className="space-y-3 text-xs lg:col-span-4">
-                                <div className="space-y-1">
-                                    <Label className="text-xs">Boat Model</Label>
-                                    <select
-                                        value={testBoatId}
-                                        onChange={(e) => setTestBoatId(Number(e.target.value))}
-                                        className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-950"
-                                    >
-                                        {boatModels
-                                            .filter((b) => b.glbUrl)
-                                            .map((b) => (
-                                                <option key={b.id} value={b.id}>
-                                                    {b.name}
-                                                </option>
-                                            ))}
-                                    </select>
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-xs">Horizontal X: {testPosX}%</Label>
-                                    <input
-                                        type="range"
-                                        min={10}
-                                        max={90}
-                                        value={testPosX}
-                                        onChange={(e) => setTestPosX(Number(e.target.value))}
-                                        className="w-full"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-xs">Vertical Y: {testPosY}%</Label>
-                                    <input
-                                        type="range"
-                                        min={15}
-                                        max={85}
-                                        value={testPosY}
-                                        onChange={(e) => setTestPosY(Number(e.target.value))}
-                                        className="w-full"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-xs">Size: {testScale}%</Label>
-                                    <input
-                                        type="range"
-                                        min={10}
-                                        max={75}
-                                        value={testScale}
-                                        onChange={(e) => setTestScale(Number(e.target.value))}
-                                        className="w-full"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-xs">Rotation: {testRot}°</Label>
-                                    <input
-                                        type="range"
-                                        min={-180}
-                                        max={180}
-                                        value={testRot}
-                                        onChange={(e) => setTestRot(Number(e.target.value))}
-                                        className="w-full"
-                                    />
-                                </div>
+                                <Selector
+                                    label="Boat Model"
+                                    size="sm"
+                                    value={String(testBoatId)}
+                                    onChange={(val) => {
+                                        if (val) setTestBoatId(Number(val));
+                                    }}
+                                    options={boatModels
+                                        .filter((b) => b.glbUrl)
+                                        .map((b) => ({
+                                            value: String(b.id),
+                                            label: b.name,
+                                        }))}
+                                    width="100%"
+                                />
+                                <Slider
+                                    label="Horizontal X"
+                                    min={10}
+                                    max={90}
+                                    value={testPosX}
+                                    onChange={(val: number | [number, number]) => {
+                                        if (typeof val === 'number') setTestPosX(val);
+                                    }}
+                                    valueDisplay="text"
+                                    formatValue={(v: number) => `${v}%`}
+                                    width="100%"
+                                />
+                                <Slider
+                                    label="Vertical Y"
+                                    min={15}
+                                    max={85}
+                                    value={testPosY}
+                                    onChange={(val: number | [number, number]) => {
+                                        if (typeof val === 'number') setTestPosY(val);
+                                    }}
+                                    valueDisplay="text"
+                                    formatValue={(v: number) => `${v}%`}
+                                    width="100%"
+                                />
+                                <Slider
+                                    label="Size"
+                                    min={10}
+                                    max={75}
+                                    value={testScale}
+                                    onChange={(val: number | [number, number]) => {
+                                        if (typeof val === 'number') setTestScale(val);
+                                    }}
+                                    valueDisplay="text"
+                                    formatValue={(v: number) => `${v}%`}
+                                    width="100%"
+                                />
+                                <Slider
+                                    label="Rotation"
+                                    min={-180}
+                                    max={180}
+                                    value={testRot}
+                                    onChange={(val: number | [number, number]) => {
+                                        if (typeof val === 'number') setTestRot(val);
+                                    }}
+                                    valueDisplay="text"
+                                    formatValue={(v: number) => `${v}°`}
+                                    width="100%"
+                                />
                                 <div className="grid grid-cols-2 gap-2">
-                                    <div className="space-y-1">
-                                        <Label className="text-xs">Side</Label>
-                                        <select
-                                            value={testSide}
-                                            onChange={(e) => setTestSide(e.target.value as BoatSide)}
-                                            className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-950"
-                                        >
-                                            <option value="both">Both Sides</option>
-                                            <option value="left">Port (Left)</option>
-                                            <option value="right">Starboard (Right)</option>
-                                        </select>
-                                    </div>
+                                    <Selector
+                                        label="Side"
+                                        size="sm"
+                                        value={testSide}
+                                        onChange={(val) => {
+                                            if (val) setTestSide(val as BoatSide);
+                                        }}
+                                        options={[
+                                            { value: 'both', label: 'Both Sides' },
+                                            { value: 'left', label: 'Port (Left)' },
+                                            { value: 'right', label: 'Starboard (Right)' },
+                                        ]}
+                                        width="100%"
+                                    />
                                     {testingSticker.supportsColorCustomization && (
                                         <div className="space-y-1">
-                                            <Label className="text-xs">Test Tint</Label>
+                                            <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">Test Tint</span>
                                             <label
                                                 className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-2 dark:border-slate-700 dark:bg-slate-950"
                                                 title="Choose sticker test tint"
@@ -494,11 +486,11 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </Card>
                 )}
 
                 {/* Stickers Table */}
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <Card padding={0} elevation="low">
                     {stickers.data.length === 0 ? (
                         <EmptyState
                             icon={Sticker}
@@ -555,54 +547,56 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                                                 </td>
                                                 <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">{st.boatModelsCount} boat(s)</td>
                                                 <td className="px-4 py-3">
-                                                    <span
-                                                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                                            st.isActive
-                                                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                                                                : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                                                        }`}
-                                                    >
-                                                        {st.isActive ? 'Active' : 'Inactive'}
-                                                    </span>
+                                                    <Badge
+                                                        variant={st.isActive ? 'success' : 'neutral'}
+                                                        icon={
+                                                            <StatusDot
+                                                                variant={st.isActive ? 'success' : 'neutral'}
+                                                                label={st.isActive ? 'Active' : 'Inactive'}
+                                                            />
+                                                        }
+                                                        label={st.isActive ? 'Active' : 'Inactive'}
+                                                    />
                                                 </td>
                                                 <td className="px-4 py-3">
                                                     <div className="flex justify-end gap-1">
                                                         <Button
-                                                            type="button"
+                                                            label="Test Placement on 3D Boat"
+                                                            tooltip="Test Placement on 3D Boat"
                                                             size="sm"
-                                                            variant="outline"
+                                                            variant="secondary"
+                                                            isIconOnly
+                                                            icon={<Eye className="h-3.5 w-3.5" />}
                                                             onClick={() => openPlacementTest(st)}
-                                                            title="Test Placement on 3D Boat"
-                                                            className="h-7 px-2"
-                                                        >
-                                                            <Eye className="h-3.5 w-3.5" />
-                                                        </Button>
+                                                        />
                                                         <Button
-                                                            type="button"
+                                                            label="Assign Compatible Boats"
+                                                            tooltip="Assign Compatible Boats"
                                                             size="sm"
-                                                            variant="outline"
+                                                            variant="secondary"
+                                                            isIconOnly
+                                                            icon={<Link2 className="h-3.5 w-3.5" />}
                                                             onClick={() => {
                                                                 setCompatSticker(st);
                                                                 setCompatBoatIds(st.compatibleBoatIds);
                                                             }}
-                                                            title="Assign Compatible Boats"
-                                                            className="h-7 px-2"
-                                                        >
-                                                            <Link2 className="h-3.5 w-3.5" />
-                                                        </Button>
+                                                        />
                                                         <Button
-                                                            type="button"
+                                                            label="Edit Sticker"
+                                                            tooltip="Edit Sticker"
                                                             size="sm"
-                                                            variant="outline"
+                                                            variant="secondary"
+                                                            isIconOnly
+                                                            icon={<Pencil className="h-3.5 w-3.5" />}
                                                             onClick={() => openEditDrawer(st)}
-                                                            className="h-7 px-2"
-                                                        >
-                                                            <Pencil className="h-3.5 w-3.5" />
-                                                        </Button>
+                                                        />
                                                         <Button
-                                                            type="button"
+                                                            label={st.isActive ? 'Deactivate Sticker' : 'Activate Sticker'}
+                                                            tooltip={st.isActive ? 'Deactivate Sticker' : 'Activate Sticker'}
                                                             size="sm"
-                                                            variant="outline"
+                                                            variant="secondary"
+                                                            isIconOnly
+                                                            icon={<Power className="h-3.5 w-3.5" />}
                                                             onClick={() =>
                                                                 router.patch(
                                                                     `/admin/stickers/${st.id}/status`,
@@ -610,22 +604,19 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                                                                     { preserveScroll: true },
                                                                 )
                                                             }
-                                                            className="h-7 px-2"
-                                                        >
-                                                            <Power className="h-3.5 w-3.5" />
-                                                        </Button>
+                                                        />
                                                         <Button
-                                                            type="button"
+                                                            label="Delete Sticker"
+                                                            tooltip="Delete Sticker"
                                                             size="sm"
-                                                            variant="outline"
+                                                            variant="destructive"
+                                                            isIconOnly
+                                                            icon={<Trash2 className="h-3.5 w-3.5" />}
                                                             onClick={() => {
                                                                 setDeleteError(null);
                                                                 setDeletingSticker(st);
                                                             }}
-                                                            className="h-7 px-2 text-rose-600 dark:text-rose-400"
-                                                        >
-                                                            <Trash2 className="h-3.5 w-3.5" />
-                                                        </Button>
+                                                        />
                                                     </div>
                                                 </td>
                                             </tr>
@@ -643,7 +634,7 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                         to={stickers.to}
                         links={stickers.links}
                     />
-                </div>
+                </Card>
             </div>
 
             {/* Upload / Edit Sticker Drawer */}
@@ -655,115 +646,99 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
             >
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="st-f-name">Sticker Name *</Label>
-                            <Input id="st-f-name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} required />
-                            <InputError message={errors.name} />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="st-f-code">Unique Code *</Label>
-                            <Input
-                                id="st-f-code"
-                                value={form.code}
-                                onChange={(e) => setForm((p) => ({ ...p, code: e.target.value.toLowerCase() }))}
-                                placeholder="e.g. tuna-emblem"
-                                required
-                            />
-                            <InputError message={errors.code} />
-                        </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                        <Label htmlFor="st-f-cat">Category *</Label>
-                        <select
-                            id="st-f-cat"
-                            value={form.category}
-                            onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            {categories.map((cat) => (
-                                <option key={cat} value={cat}>
-                                    {cat}
-                                </option>
-                            ))}
-                        </select>
-                        <InputError message={errors.category} />
-                    </div>
-
-                    <div className="space-y-1.5">
-                        <Label htmlFor="st-f-img">
-                            <span className="inline-flex items-center gap-1">
-                                <ImagePlus className="h-3.5 w-3.5 text-[#0891B2]" /> Transparent Sticker Image (PNG / WebP / JPEG)
-                            </span>
-                        </Label>
-                        <Input
-                            id="st-f-img"
-                            type="file"
-                            accept="image/png,image/webp,image/jpeg"
-                            onChange={(e: ChangeEvent<HTMLInputElement>) => setForm((p) => ({ ...p, image: e.target.files?.[0] ?? null }))}
+                        <TextInput
+                            label="Sticker Name"
+                            isRequired
+                            value={form.name}
+                            onChange={(value) => setForm((p) => ({ ...p, name: value }))}
+                            status={errors.name ? { type: 'error', message: errors.name } : undefined}
+                            width="100%"
                         />
-                        <InputError message={errors.image} />
+                        <TextInput
+                            label="Unique Code"
+                            isRequired
+                            value={form.code}
+                            onChange={(value) => setForm((p) => ({ ...p, code: value.toLowerCase() }))}
+                            placeholder="e.g. tuna-emblem"
+                            status={errors.code ? { type: 'error', message: errors.code } : undefined}
+                            width="100%"
+                        />
                     </div>
+
+                    <Selector
+                        label="Category"
+                        isRequired
+                        value={form.category}
+                        onChange={(val) => val && setForm((p) => ({ ...p, category: val }))}
+                        options={categories.map((cat) => ({ value: cat, label: cat }))}
+                        status={errors.category ? { type: 'error', message: errors.category } : undefined}
+                        width="100%"
+                    />
+
+                    <FileInput
+                        label="Transparent Sticker Image (PNG / WebP / JPEG)"
+                        accept="image/png,image/webp,image/jpeg"
+                        value={form.image}
+                        onChange={(file) => setForm((p) => ({ ...p, image: Array.isArray(file) ? (file[0] ?? null) : file }))}
+                        status={errors.image ? { type: 'error', message: errors.image } : undefined}
+                        width="100%"
+                    />
 
                     <div className="grid grid-cols-3 gap-2.5">
-                        <div className="space-y-1">
-                            <Label className="text-xs">Default Scale</Label>
-                            <Input
-                                type="number"
-                                step="0.1"
-                                min="0.2"
-                                max="5"
-                                value={form.default_scale}
-                                onChange={(e) => setForm((p) => ({ ...p, default_scale: e.target.value }))}
-                            />
-                        </div>
-                        <div className="space-y-1">
-                            <Label className="text-xs">Rotation (°)</Label>
-                            <Input
-                                type="number"
-                                min="-180"
-                                max="180"
-                                value={form.default_rotation}
-                                onChange={(e) => setForm((p) => ({ ...p, default_rotation: e.target.value }))}
-                            />
-                        </div>
-                        <div className="space-y-1">
-                            <Label className="text-xs">Order</Label>
-                            <Input
-                                type="number"
-                                min={0}
-                                value={form.sort_order}
-                                onChange={(e) => setForm((p) => ({ ...p, sort_order: Number(e.target.value) || 0 }))}
-                            />
-                        </div>
+                        <NumberInput
+                            label="Default Scale"
+                            size="sm"
+                            step={0.1}
+                            min={0.2}
+                            max={5}
+                            value={Number(form.default_scale) || 1}
+                            onChange={(val) => setForm((p) => ({ ...p, default_scale: String(val) }))}
+                            width="100%"
+                        />
+                        <NumberInput
+                            label="Rotation (°)"
+                            size="sm"
+                            min={-180}
+                            max={180}
+                            isIntegerOnly
+                            value={Number(form.default_rotation) || 0}
+                            onChange={(val) => setForm((p) => ({ ...p, default_rotation: String(val) }))}
+                            width="100%"
+                        />
+                        <NumberInput
+                            label="Order"
+                            size="sm"
+                            min={0}
+                            isIntegerOnly
+                            value={form.sort_order}
+                            onChange={(val) => setForm((p) => ({ ...p, sort_order: val }))}
+                            width="100%"
+                        />
                     </div>
 
-                    <div className="space-y-2 rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800">
-                        <label className="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                checked={form.supports_color_customization}
-                                onChange={(e) => setForm((p) => ({ ...p, supports_color_customization: e.target.checked }))}
-                            />
-                            Supports colour customization
-                        </label>
-                        <label className="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                checked={form.is_active}
-                                onChange={(e) => setForm((p) => ({ ...p, is_active: e.target.checked }))}
-                            />
-                            Active in sticker catalogue
-                        </label>
+                    <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                        <CheckboxInput
+                            label="Supports colour customization"
+                            size="sm"
+                            value={form.supports_color_customization}
+                            onChange={(checked) => setForm((p) => ({ ...p, supports_color_customization: checked }))}
+                        />
+                        <CheckboxInput
+                            label="Active in sticker catalogue"
+                            size="sm"
+                            value={form.is_active}
+                            onChange={(checked) => setForm((p) => ({ ...p, is_active: checked }))}
+                        />
                     </div>
 
                     <div className="flex justify-end gap-2 pt-2">
-                        <Button type="button" variant="outline" onClick={() => setDrawerOpen(false)}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={submitting} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            {editingSticker ? 'Save Sticker' : 'Upload Sticker'}
-                        </Button>
+                        <Button label="Cancel" variant="secondary" onClick={() => setDrawerOpen(false)} />
+                        <Button
+                            label={editingSticker ? 'Save Sticker' : 'Upload Sticker'}
+                            type="submit"
+                            variant="primary"
+                            isLoading={submitting}
+                        />
                     </div>
                 </form>
             </RightDrawer>
@@ -800,12 +775,8 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                         })}
                     </div>
                     <div className="flex justify-end gap-2">
-                        <Button type="button" variant="outline" onClick={() => setCompatSticker(null)}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            Save Compatibility
-                        </Button>
+                        <Button label="Cancel" variant="secondary" onClick={() => setCompatSticker(null)} />
+                        <Button label="Save Compatibility" type="submit" variant="primary" />
                     </div>
                 </form>
             </RightDrawer>

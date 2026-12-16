@@ -1,9 +1,9 @@
 import { NotificationDropdown } from '@/components/admin/NotificationDropdown';
 import { ProfileDropdown } from '@/components/admin/ProfileDropdown';
 import { ThemeToggle } from '@/components/admin/ThemeToggle';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { Button } from '@astryxdesign/core/Button';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { AdminContext, BreadcrumbItem, User } from '@/types';
 import { Link, router } from '@inertiajs/react';
 import { Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
@@ -35,24 +35,28 @@ export function AdminNavbar({ title, breadcrumbs, collapsed, onToggleCollapse, o
         <>
             <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6 dark:border-slate-800 dark:bg-slate-900/95">
                 <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-                    <button
-                        type="button"
-                        onClick={onOpenMobile}
-                        aria-label="Open mobile navigation"
-                        className="rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
-                    >
-                        <Menu className="h-5 w-5" />
-                    </button>
+                    <div className="lg:hidden">
+                        <Button
+                            label="Open mobile navigation"
+                            variant="ghost"
+                            size="sm"
+                            isIconOnly
+                            icon={<Menu className="h-5 w-5" />}
+                            onClick={onOpenMobile}
+                        />
+                    </div>
 
-                    <button
-                        type="button"
-                        onClick={onToggleCollapse}
-                        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                        className="hidden rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 lg:inline-flex dark:text-slate-300 dark:hover:bg-slate-800"
-                    >
-                        {collapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
-                    </button>
+                    <div className="hidden lg:inline-flex">
+                        <Button
+                            label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                            tooltip={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                            variant="ghost"
+                            size="sm"
+                            isIconOnly
+                            icon={collapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
+                            onClick={onToggleCollapse}
+                        />
+                    </div>
 
                     <div className="min-w-0">
                         {breadcrumbs.length > 0 && (
@@ -77,16 +81,14 @@ export function AdminNavbar({ title, breadcrumbs, collapsed, onToggleCollapse, o
                 </div>
 
                 <div className="flex items-center gap-2 sm:gap-2.5">
-                    <button
-                        type="button"
+                    <Button
+                        label="Search requests..."
+                        tooltip="Search customization requests"
+                        variant="secondary"
+                        size="sm"
+                        icon={<Search className="h-4 w-4" />}
                         onClick={() => setSearchOpen(true)}
-                        aria-label="Search customization requests"
-                        title="Search customization requests"
-                        className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#0891B2] focus-visible:outline-none sm:px-3 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                    >
-                        <Search className="h-4 w-4 text-slate-400" />
-                        <span className="hidden md:inline">Search requests...</span>
-                    </button>
+                    />
 
                     <ThemeToggle />
 
@@ -96,36 +98,30 @@ export function AdminNavbar({ title, breadcrumbs, collapsed, onToggleCollapse, o
                 </div>
             </header>
 
-            <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-                <DialogContent className="sm:max-w-md dark:border-slate-800 dark:bg-slate-950">
-                    <DialogHeader>
-                        <DialogTitle className="text-base dark:text-white">Search Customization Requests</DialogTitle>
-                        <DialogDescription className="text-xs dark:text-slate-400">
-                            Enter a reference number (e.g. BC-2026-000001), customer name, phone number, or boat name.
-                        </DialogDescription>
-                    </DialogHeader>
+            <Dialog isOpen={searchOpen} onOpenChange={setSearchOpen} width={440} purpose="form" padding={0}>
+                <DialogHeader
+                    title="Search Customization Requests"
+                    subtitle="Enter a reference number (e.g. BC-2026-000001), customer name, phone number, or boat name."
+                    hasDivider
+                    onOpenChange={setSearchOpen}
+                />
 
-                    <form onSubmit={handleQuickSearch} className="space-y-3 pt-1">
-                        <div className="relative">
-                            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <Input
-                                autoFocus
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="Search reference, customer, phone..."
-                                className="pl-9 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                            />
-                        </div>
-                        <div className="flex justify-end gap-2">
-                            <Button type="button" size="sm" variant="outline" onClick={() => setSearchOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" size="sm" className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                                Search Requests
-                            </Button>
-                        </div>
-                    </form>
-                </DialogContent>
+                <form onSubmit={handleQuickSearch} className="space-y-4 px-5 py-4">
+                    <TextInput
+                        label="Search requests"
+                        isLabelHidden
+                        hasAutoFocus
+                        hasClear
+                        startIcon={<Search className="h-4 w-4" />}
+                        value={searchTerm}
+                        onChange={setSearchTerm}
+                        placeholder="Search reference, customer, phone..."
+                    />
+                    <div className="flex justify-end gap-2">
+                        <Button label="Cancel" variant="secondary" size="sm" onClick={() => setSearchOpen(false)} />
+                        <Button label="Search Requests" type="submit" variant="primary" size="sm" />
+                    </div>
+                </form>
             </Dialog>
         </>
     );

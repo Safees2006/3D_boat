@@ -5,11 +5,12 @@
 ```text
 BoatCraft/
 ├── AGENTS.md                   # AI & developer project rules and workflow
+├── astryx-themes.ts            # CLI-generated Astryx theme module (`neutral`)
 ├── app/                        # Laravel backend application code
 ├── bootstrap/                  # Framework bootstrap & global exception/middleware config
 ├── config/                     # Application configuration files
 ├── database/                   # Migrations, factories, and seeders
-├── docs/                       # Persistent project memory & technical documentation
+├── docs/                       # Persistent project memory & technical documentation (incl. DESIGN_SYSTEM.md)
 ├── public/                     # Public web root, built Vite assets, storage symlink, static models
 ├── resources/                  # Blade root template, CSS, React/TypeScript frontend
 ├── routes/                     # Modular web, customer, admin, auth, settings, and API routes
@@ -277,7 +278,9 @@ resources/js/
 │   ├── configurator.ts         # 3D boat part, camera preset, and serializable payload TS types
 │   ├── index.ts                # Shared Inertia, Auth, Nav, and User TS interfaces
 │   └── vite-env.d.ts
-└── app.tsx                     # Inertia + React application bootstrap
+├── themes/
+│   └── boatcraft/              # Custom Astryx theme source (`boatcraft.source.ts`) & compiled CSS/JS tokens
+└── app.tsx                     # Inertia + React application bootstrap with `BoatCraftThemeRoot`
 ```
 
 ## Asset, View & Storage Structure

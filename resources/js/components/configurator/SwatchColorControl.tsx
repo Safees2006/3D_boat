@@ -1,5 +1,4 @@
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { MARINE_COLOR_SWATCHES, normalizeHexColor } from '@/config/fishing-boat-config';
 import { type ColorSwatch } from '@/types/configurator';
 import { Check } from 'lucide-react';
@@ -16,7 +15,6 @@ interface SwatchColorControlProps {
 
 export function SwatchColorControl({ label, value, onChange, swatches, allowCustomHex = true, compact = false }: SwatchColorControlProps) {
     const activeSwatches = swatches && swatches.length > 0 ? swatches : MARINE_COLOR_SWATCHES;
-    const inputId = useId();
     const pickerId = useId();
     const [hexInput, setHexInput] = useState(value);
     const [hexError, setHexError] = useState<string | null>(null);
@@ -52,9 +50,7 @@ export function SwatchColorControl({ label, value, onChange, swatches, allowCust
     return (
         <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-                <Label htmlFor={inputId} className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    {label}
-                </Label>
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{label}</span>
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
                     <span className="size-3 rounded-xs border border-slate-300 dark:border-slate-600" style={{ backgroundColor: value }} />
                     {value}
@@ -90,7 +86,7 @@ export function SwatchColorControl({ label, value, onChange, swatches, allowCust
 
             {allowCustomHex ? (
                 <>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-start gap-2">
                         <label
                             htmlFor={pickerId}
                             className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-slate-300 shadow-xs dark:border-slate-700"
@@ -106,19 +102,20 @@ export function SwatchColorControl({ label, value, onChange, swatches, allowCust
                                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                             />
                         </label>
-                        <Input
-                            id={inputId}
-                            type="text"
-                            value={hexInput}
-                            onChange={(e) => handleTextChange(e.target.value)}
-                            onBlur={handleBlur}
-                            placeholder="#2563EB"
-                            maxLength={7}
-                            className="h-9 font-mono text-xs uppercase"
-                            aria-invalid={Boolean(hexError)}
-                        />
+                        <div className="min-w-0 flex-1">
+                            <TextInput
+                                label={`${label} custom HEX code`}
+                                isLabelHidden
+                                value={hexInput}
+                                onChange={(nextVal) => handleTextChange(nextVal.slice(0, 7))}
+                                onBlur={handleBlur}
+                                placeholder="#2563EB"
+                                size="sm"
+                                status={hexError ? { type: 'error', message: hexError } : undefined}
+                                width="100%"
+                            />
+                        </div>
                     </div>
-                    {hexError && <p className="text-xs text-rose-600 dark:text-rose-400">{hexError}</p>}
                 </>
             ) : (
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">Approved marine colour swatches only for this part.</p>

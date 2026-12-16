@@ -4,9 +4,16 @@ import { EmptyState } from '@/components/admin/EmptyState';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { RightDrawer } from '@/components/admin/RightDrawer';
 import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { FileInput } from '@astryxdesign/core/FileInput';
+import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { Selector } from '@astryxdesign/core/Selector';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import AdminLayout from '@/layouts/admin-layout';
 import { AdminBoatCategoryOption, AdminBoatModelRow, PaginatedPayload } from '@/types/admin';
 import { Head, Link, router } from '@inertiajs/react';
@@ -305,103 +312,93 @@ export default function AdminBoatModelsIndex({ boatModels, categories, filters }
                     title="Boat Models"
                     description="Manage fishing boat hull models, technical dimensions, image galleries, 3D asset links, and catalogue publication."
                     actions={
-                        <Button type="button" onClick={openCreateDrawer} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            <Plus className="mr-1.5 h-4 w-4" />
-                            Add New Boat
-                        </Button>
+                        <Button
+                            label="Add New Boat"
+                            variant="primary"
+                            icon={<Plus className="h-4 w-4" />}
+                            onClick={openCreateDrawer}
+                        />
                     }
                 />
 
                 {/* Search & Filters */}
-                <form
-                    onSubmit={handleFilterSubmit}
-                    className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-12 dark:border-slate-800 dark:bg-slate-900"
-                >
-                    <div className="space-y-1 sm:col-span-5">
-                        <Label htmlFor="boat-search" className="text-xs text-slate-600 dark:text-slate-300">
-                            Search Boat Models (Name, Model No., Slug)
-                        </Label>
-                        <div className="relative">
-                            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <Input
-                                id="boat-search"
+                <Card padding={4} elevation="low">
+                    <form onSubmit={handleFilterSubmit} className="grid gap-3 sm:grid-cols-12">
+                        <div className="sm:col-span-5">
+                            <TextInput
+                                label="Search Boat Models (Name, Model No., Slug)"
+                                startIcon={<Search className="h-4 w-4" />}
+                                hasClear
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={setSearch}
                                 placeholder="e.g. Negombo Explorer, BC-FRP-01..."
-                                className="pl-9 dark:border-slate-700 dark:bg-slate-950"
+                                width="100%"
                             />
                         </div>
-                    </div>
 
-                    <div className="space-y-1 sm:col-span-3">
-                        <Label htmlFor="boat-cat-filter" className="text-xs text-slate-600 dark:text-slate-300">
-                            Category
-                        </Label>
-                        <select
-                            id="boat-cat-filter"
-                            value={categoryId}
-                            onChange={(e) => {
-                                setCategoryId(e.target.value);
-                                runQuery({ boat_category_id: e.target.value });
-                            }}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="">All Categories</option>
-                            {categories.map((cat) => (
-                                <option key={cat.id} value={String(cat.id)}>
-                                    {cat.name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <div className="space-y-1 sm:col-span-2">
-                        <Label htmlFor="boat-status-filter" className="text-xs text-slate-600 dark:text-slate-300">
-                            Visibility
-                        </Label>
-                        <select
-                            id="boat-status-filter"
-                            value={status}
-                            onChange={(e) => {
-                                setStatus(e.target.value);
-                                runQuery({ status: e.target.value });
-                            }}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="">All Statuses</option>
-                            <option value="published">Published</option>
-                            <option value="draft">Unpublished (Draft)</option>
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                            <option value="featured">Featured</option>
-                        </select>
-                    </div>
-
-                    <div className="flex items-end gap-2 sm:col-span-2">
-                        <Button type="submit" size="sm" className="w-full bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            Apply
-                        </Button>
-                        {(search || categoryId || status) && (
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                    setSearch('');
-                                    setCategoryId('');
-                                    setStatus('');
-                                    router.get('/admin/boat-models');
+                        <div className="sm:col-span-3">
+                            <Selector
+                                label="Category"
+                                hasSearch
+                                value={categoryId || '__all__'}
+                                onChange={(val) => {
+                                    const next = !val || val === '__all__' ? '' : val;
+                                    setCategoryId(next);
+                                    runQuery({ boat_category_id: next });
                                 }}
-                                title="Clear Filters"
-                            >
-                                <RotateCcw className="h-3.5 w-3.5" />
-                            </Button>
-                        )}
-                    </div>
-                </form>
+                                options={[
+                                    { value: '__all__', label: 'All Categories' },
+                                    ...categories.map((cat) => ({ value: String(cat.id), label: cat.name })),
+                                ]}
+                                width="100%"
+                            />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                            <Selector
+                                label="Visibility"
+                                value={status || '__all__'}
+                                onChange={(val) => {
+                                    const next = !val || val === '__all__' ? '' : val;
+                                    setStatus(next);
+                                    runQuery({ status: next });
+                                }}
+                                options={[
+                                    { value: '__all__', label: 'All Statuses' },
+                                    { value: 'published', label: 'Published' },
+                                    { value: 'draft', label: 'Unpublished (Draft)' },
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'inactive', label: 'Inactive' },
+                                    { value: 'featured', label: 'Featured' },
+                                ]}
+                                width="100%"
+                            />
+                        </div>
+
+                        <div className="flex items-end gap-2 sm:col-span-2">
+                            <Button label="Apply" type="submit" size="sm" variant="primary" width="100%" />
+                            {(search || categoryId || status) && (
+                                <Button
+                                    label="Clear Filters"
+                                    tooltip="Clear Filters"
+                                    size="sm"
+                                    variant="secondary"
+                                    isIconOnly
+                                    icon={<RotateCcw className="h-3.5 w-3.5" />}
+                                    onClick={() => {
+                                        setSearch('');
+                                        setCategoryId('');
+                                        setStatus('');
+                                        router.get('/admin/boat-models');
+                                    }}
+                                />
+                            )}
+                        </div>
+                    </form>
+                </Card>
 
                 {/* Boat Models Table */}
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <Card padding={0} elevation="low">
                     {boatModels.data.length === 0 ? (
                         <EmptyState
                             icon={Ship}
@@ -409,14 +406,12 @@ export default function AdminBoatModelsIndex({ boatModels, categories, filters }
                             description="Add your first Sri Lankan FRP fishing boat model or clear your active search filters."
                             action={
                                 <Button
-                                    type="button"
+                                    label="Add New Boat"
                                     size="sm"
+                                    variant="primary"
+                                    icon={<Plus className="h-3.5 w-3.5" />}
                                     onClick={openCreateDrawer}
-                                    className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]"
-                                >
-                                    <Plus className="mr-1.5 h-3.5 w-3.5" />
-                                    Add New Boat
-                                </Button>
+                                />
                             }
                         />
                     ) : (
@@ -515,20 +510,17 @@ export default function AdminBoatModelsIndex({ boatModels, categories, filters }
                                             </td>
                                             <td className="px-4 py-3">
                                                 <div className="flex flex-wrap gap-1.5">
-                                                    <span
-                                                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                                            boat.isPublished
-                                                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                                                                : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
-                                                        }`}
-                                                    >
-                                                        {boat.isPublished ? 'Published' : 'Draft'}
-                                                    </span>
-                                                    {!boat.isActive && (
-                                                        <span className="inline-flex rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                                            Inactive
-                                                        </span>
-                                                    )}
+                                                    <Badge
+                                                        variant={boat.isPublished ? 'success' : 'warning'}
+                                                        icon={
+                                                            <StatusDot
+                                                                variant={boat.isPublished ? 'success' : 'warning'}
+                                                                label={boat.isPublished ? 'Published' : 'Draft'}
+                                                            />
+                                                        }
+                                                        label={boat.isPublished ? 'Published' : 'Draft'}
+                                                    />
+                                                    {!boat.isActive && <Badge variant="neutral" label="Inactive" />}
                                                 </div>
                                             </td>
                                             <td className="px-4 py-3 text-xs font-semibold text-slate-700 tabular-nums dark:text-slate-200">
@@ -536,64 +528,54 @@ export default function AdminBoatModelsIndex({ boatModels, categories, filters }
                                             </td>
                                             <td className="px-4 py-3">
                                                 <div className="flex items-center justify-end gap-1.5">
-                                                    <Link
-                                                        href={`/admin/boat-models/${boat.id}`}
-                                                        title="View Details & Gallery"
-                                                        className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-white px-2 text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                                                    >
-                                                        <Eye className="h-3.5 w-3.5" />
-                                                    </Link>
                                                     <Button
-                                                        type="button"
+                                                        label="View Details & Gallery"
+                                                        tooltip="View Details & Gallery"
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="secondary"
+                                                        isIconOnly
+                                                        icon={<Eye className="h-3.5 w-3.5" />}
+                                                        onClick={() => router.visit(`/admin/boat-models/${boat.id}`)}
+                                                    />
+                                                    <Button
+                                                        label="Edit Boat Model"
+                                                        tooltip="Edit Boat Model"
+                                                        size="sm"
+                                                        variant="secondary"
+                                                        isIconOnly
+                                                        icon={<Pencil className="h-3.5 w-3.5" />}
                                                         onClick={() => openEditDrawer(boat)}
-                                                        title="Edit Boat Model"
-                                                        className="h-8 px-2"
-                                                    >
-                                                        <Pencil className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                     <Button
-                                                        type="button"
+                                                        label={boat.isPublished ? 'Unpublish' : 'Publish to Catalogue'}
+                                                        tooltip={boat.isPublished ? 'Unpublish' : 'Publish to Catalogue'}
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="secondary"
+                                                        isIconOnly
+                                                        icon={<Globe className="h-3.5 w-3.5" />}
                                                         onClick={() => handleTogglePublish(boat)}
-                                                        title={boat.isPublished ? 'Unpublish' : 'Publish to Catalogue'}
-                                                        className={`h-8 px-2 ${
-                                                            boat.isPublished
-                                                                ? 'text-emerald-600 dark:text-emerald-400'
-                                                                : 'text-slate-500 dark:text-slate-400'
-                                                        }`}
-                                                    >
-                                                        <Globe className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                     <Button
-                                                        type="button"
+                                                        label={boat.isActive ? 'Deactivate' : 'Activate'}
+                                                        tooltip={boat.isActive ? 'Deactivate' : 'Activate'}
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="secondary"
+                                                        isIconOnly
+                                                        icon={<Power className="h-3.5 w-3.5" />}
                                                         onClick={() => handleToggleStatus(boat)}
-                                                        title={boat.isActive ? 'Deactivate' : 'Activate'}
-                                                        className={`h-8 px-2 ${
-                                                            boat.isActive
-                                                                ? 'text-amber-600 dark:text-amber-400'
-                                                                : 'text-emerald-600 dark:text-emerald-400'
-                                                        }`}
-                                                    >
-                                                        <Power className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                     <Button
-                                                        type="button"
+                                                        label="Delete Boat Model"
+                                                        tooltip="Delete Boat Model"
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="destructive"
+                                                        isIconOnly
+                                                        icon={<Trash2 className="h-3.5 w-3.5" />}
                                                         onClick={() => {
                                                             setDeleteError(null);
                                                             setDeletingBoat(boat);
                                                         }}
-                                                        title="Delete Boat Model"
-                                                        className="h-8 px-2 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
-                                                    >
-                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                 </div>
                                             </td>
                                         </tr>
@@ -611,7 +593,7 @@ export default function AdminBoatModelsIndex({ boatModels, categories, filters }
                         to={boatModels.to}
                         links={boatModels.links}
                     />
-                </div>
+                </Card>
             </div>
 
             {/* Add / Edit Right-Side Drawer */}
@@ -624,155 +606,122 @@ export default function AdminBoatModelsIndex({ boatModels, categories, filters }
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="space-y-1.5 sm:col-span-2">
-                            <Label htmlFor="bm-name">Boat Name *</Label>
-                            <Input
-                                id="bm-name"
+                            <TextInput
+                                label="Boat Name"
+                                isRequired
                                 value={formState.name}
-                                onChange={(e) => setFormState((p) => ({ ...p, name: e.target.value }))}
+                                onChange={(value) => setFormState((p) => ({ ...p, name: value }))}
                                 placeholder="e.g. Negombo 22ft FRP Explorer"
-                                required
+                                status={errors.name ? { type: 'error', message: errors.name } : undefined}
+                                width="100%"
                             />
                             <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                 Auto slug preview: <span className="font-mono text-[#126B9A] dark:text-sky-400">/{previewSlug(formState.name)}</span>
                             </p>
-                            <InputError message={errors.name} />
                         </div>
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="bm-code">Unique Model Number *</Label>
-                            <Input
-                                id="bm-code"
-                                value={formState.model_number}
-                                onChange={(e) => setFormState((p) => ({ ...p, model_number: e.target.value }))}
-                                placeholder="e.g. BC-OD-22"
-                                required
-                            />
-                            <InputError message={errors.model_number} />
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="bm-category">Category *</Label>
-                            <select
-                                id="bm-category"
-                                value={formState.boat_category_id}
-                                onChange={(e) => setFormState((p) => ({ ...p, boat_category_id: e.target.value }))}
-                                required
-                                className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                            >
-                                <option value="">Select category...</option>
-                                {categories.map((cat) => (
-                                    <option key={cat.id} value={String(cat.id)}>
-                                        {cat.name}
-                                        {!cat.isActive ? ' (Inactive)' : ''}
-                                    </option>
-                                ))}
-                            </select>
-                            <InputError message={errors.boat_category_id} />
-                        </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                        <Label htmlFor="bm-desc">Description</Label>
-                        <textarea
-                            id="bm-desc"
-                            rows={3}
-                            value={formState.description}
-                            onChange={(e) => setFormState((p) => ({ ...p, description: e.target.value }))}
-                            placeholder="Hull profile, sea handling, and intended fishing zone..."
-                            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0891B2] focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                        <TextInput
+                            label="Unique Model Number"
+                            isRequired
+                            value={formState.model_number}
+                            onChange={(value) => setFormState((p) => ({ ...p, model_number: value }))}
+                            placeholder="e.g. BC-OD-22"
+                            status={errors.model_number ? { type: 'error', message: errors.model_number } : undefined}
+                            width="100%"
                         />
-                        <InputError message={errors.description} />
+
+                        <Selector
+                            label="Category"
+                            isRequired
+                            value={formState.boat_category_id}
+                            onChange={(val) => setFormState((p) => ({ ...p, boat_category_id: val ?? '' }))}
+                            placeholder="Select category..."
+                            options={categories.map((cat) => ({
+                                value: String(cat.id),
+                                label: `${cat.name}${!cat.isActive ? ' (Inactive)' : ''}`,
+                            }))}
+                            status={errors.boat_category_id ? { type: 'error', message: errors.boat_category_id } : undefined}
+                            width="100%"
+                        />
                     </div>
+
+                    <TextArea
+                        label="Description"
+                        rows={3}
+                        value={formState.description}
+                        onChange={(value) => setFormState((p) => ({ ...p, description: value }))}
+                        placeholder="Hull profile, sea handling, and intended fishing zone..."
+                        status={errors.description ? { type: 'error', message: errors.description } : undefined}
+                        width="100%"
+                    />
 
                     {/* Dimensions & Specs */}
-                    <div className="grid grid-cols-4 gap-2.5">
-                        <div className="space-y-1">
-                            <Label htmlFor="bm-len" className="text-xs">
-                                Length
-                            </Label>
-                            <Input
-                                id="bm-len"
-                                type="number"
-                                step="0.01"
-                                min="0.1"
-                                value={formState.length}
-                                onChange={(e) => setFormState((p) => ({ ...p, length: e.target.value }))}
-                            />
-                        </div>
-                        <div className="space-y-1">
-                            <Label htmlFor="bm-wid" className="text-xs">
-                                Width / Beam
-                            </Label>
-                            <Input
-                                id="bm-wid"
-                                type="number"
-                                step="0.01"
-                                min="0.1"
-                                value={formState.width}
-                                onChange={(e) => setFormState((p) => ({ ...p, width: e.target.value }))}
-                            />
-                        </div>
-                        <div className="space-y-1">
-                            <Label htmlFor="bm-hei" className="text-xs">
-                                Depth
-                            </Label>
-                            <Input
-                                id="bm-hei"
-                                type="number"
-                                step="0.01"
-                                min="0.1"
-                                value={formState.height}
-                                onChange={(e) => setFormState((p) => ({ ...p, height: e.target.value }))}
-                            />
-                        </div>
-                        <div className="space-y-1">
-                            <Label htmlFor="bm-unit" className="text-xs">
-                                Unit
-                            </Label>
-                            <select
-                                id="bm-unit"
-                                value={formState.measurement_unit}
-                                onChange={(e) => setFormState((p) => ({ ...p, measurement_unit: e.target.value === 'ft' ? 'ft' : 'm' }))}
-                                className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                            >
-                                <option value="m">Meters (m)</option>
-                                <option value="ft">Feet (ft)</option>
-                            </select>
-                        </div>
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                        <NumberInput
+                            label="Length"
+                            size="sm"
+                            step={0.01}
+                            min={0.1}
+                            value={formState.length === '' ? null : Number(formState.length)}
+                            onChange={(val) => setFormState((p) => ({ ...p, length: String(val) }))}
+                            width="100%"
+                        />
+                        <NumberInput
+                            label="Width / Beam"
+                            size="sm"
+                            step={0.01}
+                            min={0.1}
+                            value={formState.width === '' ? null : Number(formState.width)}
+                            onChange={(val) => setFormState((p) => ({ ...p, width: String(val) }))}
+                            width="100%"
+                        />
+                        <NumberInput
+                            label="Depth"
+                            size="sm"
+                            step={0.01}
+                            min={0.1}
+                            value={formState.height === '' ? null : Number(formState.height)}
+                            onChange={(val) => setFormState((p) => ({ ...p, height: String(val) }))}
+                            width="100%"
+                        />
+                        <Selector
+                            label="Unit"
+                            size="sm"
+                            value={formState.measurement_unit}
+                            onChange={(val) => setFormState((p) => ({ ...p, measurement_unit: val === 'ft' ? 'ft' : 'm' }))}
+                            options={[
+                                { value: 'm', label: 'Meters (m)' },
+                                { value: 'ft', label: 'Feet (ft)' },
+                            ]}
+                            width="100%"
+                        />
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div className="space-y-1">
-                            <Label htmlFor="bm-material" className="text-xs">
-                                Material
-                            </Label>
-                            <Input
-                                id="bm-material"
-                                value={formState.material}
-                                onChange={(e) => setFormState((p) => ({ ...p, material: e.target.value }))}
-                                placeholder="e.g. FRP / Fiberglass"
-                            />
-                        </div>
-                        <div className="space-y-1">
-                            <Label htmlFor="bm-capacity" className="text-xs">
-                                Crew / Hold Capacity
-                            </Label>
-                            <Input
-                                id="bm-capacity"
-                                value={formState.capacity}
-                                onChange={(e) => setFormState((p) => ({ ...p, capacity: e.target.value }))}
-                                placeholder="e.g. 4 Crew / 1,200 kg Fish Hold"
-                            />
-                        </div>
-                        <div className="space-y-1 sm:col-span-2">
-                            <Label htmlFor="bm-engine" className="text-xs">
-                                Engine Compatibility
-                            </Label>
-                            <Input
-                                id="bm-engine"
+                        <TextInput
+                            label="Material"
+                            size="sm"
+                            value={formState.material}
+                            onChange={(val) => setFormState((p) => ({ ...p, material: val }))}
+                            placeholder="e.g. FRP / Fiberglass"
+                            width="100%"
+                        />
+                        <TextInput
+                            label="Crew / Hold Capacity"
+                            size="sm"
+                            value={formState.capacity}
+                            onChange={(val) => setFormState((p) => ({ ...p, capacity: val }))}
+                            placeholder="e.g. 4 Crew / 1,200 kg Fish Hold"
+                            width="100%"
+                        />
+                        <div className="sm:col-span-2">
+                            <TextInput
+                                label="Engine Compatibility"
+                                size="sm"
                                 value={formState.engine_compatibility}
-                                onChange={(e) => setFormState((p) => ({ ...p, engine_compatibility: e.target.value }))}
+                                onChange={(val) => setFormState((p) => ({ ...p, engine_compatibility: val }))}
                                 placeholder="e.g. Single 40–60 HP Outboard / Inboard Diesel"
+                                width="100%"
                             />
                         </div>
                     </div>
@@ -784,12 +733,11 @@ export default function AdminBoatModelsIndex({ boatModels, categories, filters }
                             <Button
                                 type="button"
                                 size="sm"
-                                variant="outline"
+                                variant="secondary"
+                                label="Add Row"
+                                icon={<Plus className="h-3 w-3" />}
                                 onClick={() => setSpecPairs((prev) => [...prev, { key: '', value: '' }])}
-                                className="h-7 px-2 text-xs"
-                            >
-                                <Plus className="mr-1 h-3 w-3" /> Add Row
-                            </Button>
+                            />
                         </div>
                         {specPairs.length === 0 ? (
                             <p className="text-[11px] text-slate-500 dark:text-slate-400">Optional key/value technical parameters.</p>
@@ -797,22 +745,32 @@ export default function AdminBoatModelsIndex({ boatModels, categories, filters }
                             <div className="space-y-2">
                                 {specPairs.map((pair, idx) => (
                                     <div key={idx} className="flex items-center gap-2">
-                                        <Input
-                                            value={pair.key}
-                                            placeholder="Spec name"
-                                            onChange={(e) =>
-                                                setSpecPairs((prev) => prev.map((item, i) => (i === idx ? { ...item, key: e.target.value } : item)))
-                                            }
-                                            className="h-8 text-xs"
-                                        />
-                                        <Input
-                                            value={pair.value}
-                                            placeholder="Value"
-                                            onChange={(e) =>
-                                                setSpecPairs((prev) => prev.map((item, i) => (i === idx ? { ...item, value: e.target.value } : item)))
-                                            }
-                                            className="h-8 text-xs"
-                                        />
+                                        <div className="min-w-0 flex-1">
+                                            <TextInput
+                                                label="Specification name"
+                                                isLabelHidden
+                                                size="sm"
+                                                value={pair.key}
+                                                placeholder="Spec name"
+                                                onChange={(val) =>
+                                                    setSpecPairs((prev) => prev.map((item, i) => (i === idx ? { ...item, key: val } : item)))
+                                                }
+                                                width="100%"
+                                            />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <TextInput
+                                                label="Specification value"
+                                                isLabelHidden
+                                                size="sm"
+                                                value={pair.value}
+                                                placeholder="Value"
+                                                onChange={(val) =>
+                                                    setSpecPairs((prev) => prev.map((item, i) => (i === idx ? { ...item, value: val } : item)))
+                                                }
+                                                width="100%"
+                                            />
+                                        </div>
                                         <button
                                             type="button"
                                             onClick={() => setSpecPairs((prev) => prev.filter((_, i) => i !== idx))}
@@ -829,7 +787,7 @@ export default function AdminBoatModelsIndex({ boatModels, categories, filters }
 
                     {/* Thumbnail & Gallery */}
                     <div className="space-y-1.5">
-                        <Label htmlFor="bm-thumb">Thumbnail Image</Label>
+                        <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">Thumbnail Image</span>
                         {thumbPreview ? (
                             <div className="relative overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
                                 <img src={thumbPreview} alt="Thumbnail preview" className="h-36 w-full object-cover" />
@@ -858,71 +816,67 @@ export default function AdminBoatModelsIndex({ boatModels, categories, filters }
                     </div>
 
                     {!editingBoat && (
-                        <div className="space-y-1.5">
-                            <Label htmlFor="bm-gallery">Gallery Images (Optional multiple)</Label>
-                            <Input
-                                id="bm-gallery"
-                                type="file"
-                                multiple
-                                accept="image/png,image/jpeg,image/webp"
-                                onChange={(e) => setFormState((p) => ({ ...p, galleryFiles: Array.from(e.target.files ?? []) }))}
-                            />
-                            <InputError message={errors.images} />
-                        </div>
+                        <FileInput
+                            label="Gallery Images (Optional multiple)"
+                            isOptional
+                            isMultiple
+                            accept="image/png,image/jpeg,image/webp"
+                            value={formState.galleryFiles}
+                            onChange={(files) =>
+                                setFormState((p) => ({
+                                    ...p,
+                                    galleryFiles: Array.isArray(files) ? files : files ? [files] : [],
+                                }))
+                            }
+                            status={errors.images ? { type: 'error', message: errors.images } : undefined}
+                            width="100%"
+                        />
                     )}
 
                     {/* Visibility & Ordering */}
                     <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-                        <div className="space-y-1">
-                            <Label htmlFor="bm-order" className="text-xs">
-                                Display Order
-                            </Label>
-                            <Input
-                                id="bm-order"
-                                type="number"
-                                min={0}
-                                max={9999}
-                                value={formState.sort_order}
-                                onChange={(e) => setFormState((p) => ({ ...p, sort_order: Number(e.target.value) || 0 }))}
-                            />
-                        </div>
+                        <NumberInput
+                            label="Display Order"
+                            size="sm"
+                            min={0}
+                            max={9999}
+                            isIntegerOnly
+                            value={formState.sort_order}
+                            onChange={(val) => setFormState((p) => ({ ...p, sort_order: val }))}
+                            width="100%"
+                        />
                         <div className="space-y-2 pt-1 text-xs">
-                            <label className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
-                                <input
-                                    type="checkbox"
-                                    checked={formState.is_active}
-                                    onChange={(e) => setFormState((p) => ({ ...p, is_active: e.target.checked }))}
-                                />
-                                Active
-                            </label>
-                            <label className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
-                                <input
-                                    type="checkbox"
-                                    checked={formState.is_published}
-                                    onChange={(e) => setFormState((p) => ({ ...p, is_published: e.target.checked }))}
-                                />
-                                Published
-                            </label>
-                            <label className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
-                                <input
-                                    type="checkbox"
-                                    checked={formState.is_featured}
-                                    onChange={(e) => setFormState((p) => ({ ...p, is_featured: e.target.checked }))}
-                                />
-                                Featured on Home
-                            </label>
+                            <CheckboxInput
+                                label="Active"
+                                size="sm"
+                                value={formState.is_active}
+                                onChange={(checked) => setFormState((p) => ({ ...p, is_active: checked }))}
+                            />
+                            <CheckboxInput
+                                label="Published"
+                                size="sm"
+                                value={formState.is_published}
+                                onChange={(checked) => setFormState((p) => ({ ...p, is_published: checked }))}
+                            />
+                            <CheckboxInput
+                                label="Featured on Home"
+                                size="sm"
+                                value={formState.is_featured}
+                                onChange={(checked) => setFormState((p) => ({ ...p, is_featured: checked }))}
+                            />
                         </div>
                     </div>
 
                     <InputError message={errors.is_published} />
 
                     <div className="flex justify-end gap-2 pt-2">
-                        <Button type="button" variant="outline" onClick={() => setDrawerOpen(false)}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={submitting} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            {editingBoat ? 'Save Changes' : 'Create Boat Model'}
-                        </Button>
+                        <Button label="Cancel" variant="secondary" onClick={() => setDrawerOpen(false)} />
+                        <Button
+                            label={editingBoat ? 'Save Changes' : 'Create Boat Model'}
+                            type="submit"
+                            variant="primary"
+                            isLoading={submitting}
+                        />
                     </div>
                 </form>
             </RightDrawer>

@@ -1,12 +1,13 @@
+import { EmptyState } from '@/components/admin/EmptyState';
 import { RightDrawer } from '@/components/admin/RightDrawer';
 import { RequestStatusBadge } from '@/components/admin/StatusBadge';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import AdminLayout from '@/layouts/admin-layout';
 import { RequestStatusValue } from '@/types/admin';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Anchor, ArrowLeft, Eye, Mail, MapPin, Pencil, Phone } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 
@@ -79,15 +80,18 @@ export default function AdminCustomerShow({ customer, requests }: CustomerDetail
                     </Link>
 
                     {canEdit && (
-                        <Button size="sm" variant="outline" onClick={() => setDrawerOpen(true)}>
-                            <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                            Edit Contact Details
-                        </Button>
+                        <Button
+                            label="Edit Contact Details"
+                            size="sm"
+                            variant="secondary"
+                            icon={<Pencil className="h-3.5 w-3.5" />}
+                            onClick={() => setDrawerOpen(true)}
+                        />
                     )}
                 </div>
 
                 {/* Contact Card */}
-                <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <Card padding={6} elevation="low">
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                         <div>
                             <span className="text-xs font-semibold tracking-wide text-[#0891B2] uppercase">Customer #{customer.id}</span>
@@ -128,10 +132,10 @@ export default function AdminCustomerShow({ customer, requests }: CustomerDetail
                             </div>
                         </div>
                     </div>
-                </section>
+                </Card>
 
                 {/* Associated Requests */}
-                <section className="rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <Card padding={0} elevation="low">
                     <div className="border-b border-slate-200 px-6 py-4 dark:border-slate-800">
                         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Submitted Customization Requests ({requests.length})</h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -140,9 +144,12 @@ export default function AdminCustomerShow({ customer, requests }: CustomerDetail
                     </div>
 
                     {requests.length === 0 ? (
-                        <div className="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                            No submitted customization requests associated with this customer yet.
-                        </div>
+                        <EmptyState
+                            icon={Anchor}
+                            title="No submitted customization requests"
+                            description="No submitted customization requests are associated with this customer yet."
+                            isCompact
+                        />
                     ) : (
                         <div className="divide-y divide-slate-100 dark:divide-slate-800">
                             {requests.map((req) => (
@@ -182,18 +189,18 @@ export default function AdminCustomerShow({ customer, requests }: CustomerDetail
                                         </div>
                                     </div>
 
-                                    <Link
-                                        href={`/admin/customization-requests/${req.referenceNumber}`}
-                                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#092D40] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#126B9A] dark:bg-[#0891B2]"
-                                    >
-                                        <Eye className="h-3.5 w-3.5" />
-                                        Inspect 3D Request
-                                    </Link>
+                                    <Button
+                                        label="Inspect 3D Request"
+                                        size="sm"
+                                        variant="primary"
+                                        icon={<Eye className="h-3.5 w-3.5" />}
+                                        onClick={() => router.visit(`/admin/customization-requests/${req.referenceNumber}`)}
+                                    />
                                 </div>
                             ))}
                         </div>
                     )}
-                </section>
+                </Card>
             </div>
 
             <RightDrawer
@@ -203,61 +210,53 @@ export default function AdminCustomerShow({ customer, requests }: CustomerDetail
                 subtitle="Changes update the customer profile only; past request snapshots stay immutable."
             >
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="space-y-1.5">
-                        <Label htmlFor="detail-cust-name">Full Name</Label>
-                        <Input
-                            id="detail-cust-name"
-                            value={data.full_name}
-                            onChange={(e) => setData('full_name', e.target.value)}
-                            required
-                            className="dark:border-slate-700 dark:bg-slate-900"
-                        />
-                        <InputError message={errors.full_name} />
-                    </div>
+                    <TextInput
+                        label="Full Name"
+                        isRequired
+                        value={data.full_name}
+                        onChange={(value) => setData('full_name', value)}
+                        status={errors.full_name ? { type: 'error', message: errors.full_name } : undefined}
+                        width="100%"
+                    />
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="detail-cust-phone">Phone Number</Label>
-                        <Input
-                            id="detail-cust-phone"
-                            value={data.phone_number}
-                            onChange={(e) => setData('phone_number', e.target.value)}
-                            required
-                            className="dark:border-slate-700 dark:bg-slate-900"
-                        />
-                        <InputError message={errors.phone_number} />
-                    </div>
+                    <TextInput
+                        label="Phone Number"
+                        type="tel"
+                        isRequired
+                        value={data.phone_number}
+                        onChange={(value) => setData('phone_number', value)}
+                        status={errors.phone_number ? { type: 'error', message: errors.phone_number } : undefined}
+                        width="100%"
+                    />
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="detail-cust-email">Email Address</Label>
-                        <Input
-                            id="detail-cust-email"
-                            type="email"
-                            value={data.email}
-                            onChange={(e) => setData('email', e.target.value)}
-                            className="dark:border-slate-700 dark:bg-slate-900"
-                        />
-                        <InputError message={errors.email} />
-                    </div>
+                    <TextInput
+                        label="Email Address"
+                        type="email"
+                        isOptional
+                        value={data.email}
+                        onChange={(value) => setData('email', value)}
+                        status={errors.email ? { type: 'error', message: errors.email } : undefined}
+                        width="100%"
+                    />
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="detail-cust-address">Address</Label>
-                        <textarea
-                            id="detail-cust-address"
-                            rows={3}
-                            value={data.address}
-                            onChange={(e) => setData('address', e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                        />
-                        <InputError message={errors.address} />
-                    </div>
+                    <TextArea
+                        label="Address"
+                        rows={3}
+                        isOptional
+                        value={data.address}
+                        onChange={(value) => setData('address', value)}
+                        status={errors.address ? { type: 'error', message: errors.address } : undefined}
+                        width="100%"
+                    />
 
                     <div className="flex justify-end gap-2 pt-3">
-                        <Button type="button" variant="outline" onClick={() => setDrawerOpen(false)} disabled={processing}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={processing} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            {processing ? 'Saving...' : 'Save Contact Details'}
-                        </Button>
+                        <Button label="Cancel" variant="secondary" isDisabled={processing} onClick={() => setDrawerOpen(false)} />
+                        <Button
+                            label={processing ? 'Saving...' : 'Save Contact Details'}
+                            type="submit"
+                            variant="primary"
+                            isLoading={processing}
+                        />
                     </div>
                 </form>
             </RightDrawer>

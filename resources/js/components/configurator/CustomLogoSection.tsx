@@ -1,6 +1,6 @@
 import { RangeControl } from '@/components/configurator/RangeControl';
 import { SideSelectorControl } from '@/components/configurator/SideSelectorControl';
-import { Button } from '@/components/ui/button';
+import { Button } from '@astryxdesign/core/Button';
 import { setPendingLogoFile } from '@/lib/customization-client';
 import { type AllowedLogoMimeType, type CustomLogoConfig, type LogoPreviewAsset } from '@/types/configurator';
 import { AlertCircle, ImagePlus, Trash2, Upload } from 'lucide-react';
@@ -162,15 +162,14 @@ export function CustomLogoSection({ logo, logoPreview, onUploadLogo, onUpdateLog
                             </p>
                         </div>
                         <Button
-                            type="button"
+                            label="Remove uploaded logo"
+                            tooltip="Remove uploaded logo"
                             variant="ghost"
                             size="sm"
+                            isIconOnly
+                            icon={<Trash2 className="size-4 text-rose-600 dark:text-rose-400" />}
                             onClick={onRemoveLogo}
-                            aria-label="Remove uploaded logo"
-                            className="shrink-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40"
-                        >
-                            <Trash2 className="size-4" />
-                        </Button>
+                        />
                     </div>
 
                     {/* Transform Controls */}

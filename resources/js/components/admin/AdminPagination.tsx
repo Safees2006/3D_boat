@@ -1,4 +1,5 @@
-import { Link } from '@inertiajs/react';
+import { Pagination } from '@astryxdesign/core/Pagination';
+import { router } from '@inertiajs/react';
 
 interface PaginationLink {
     url: string | null;
@@ -15,10 +16,23 @@ interface AdminPaginationProps {
     links: PaginationLink[];
 }
 
-export function AdminPagination({ total, from, to, links }: AdminPaginationProps) {
-    if (total === 0 || links.length <= 3) {
+export function AdminPagination({ currentPage, lastPage, total, from, to, links }: AdminPaginationProps) {
+    if (total === 0 || lastPage <= 1) {
         return null;
     }
+
+    const handlePageChange = (nextPage: number) => {
+        const matchedLink = links.find((link) => link.label === String(nextPage) && Boolean(link.url));
+
+        if (matchedLink?.url) {
+            router.visit(matchedLink.url, { preserveScroll: true, preserveState: true });
+            return;
+        }
+
+        const url = new URL(window.location.href);
+        url.searchParams.set('page', String(nextPage));
+        router.visit(url.toString(), { preserveScroll: true, preserveState: true });
+    };
 
     return (
         <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row dark:border-slate-800">
@@ -28,37 +42,14 @@ export function AdminPagination({ total, from, to, links }: AdminPaginationProps
                 <span className="font-semibold text-slate-800 dark:text-slate-200">{total}</span> records
             </p>
 
-            <nav className="flex flex-wrap items-center gap-1" aria-label="Pagination">
-                {links.map((link, idx) => {
-                    const cleanLabel = link.label.replace('&laquo; Previous', 'Prev').replace('Next &raquo;', 'Next');
-
-                    if (!link.url) {
-                        return (
-                            <span
-                                key={`${cleanLabel}-${idx}`}
-                                className="rounded-md px-2.5 py-1 text-xs font-medium text-slate-400 dark:text-slate-600"
-                            >
-                                {cleanLabel}
-                            </span>
-                        );
-                    }
-
-                    return (
-                        <Link
-                            key={`${cleanLabel}-${idx}`}
-                            href={link.url}
-                            preserveScroll
-                            className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                                link.active
-                                    ? 'bg-[#092D40] text-white dark:bg-[#0891B2]'
-                                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
-                            }`}
-                        >
-                            {cleanLabel}
-                        </Link>
-                    );
-                })}
-            </nav>
+            <Pagination
+                page={currentPage}
+                totalPages={lastPage}
+                onChange={handlePageChange}
+                size="sm"
+                variant="pages"
+                label="Pagination"
+            />
         </div>
     );
 }

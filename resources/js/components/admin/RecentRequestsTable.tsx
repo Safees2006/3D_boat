@@ -2,7 +2,8 @@ import { EmptyState } from '@/components/admin/EmptyState';
 import { TableRowsSkeleton } from '@/components/admin/LoadingSkeleton';
 import { StatusIndicator } from '@/components/admin/StatusIndicator';
 import { AdminDashboardData } from '@/types/admin';
-import { Link } from '@inertiajs/react';
+import { Button } from '@astryxdesign/core/Button';
+import { router } from '@inertiajs/react';
 import { ClipboardList, Eye } from 'lucide-react';
 
 interface RecentRequestsTableProps {
@@ -65,13 +66,13 @@ export function RecentRequestsTable({ requests, loading = false }: RecentRequest
                                 <StatusIndicator status={req.status} label={req.status_label} />
                             </td>
                             <td className="px-4 py-3 text-right">
-                                <Link
-                                    href={`/admin/customization-requests/${req.reference_number}`}
-                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:border-[#126B9A] hover:text-[#126B9A] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-sky-500 dark:hover:text-sky-300"
-                                >
-                                    <Eye className="h-3.5 w-3.5" />
-                                    View Details
-                                </Link>
+                                <Button
+                                    label="View Details"
+                                    size="sm"
+                                    variant="secondary"
+                                    icon={<Eye className="h-3.5 w-3.5" />}
+                                    onClick={() => router.visit(`/admin/customization-requests/${req.reference_number}`)}
+                                />
                             </td>
                         </tr>
                     ))}

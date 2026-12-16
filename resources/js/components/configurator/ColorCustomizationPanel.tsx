@@ -3,9 +3,11 @@ import { CustomLogoSection } from '@/components/configurator/CustomLogoSection';
 import { DesignPatternSection } from '@/components/configurator/DesignPatternSection';
 import { StickersSection } from '@/components/configurator/StickersSection';
 import { SwatchColorControl } from '@/components/configurator/SwatchColorControl';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Divider } from '@astryxdesign/core/Divider';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { FISHING_BOAT_PARTS } from '@/config/fishing-boat-config';
 import {
     type BoatConfigurationPayload,
@@ -28,7 +30,6 @@ import {
     ClipboardCheck,
     ImagePlus,
     Layers,
-    Loader2,
     Paintbrush,
     Redo2,
     RotateCcw,
@@ -162,15 +163,8 @@ export function ColorCustomizationPanel({
                 <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant="secondary" className="bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">
-                                <Anchor className="mr-1 size-3" />
-                                {boatModel.category}
-                            </Badge>
-                            {boatModel.modelNumber && (
-                                <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                    {boatModel.modelNumber}
-                                </span>
-                            )}
+                            <Badge variant="info" icon={<Anchor className="size-3" />} label={boatModel.category} />
+                            {boatModel.modelNumber && <Badge variant="neutral" label={boatModel.modelNumber} />}
                         </div>
                         <h2 className="truncate text-base font-semibold tracking-tight text-slate-900 dark:text-white">{boatModel.name}</h2>
                         <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
@@ -186,96 +180,76 @@ export function ColorCustomizationPanel({
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex items-center gap-1.5">
                         <Button
-                            type="button"
-                            variant="outline"
+                            label="Undo"
+                            tooltip="Undo (Ctrl+Z)"
+                            variant="secondary"
                             size="sm"
+                            isDisabled={!canUndo}
+                            icon={<Undo2 className="size-3.5" />}
                             onClick={onUndo}
-                            disabled={!canUndo}
-                            title="Undo (Ctrl+Z)"
-                            className="h-8 gap-1 px-2.5 text-xs"
-                        >
-                            <Undo2 className="size-3.5" />
-                            Undo
-                        </Button>
+                        />
                         <Button
-                            type="button"
-                            variant="outline"
+                            label="Redo"
+                            tooltip="Redo (Ctrl+Y)"
+                            variant="secondary"
                             size="sm"
+                            isDisabled={!canRedo}
+                            icon={<Redo2 className="size-3.5" />}
                             onClick={onRedo}
-                            disabled={!canRedo}
-                            title="Redo (Ctrl+Y)"
-                            className="h-8 gap-1 px-2.5 text-xs"
-                        >
-                            <Redo2 className="size-3.5" />
-                            Redo
-                        </Button>
+                        />
                     </div>
 
                     <div className="flex items-center gap-1.5">
                         <Button
-                            type="button"
+                            label="Reset Section"
                             variant="ghost"
                             size="sm"
+                            isDisabled={!canResetCurrentSection}
                             onClick={onResetCurrentSection}
-                            disabled={!canResetCurrentSection}
-                            className="h-8 px-2 text-xs text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-                        >
-                            Reset Section
-                        </Button>
+                        />
                         <Button
-                            type="button"
-                            variant="outline"
+                            label="Reset All"
+                            variant="secondary"
                             size="sm"
+                            isDisabled={!hasCustomChanges}
+                            icon={<RotateCcw className="size-3" />}
                             onClick={onResetAll}
-                            disabled={!hasCustomChanges}
-                            className="h-8 gap-1 border-slate-300 px-2.5 text-xs dark:border-slate-700"
-                        >
-                            <RotateCcw className="size-3" />
-                            Reset All
-                        </Button>
+                        />
                     </div>
                 </div>
             </div>
 
             {/* Section Navigation Tabs */}
-            <nav
-                aria-label="Customization sections"
-                className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60"
-            >
-                {visibleTabs.map((tab) => {
-                    const Icon = tab.icon;
-                    const isActive = activeSection === tab.id;
-                    const stickerCount = tab.id === 'stickers' ? state.stickers.length : 0;
-                    const hasLogoDot = tab.id === 'logo' && Boolean(state.customLogo);
-                    const hasNameDot = tab.id === 'boat_name' && state.boatName.text.trim().length > 0;
+            <nav aria-label="Customization sections" className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950/60">
+                <TabList
+                    value={activeSection}
+                    onChange={(val) => onChangeSection(val as ConfiguratorSectionId)}
+                    size="sm"
+                    overflow="auto"
+                >
+                    {visibleTabs.map((tab) => {
+                        const Icon = tab.icon;
+                        const stickerCount = tab.id === 'stickers' ? state.stickers.length : 0;
+                        const hasLogoDot = tab.id === 'logo' && Boolean(state.customLogo);
+                        const hasNameDot = tab.id === 'boat_name' && state.boatName.text.trim().length > 0;
 
-                    return (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => onChangeSection(tab.id)}
-                            aria-pressed={isActive}
-                            className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                                isActive
-                                    ? 'bg-sky-600 text-white shadow-xs'
-                                    : 'text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
-                            }`}
-                        >
-                            <Icon className="size-3.5" />
-                            <span>{tab.label}</span>
-                            {stickerCount > 0 && (
-                                <span
-                                    className={`py-0.2 rounded-full px-1.5 text-[10px] font-semibold ${
-                                        isActive ? 'bg-white/20 text-white' : 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300'
-                                    }`}
-                                >
-                                    {stickerCount}
-                                </span>
-                            )}
-                            {(hasLogoDot || hasNameDot) && <span className={`size-1.5 rounded-full ${isActive ? 'bg-white' : 'bg-cyan-500'}`} />}
-                        </button>
-                    );
-                })}
+                        return (
+                            <Tab
+                                key={tab.id}
+                                value={tab.id}
+                                label={tab.label}
+                                icon={<Icon className="size-3.5" />}
+                                endContent={
+                                    stickerCount > 0 ? (
+                                        <Badge variant="cyan" label={stickerCount} />
+                                    ) : hasLogoDot || hasNameDot ? (
+                                        <StatusDot variant="accent" label="Configured" />
+                                    ) : undefined
+                                }
+                            />
+                        );
+                    })}
+                </TabList>
             </nav>
 
             {/* Scrollable Active Section Body */}
@@ -381,7 +355,7 @@ export function ColorCustomizationPanel({
                     />
                 )}
 
-                <Separator />
+                <Divider />
 
                 {/* Structured Configuration State (API-ready preview) */}
                 <section className="rounded-xl border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/50">
@@ -421,23 +395,22 @@ export function ColorCustomizationPanel({
                 )}
                 <div className="grid grid-cols-2 gap-2">
                     <Button
-                        type="button"
-                        variant="outline"
+                        label={isSavingDesign ? 'Saving...' : 'Save Design'}
+                        variant="secondary"
+                        size="sm"
+                        isLoading={isSavingDesign}
+                        icon={<Bookmark className="size-3.5" />}
                         onClick={onSaveDesign}
-                        disabled={isSavingDesign}
-                        className="gap-1.5 border-slate-300 text-xs font-semibold dark:border-slate-700"
-                    >
-                        {isSavingDesign ? <Loader2 className="size-3.5 animate-spin" /> : <Bookmark className="size-3.5" />}
-                        {isSavingDesign ? 'Saving...' : 'Save Design'}
-                    </Button>
+                        width="100%"
+                    />
                     <Button
-                        type="button"
+                        label="Review & Submit"
+                        variant="primary"
+                        size="sm"
+                        icon={<ClipboardCheck className="size-3.5" />}
                         onClick={onOpenReview}
-                        className="bg-marine-accent gap-1.5 text-xs font-semibold text-slate-950 shadow-sm hover:bg-amber-400"
-                    >
-                        <ClipboardCheck className="size-3.5" />
-                        Review &amp; Submit
-                    </Button>
+                        width="100%"
+                    />
                 </div>
             </div>
         </aside>

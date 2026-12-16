@@ -1,6 +1,7 @@
 import { EmptyState } from '@/components/admin/EmptyState';
 import { TableRowsSkeleton } from '@/components/admin/LoadingSkeleton';
 import { AdminDashboardData } from '@/types/admin';
+import { Badge } from '@astryxdesign/core/Badge';
 import { Anchor } from 'lucide-react';
 
 interface PopularBoatModelsProps {
@@ -46,12 +47,12 @@ export function PopularBoatModels({ models, loading = false }: PopularBoatModels
                         </div>
                     </div>
 
-                    <span className="shrink-0 rounded-md bg-[#092D40]/10 px-2.5 py-1 text-xs font-bold text-[#092D40] tabular-nums dark:bg-sky-900/50 dark:text-sky-200">
-                        {boat.requests_count} {boat.requests_count === 1 ? 'req' : 'reqs'}
-                    </span>
+                    <Badge
+                        variant="blue"
+                        label={`${boat.requests_count} ${boat.requests_count === 1 ? 'req' : 'reqs'}`}
+                    />
                 </div>
             ))}
         </div>
     );
 }
-

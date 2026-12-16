@@ -1,6 +1,6 @@
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
+import { Button } from '@astryxdesign/core/Button';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { TextArea } from '@astryxdesign/core/TextArea';
 import { useEffect, useState } from 'react';
 
 interface ConfirmActionDialogProps {
@@ -49,50 +49,38 @@ export function ConfirmActionDialog({
         onConfirm(reason.trim());
     };
 
-    const buttonClass =
-        variant === 'danger'
-            ? 'bg-rose-600 text-white hover:bg-rose-700'
-            : variant === 'warning'
-              ? 'bg-amber-600 text-white hover:bg-amber-700'
-              : 'bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2] dark:hover:bg-[#126B9A]';
+    const actionVariant = variant === 'danger' ? 'destructive' : 'primary';
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-md dark:border-slate-800 dark:bg-slate-950">
-                <DialogHeader>
-                    <DialogTitle className="dark:text-white">{title}</DialogTitle>
-                    <DialogDescription className="dark:text-slate-400">{description}</DialogDescription>
-                </DialogHeader>
+        <Dialog isOpen={open} onOpenChange={onOpenChange} width={460} purpose={requireReason ? 'form' : 'info'} padding={0}>
+            <DialogHeader title={title} subtitle={description} hasDivider onOpenChange={onOpenChange} />
 
+            <div className="space-y-4 px-5 py-4">
                 {(requireReason || reasonLabel) && (
-                    <div className="space-y-2 py-2">
-                        <Label htmlFor="confirm-action-reason" className="text-sm font-medium dark:text-slate-200">
-                            {reasonLabel} {requireReason && <span className="text-rose-500">*</span>}
-                        </Label>
-                        <textarea
-                            id="confirm-action-reason"
-                            rows={3}
-                            value={reason}
-                            onChange={(e) => {
-                                setReason(e.target.value);
-                                if (error) setError(null);
-                            }}
-                            placeholder={reasonPlaceholder}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0891B2] focus:ring-2 focus:ring-[#0891B2]/20 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                        />
-                        {error && <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{error}</p>}
-                    </div>
+                    <TextArea
+                        label={reasonLabel}
+                        value={reason}
+                        onChange={(value) => {
+                            setReason(value);
+                            if (error) setError(null);
+                        }}
+                        rows={3}
+                        isRequired={requireReason}
+                        placeholder={reasonPlaceholder}
+                        status={error ? { type: 'error', message: error } : undefined}
+                    />
                 )}
 
-                <DialogFooter className="gap-2 sm:gap-2">
-                    <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={processing}>
-                        Cancel
-                    </Button>
-                    <Button type="button" className={buttonClass} onClick={handleConfirm} disabled={processing}>
-                        {processing ? 'Processing...' : confirmLabel}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
+                <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+                    <Button label="Cancel" variant="secondary" isDisabled={processing} onClick={() => onOpenChange(false)} />
+                    <Button
+                        label={processing ? 'Processing...' : confirmLabel}
+                        variant={actionVariant}
+                        isLoading={processing}
+                        onClick={handleConfirm}
+                    />
+                </div>
+            </div>
         </Dialog>
     );
 }

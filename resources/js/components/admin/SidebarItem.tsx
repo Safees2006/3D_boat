@@ -1,4 +1,4 @@
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { Link } from '@inertiajs/react';
 import { LucideIcon } from 'lucide-react';
 
@@ -48,7 +48,7 @@ export function SidebarItem({
             {content}
         </span>
     ) : (
-        <Link href={href} className="block focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:outline-none rounded-lg">
+        <Link href={href} className="block rounded-lg focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:outline-none">
             {content}
         </Link>
     );
@@ -58,12 +58,8 @@ export function SidebarItem({
     }
 
     return (
-        <Tooltip>
-            <TooltipTrigger asChild>{node}</TooltipTrigger>
-            <TooltipContent side="right" className="border-slate-700 bg-slate-900 text-xs font-medium text-white">
-                {title}
-            </TooltipContent>
+        <Tooltip content={title} placement="end">
+            {node}
         </Tooltip>
     );
 }
-

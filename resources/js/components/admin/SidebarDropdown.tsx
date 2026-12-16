@@ -1,4 +1,4 @@
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { Link } from '@inertiajs/react';
 import { ChevronDown, LucideIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -62,11 +62,8 @@ export function SidebarDropdown({
 
     if (collapsed) {
         return (
-            <Tooltip>
-                <TooltipTrigger asChild>{triggerButton}</TooltipTrigger>
-                <TooltipContent side="right" className="border-slate-700 bg-slate-900 text-xs font-medium text-white">
-                    {title}
-                </TooltipContent>
+            <Tooltip content={title} placement="end">
+                {triggerButton}
             </Tooltip>
         );
     }
@@ -119,4 +116,3 @@ export function SidebarDropdown({
         </div>
     );
 }
-

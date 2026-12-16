@@ -1,9 +1,11 @@
 import { AdminPagination } from '@/components/admin/AdminPagination';
+import { EmptyState } from '@/components/admin/EmptyState';
 import { RightDrawer } from '@/components/admin/RightDrawer';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Selector } from '@astryxdesign/core/Selector';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import AdminLayout from '@/layouts/admin-layout';
 import { AdminCustomerRow, PaginatedPayload } from '@/types/admin';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -97,74 +99,62 @@ export default function AdminCustomersIndex({ customers, filters }: AdminCustome
             <Head title="Customers — BoatCraft Admin" />
 
             <div className="space-y-5">
-                <form
-                    onSubmit={handleFilterSubmit}
-                    className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-end dark:border-slate-800 dark:bg-slate-900"
-                >
-                    <div className="flex-1 space-y-1">
-                        <Label htmlFor="cust-search" className="text-xs text-slate-600 dark:text-slate-300">
-                            Search Customers (Name, Phone, Email, Address)
-                        </Label>
-                        <div className="relative">
-                            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <Input
-                                id="cust-search"
+                <Card padding={4} elevation="low">
+                    <form onSubmit={handleFilterSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                        <div className="flex-1">
+                            <TextInput
+                                label="Search Customers (Name, Phone, Email, Address)"
+                                startIcon={<Search className="h-4 w-4" />}
+                                hasClear
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={setSearch}
                                 placeholder="Search customer directory..."
-                                className="pl-9 dark:border-slate-700 dark:bg-slate-950"
+                                width="100%"
                             />
                         </div>
-                    </div>
 
-                    <div className="w-full space-y-1 sm:w-52">
-                        <Label htmlFor="cust-req-filter" className="text-xs text-slate-600 dark:text-slate-300">
-                            Request Activity
-                        </Label>
-                        <select
-                            id="cust-req-filter"
-                            value={hasRequests}
-                            onChange={(e) => {
-                                setHasRequests(e.target.value);
-                                runQuery({ has_requests: e.target.value });
-                            }}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="">All Customers</option>
-                            <option value="with_requests">With Requests</option>
-                            <option value="no_requests">No Requests Yet</option>
-                        </select>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        <Button type="submit" size="sm" className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            Search
-                        </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                                setSearch('');
-                                setHasRequests('');
-                                router.get('/admin/customers');
-                            }}
-                        >
-                            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                            Clear
-                        </Button>
-                    </div>
-                </form>
-
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                    {customers.data.length === 0 ? (
-                        <div className="px-6 py-14 text-center">
-                            <Users className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-600" />
-                            <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">No customers found</h3>
-                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                                Customers appear automatically when customization requests are submitted.
-                            </p>
+                        <div className="w-full sm:w-52">
+                            <Selector
+                                label="Request Activity"
+                                value={hasRequests || '__all__'}
+                                onChange={(val) => {
+                                    const next = !val || val === '__all__' ? '' : val;
+                                    setHasRequests(next);
+                                    runQuery({ has_requests: next });
+                                }}
+                                options={[
+                                    { value: '__all__', label: 'All Customers' },
+                                    { value: 'with_requests', label: 'With Requests' },
+                                    { value: 'no_requests', label: 'No Requests Yet' },
+                                ]}
+                                width="100%"
+                            />
                         </div>
+
+                        <div className="flex items-center gap-2">
+                            <Button label="Search" type="submit" size="sm" variant="primary" />
+                            <Button
+                                label="Clear"
+                                size="sm"
+                                variant="secondary"
+                                icon={<RotateCcw className="h-3.5 w-3.5" />}
+                                onClick={() => {
+                                    setSearch('');
+                                    setHasRequests('');
+                                    router.get('/admin/customers');
+                                }}
+                            />
+                        </div>
+                    </form>
+                </Card>
+
+                <Card padding={0} elevation="low">
+                    {customers.data.length === 0 ? (
+                        <EmptyState
+                            icon={Users}
+                            title="No customers found"
+                            description="Customers appear automatically when customization requests are submitted."
+                        />
                     ) : (
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm">
@@ -216,22 +206,21 @@ export default function AdminCustomersIndex({ customers, filters }: AdminCustome
                                             </td>
                                             <td className="px-4 py-3 text-right">
                                                 <div className="inline-flex items-center gap-1.5">
-                                                    <Link
-                                                        href={`/admin/customers/${customer.id}`}
-                                                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                                                    >
-                                                        <Eye className="h-3.5 w-3.5" />
-                                                        View
-                                                    </Link>
+                                                    <Button
+                                                        label="View"
+                                                        size="sm"
+                                                        variant="secondary"
+                                                        icon={<Eye className="h-3.5 w-3.5" />}
+                                                        onClick={() => router.visit(`/admin/customers/${customer.id}`)}
+                                                    />
                                                     {canEdit && (
-                                                        <button
-                                                            type="button"
+                                                        <Button
+                                                            label="Edit"
+                                                            size="sm"
+                                                            variant="secondary"
+                                                            icon={<Pencil className="h-3.5 w-3.5" />}
                                                             onClick={() => openEditDrawer(customer)}
-                                                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                                                        >
-                                                            <Pencil className="h-3.5 w-3.5" />
-                                                            Edit
-                                                        </button>
+                                                        />
                                                     )}
                                                 </div>
                                             </td>
@@ -250,7 +239,7 @@ export default function AdminCustomersIndex({ customers, filters }: AdminCustome
                         to={customers.to}
                         links={customers.links}
                     />
-                </div>
+                </Card>
             </div>
 
             {/* Edit Customer Drawer */}
@@ -261,61 +250,53 @@ export default function AdminCustomersIndex({ customers, filters }: AdminCustome
                 subtitle="Updates the current customer directory entry. Previously submitted request snapshots remain immutable."
             >
                 <form onSubmit={handleSaveCustomer} className="space-y-4">
-                    <div className="space-y-1.5">
-                        <Label htmlFor="edit-cust-name">Full Name</Label>
-                        <Input
-                            id="edit-cust-name"
-                            value={data.full_name}
-                            onChange={(e) => setData('full_name', e.target.value)}
-                            required
-                            className="dark:border-slate-700 dark:bg-slate-900"
-                        />
-                        <InputError message={errors.full_name} />
-                    </div>
+                    <TextInput
+                        label="Full Name"
+                        isRequired
+                        value={data.full_name}
+                        onChange={(value) => setData('full_name', value)}
+                        status={errors.full_name ? { type: 'error', message: errors.full_name } : undefined}
+                        width="100%"
+                    />
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="edit-cust-phone">Phone Number</Label>
-                        <Input
-                            id="edit-cust-phone"
-                            value={data.phone_number}
-                            onChange={(e) => setData('phone_number', e.target.value)}
-                            required
-                            className="dark:border-slate-700 dark:bg-slate-900"
-                        />
-                        <InputError message={errors.phone_number} />
-                    </div>
+                    <TextInput
+                        label="Phone Number"
+                        type="tel"
+                        isRequired
+                        value={data.phone_number}
+                        onChange={(value) => setData('phone_number', value)}
+                        status={errors.phone_number ? { type: 'error', message: errors.phone_number } : undefined}
+                        width="100%"
+                    />
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="edit-cust-email">Email Address</Label>
-                        <Input
-                            id="edit-cust-email"
-                            type="email"
-                            value={data.email}
-                            onChange={(e) => setData('email', e.target.value)}
-                            className="dark:border-slate-700 dark:bg-slate-900"
-                        />
-                        <InputError message={errors.email} />
-                    </div>
+                    <TextInput
+                        label="Email Address"
+                        type="email"
+                        isOptional
+                        value={data.email}
+                        onChange={(value) => setData('email', value)}
+                        status={errors.email ? { type: 'error', message: errors.email } : undefined}
+                        width="100%"
+                    />
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="edit-cust-address">Address</Label>
-                        <textarea
-                            id="edit-cust-address"
-                            rows={3}
-                            value={data.address}
-                            onChange={(e) => setData('address', e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                        />
-                        <InputError message={errors.address} />
-                    </div>
+                    <TextArea
+                        label="Address"
+                        rows={3}
+                        isOptional
+                        value={data.address}
+                        onChange={(value) => setData('address', value)}
+                        status={errors.address ? { type: 'error', message: errors.address } : undefined}
+                        width="100%"
+                    />
 
                     <div className="flex justify-end gap-2 pt-3">
-                        <Button type="button" variant="outline" onClick={() => setEditingCustomer(null)} disabled={processing}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={processing} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            {processing ? 'Saving...' : 'Save Contact Details'}
-                        </Button>
+                        <Button label="Cancel" variant="secondary" isDisabled={processing} onClick={() => setEditingCustomer(null)} />
+                        <Button
+                            label={processing ? 'Saving...' : 'Save Contact Details'}
+                            type="submit"
+                            variant="primary"
+                            isLoading={processing}
+                        />
                     </div>
                 </form>
             </RightDrawer>

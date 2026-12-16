@@ -1,4 +1,6 @@
+import { boatcraftTheme } from '@/themes/boatcraft/boatcraft';
 import { type SharedData } from '@/types';
+import { Theme } from '@astryxdesign/core/theme';
 import { Link, usePage } from '@inertiajs/react';
 import { Anchor, Compass, Menu, X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -30,7 +32,8 @@ export function CustomerLayout({ children, customizeHref = '/boats/fishing-boat-
     ];
 
     return (
-        <div className="bg-marine-surface flex min-h-screen flex-col text-slate-900 antialiased">
+        <Theme theme={boatcraftTheme} mode="light">
+            <div className="bg-marine-surface flex min-h-screen flex-col text-slate-900 antialiased">
             {/* Customer Navigation Header */}
             <header className="bg-marine-navy text-marine-white sticky top-0 z-40 border-b border-white/10 shadow-sm">
                 <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -163,5 +166,6 @@ export function CustomerLayout({ children, customizeHref = '/boats/fishing-boat-
                 </div>
             </footer>
         </div>
+        </Theme>
     );
 }

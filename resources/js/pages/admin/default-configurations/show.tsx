@@ -3,8 +3,10 @@ import { BoatNameSection } from '@/components/configurator/BoatNameSection';
 import { DesignPatternSection } from '@/components/configurator/DesignPatternSection';
 import { StickersSection } from '@/components/configurator/StickersSection';
 import { SwatchColorControl } from '@/components/configurator/SwatchColorControl';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { DEFAULT_BOAT_NAME_CONFIG } from '@/config/design-patterns';
 import { DEFAULT_FISHING_BOAT_COLORS, FISHING_BOAT_PARTS } from '@/config/fishing-boat-config';
 import AdminLayout from '@/layouts/admin-layout';
@@ -18,7 +20,7 @@ import {
     type PlacedStickerConfig,
     type StickerCatalogItem,
 } from '@/types/configurator';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { ArrowLeft, Camera, ExternalLink, Loader2, RotateCcw, Save, Sliders } from 'lucide-react';
 import { FormEvent, lazy, Suspense, useState } from 'react';
 
@@ -168,66 +170,67 @@ export default function AdminDefaultConfigurationShow({ assetOptions, selectedAs
                     actions={
                         selectedAsset && (
                             <div className="flex flex-wrap items-center gap-2">
-                                <Link
-                                    href={`/admin/boat-models/${selectedAsset.boatModelId}`}
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                                >
-                                    <ArrowLeft className="h-3.5 w-3.5" />
-                                    Back to Boat Model
-                                </Link>
-                                <a
+                                <Button
+                                    label="Back to Boat Model"
+                                    size="sm"
+                                    variant="secondary"
+                                    icon={<ArrowLeft className="h-3.5 w-3.5" />}
+                                    onClick={() => router.visit(`/admin/boat-models/${selectedAsset.boatModelId}`)}
+                                />
+                                <Button
+                                    label="Preview Customer Configurator"
                                     href={`/boats/${selectedAsset.boatModelSlug}/customize`}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#126B9A] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300"
-                                >
-                                    <ExternalLink className="h-3.5 w-3.5" />
-                                    Preview Customer Configurator
-                                </a>
+                                    size="sm"
+                                    variant="secondary"
+                                    icon={<ExternalLink className="h-3.5 w-3.5" />}
+                                />
                             </div>
                         )
                     }
                 />
 
                 {/* Asset Selector */}
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                    <div className="min-w-[260px] flex-1 space-y-1">
-                        <Label htmlFor="def-asset-select" className="text-xs">
-                            3D Boat Asset Version
-                        </Label>
-                        <select
-                            id="def-asset-select"
-                            value={selectedAsset?.id ?? ''}
-                            onChange={(e) => router.get(`/admin/default-configurations/${e.target.value}`)}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            {assetOptions.map((opt) => (
-                                <option key={opt.id} value={opt.id}>
-                                    {opt.boatModelName} ({opt.boatModelNumber}) — v{opt.assetVersion} {opt.isActive ? '[Active]' : ''}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+                <Card padding={4} elevation="low">
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                        <div className="min-w-[260px] flex-1">
+                            <Selector
+                                label="3D Boat Asset Version"
+                                hasSearch
+                                value={selectedAsset ? String(selectedAsset.id) : ''}
+                                onChange={(val) => {
+                                    if (val) router.get(`/admin/default-configurations/${val}`);
+                                }}
+                                options={assetOptions.map((opt) => ({
+                                    value: String(opt.id),
+                                    label: `${opt.boatModelName} (${opt.boatModelNumber}) — v${opt.assetVersion}${opt.isActive ? ' [Active]' : ''}`,
+                                }))}
+                                width="100%"
+                            />
+                        </div>
 
-                    <div className="space-y-1">
-                        <Label htmlFor="def-camera" className="flex items-center gap-1 text-xs">
-                            <Camera className="h-3.5 w-3.5 text-[#0891B2]" /> Default Camera View
-                        </Label>
-                        <select
-                            id="def-camera"
-                            value={defaultCamera}
-                            onChange={(e) => setDefaultCamera(e.target.value as CameraViewPreset)}
-                            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="perspective">Perspective</option>
-                            <option value="front">Front</option>
-                            <option value="back">Rear</option>
-                            <option value="left">Left</option>
-                            <option value="right">Right</option>
-                            <option value="top">Top</option>
-                        </select>
+                        <div className="w-44">
+                            <Selector
+                                label="Default Camera View"
+                                startIcon={<Camera className="h-3.5 w-3.5 text-[#0891B2]" />}
+                                value={defaultCamera}
+                                onChange={(val) => {
+                                    if (val) setDefaultCamera(val as CameraViewPreset);
+                                }}
+                                options={[
+                                    { value: 'perspective', label: 'Perspective' },
+                                    { value: 'front', label: 'Front' },
+                                    { value: 'back', label: 'Rear' },
+                                    { value: 'left', label: 'Left' },
+                                    { value: 'right', label: 'Right' },
+                                    { value: 'top', label: 'Top' },
+                                ]}
+                                width="100%"
+                            />
+                        </div>
                     </div>
-                </div>
+                </Card>
 
                 {selectedAsset && (
                     <div className="grid gap-6 lg:grid-cols-12">
@@ -260,33 +263,23 @@ export default function AdminDefaultConfigurationShow({ assetOptions, selectedAs
                         </div>
 
                         {/* Configuration Controls */}
-                        <form
-                            onSubmit={handleSave}
-                            className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-5 dark:border-slate-800 dark:bg-slate-900"
-                        >
-                            <div className="mb-4 flex items-center gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
-                                {(
-                                    [
-                                        { id: 'colours', label: 'Colours' },
-                                        { id: 'pattern', label: 'Pattern' },
-                                        { id: 'name', label: 'Boat Name' },
-                                        { id: 'stickers', label: 'Stickers' },
-                                    ] as const
-                                ).map((tab) => (
-                                    <button
-                                        key={tab.id}
-                                        type="button"
-                                        onClick={() => setActiveTab(tab.id)}
-                                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                                            activeTab === tab.id
-                                                ? 'bg-[#092D40] text-white dark:bg-[#0891B2]'
-                                                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                                        }`}
-                                    >
-                                        {tab.label}
-                                    </button>
-                                ))}
-                            </div>
+                        <div className="lg:col-span-5">
+                            <Card padding={5} elevation="low">
+                                <form onSubmit={handleSave} className="flex flex-col">
+                                    <div className="mb-4">
+                                        <TabList
+                                            value={activeTab}
+                                            onChange={(val) => setActiveTab(val as 'colours' | 'pattern' | 'name' | 'stickers')}
+                                            size="sm"
+                                            hasDivider
+                                            edge="bleed"
+                                        >
+                                            <Tab value="colours" label="Colours" />
+                                            <Tab value="pattern" label="Pattern" />
+                                            <Tab value="name" label="Boat Name" />
+                                            <Tab value="stickers" label="Stickers" />
+                                        </TabList>
+                                    </div>
 
                             <div className="max-h-[360px] flex-1 space-y-4 overflow-y-auto pr-1">
                                 {activeTab === 'colours' &&
@@ -329,21 +322,25 @@ export default function AdminDefaultConfigurationShow({ assetOptions, selectedAs
                             </div>
 
                             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-                                <Button type="button" size="sm" variant="outline" onClick={handleResetToSaved}>
-                                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                                    Reset to Saved
-                                </Button>
                                 <Button
+                                    label="Reset to Saved"
+                                    size="sm"
+                                    variant="secondary"
+                                    icon={<RotateCcw className="h-3.5 w-3.5" />}
+                                    onClick={handleResetToSaved}
+                                />
+                                <Button
+                                    label={saving ? 'Saving...' : 'Save Default Configuration'}
                                     type="submit"
                                     size="sm"
-                                    disabled={saving}
-                                    className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]"
-                                >
-                                    <Save className="mr-1.5 h-3.5 w-3.5" />
-                                    {saving ? 'Saving...' : 'Save Default Configuration'}
-                                </Button>
+                                    variant="primary"
+                                    isLoading={saving}
+                                    icon={<Save className="h-3.5 w-3.5" />}
+                                />
                             </div>
                         </form>
+                            </Card>
+                        </div>
                     </div>
                 )}
 

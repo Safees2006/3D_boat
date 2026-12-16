@@ -1,13 +1,15 @@
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 
 export function StatisticCardSkeleton() {
     return (
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between gap-2">
-                <Skeleton className="h-3.5 w-24" />
-                <Skeleton className="h-8 w-8 rounded-lg" />
+                <Skeleton width={96} height={14} radius={1} />
+                <Skeleton width={32} height={32} radius={2} />
             </div>
-            <Skeleton className="mt-4 h-7 w-16" />
+            <div className="mt-4">
+                <Skeleton width={64} height={28} radius={1} />
+            </div>
         </div>
     );
 }
@@ -15,8 +17,8 @@ export function StatisticCardSkeleton() {
 export function ChartSkeleton() {
     return (
         <div className="space-y-3 py-2">
-            <Skeleton className="h-4 w-36" />
-            <Skeleton className="h-48 w-full rounded-lg" />
+            <Skeleton width={144} height={16} radius={1} />
+            <Skeleton width="100%" height={192} radius={2} />
         </div>
     );
 }
@@ -27,10 +29,10 @@ export function TableRowsSkeleton({ rows = 5 }: { rows?: number }) {
             {Array.from({ length: rows }).map((_, idx) => (
                 <div key={idx} className="flex items-center justify-between gap-4 py-3">
                     <div className="space-y-2">
-                        <Skeleton className="h-3.5 w-28" />
-                        <Skeleton className="h-3 w-44" />
+                        <Skeleton width={112} height={14} radius={1} index={idx} />
+                        <Skeleton width={176} height={12} radius={1} index={idx} />
                     </div>
-                    <Skeleton className="h-6 w-20 rounded-full" />
+                    <Skeleton width={80} height={24} radius="rounded" index={idx} />
                 </div>
             ))}
         </div>

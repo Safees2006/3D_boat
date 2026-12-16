@@ -6,15 +6,17 @@ import { RecentRequestsTable } from '@/components/admin/RecentRequestsTable';
 import { RequestOverviewChart } from '@/components/admin/RequestOverviewChart';
 import { RequestStatusChart } from '@/components/admin/RequestStatusChart';
 import { StatisticCard } from '@/components/admin/StatisticCard';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { DateInput } from '@astryxdesign/core/DateInput';
 import AdminLayout from '@/layouts/admin-layout';
 import { SharedData } from '@/types';
 import { AdminDashboardData } from '@/types/admin';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Activity, AlertCircle, CheckCircle2, ClipboardList, Clock, Filter, RotateCcw, Ship, Sparkles, Users, XCircle } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { type ComponentProps, FormEvent, useState } from 'react';
+
+type DashboardIsoDate = ComponentProps<typeof DateInput>['value'];
 
 interface AdminDashboardProps {
     dashboard: AdminDashboardData;
@@ -130,44 +132,40 @@ export default function AdminDashboard({ dashboard }: AdminDashboardProps) {
                     description="Monitor Sri Lankan FRP fishing boat customization demand, active yard reviews, and customer activity."
                     actions={
                         <form onSubmit={applyFilters} className="flex flex-wrap items-end gap-2.5">
-                            <div className="space-y-1">
-                                <Label htmlFor="dash-from" className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                                    From Date
-                                </Label>
-                                <Input
-                                    id="dash-from"
-                                    type="date"
-                                    value={dateFrom}
-                                    onChange={(e) => setDateFrom(e.target.value)}
-                                    className="h-9 w-38 text-xs dark:border-slate-700 dark:bg-slate-950"
-                                />
-                            </div>
-                            <div className="space-y-1">
-                                <Label htmlFor="dash-to" className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                                    To Date
-                                </Label>
-                                <Input
-                                    id="dash-to"
-                                    type="date"
-                                    value={dateTo}
-                                    onChange={(e) => setDateTo(e.target.value)}
-                                    className="h-9 w-38 text-xs dark:border-slate-700 dark:bg-slate-950"
-                                />
-                            </div>
+                            <DateInput
+                                label="From Date"
+                                size="sm"
+                                hasClear
+                                value={(dateFrom || undefined) as DashboardIsoDate}
+                                onChange={(val) => setDateFrom(val ?? '')}
+                                width={165}
+                            />
+                            <DateInput
+                                label="To Date"
+                                size="sm"
+                                hasClear
+                                value={(dateTo || undefined) as DashboardIsoDate}
+                                onChange={(val) => setDateTo(val ?? '')}
+                                width={165}
+                            />
                             <Button
+                                label="Apply"
                                 type="submit"
                                 size="sm"
-                                disabled={isLoading}
-                                className="h-9 bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]"
-                            >
-                                <Filter className="mr-1.5 h-3.5 w-3.5" />
-                                Apply
-                            </Button>
+                                variant="primary"
+                                icon={<Filter className="h-3.5 w-3.5" />}
+                                isLoading={isLoading}
+                            />
                             {(dateFrom || dateTo) && (
-                                <Button type="button" size="sm" variant="outline" onClick={resetFilters} disabled={isLoading} className="h-9">
-                                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                                    Clear
-                                </Button>
+                                <Button
+                                    label="Clear"
+                                    type="button"
+                                    size="sm"
+                                    variant="secondary"
+                                    icon={<RotateCcw className="h-3.5 w-3.5" />}
+                                    isDisabled={isLoading}
+                                    onClick={resetFilters}
+                                />
                             )}
                         </form>
                     }
@@ -200,20 +198,24 @@ export default function AdminDashboard({ dashboard }: AdminDashboardProps) {
 
                         {/* Charts Section */}
                         <section className="grid gap-6 lg:grid-cols-12">
-                            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
-                                <div className="mb-3">
-                                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Request Overview</h3>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400">Monthly customization request submissions</p>
-                                </div>
-                                <RequestOverviewChart data={dashboard.monthly_requests} loading={isLoading} />
+                            <div className="lg:col-span-7">
+                                <Card padding={5} elevation="low">
+                                    <div className="mb-3">
+                                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Request Overview</h3>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">Monthly customization request submissions</p>
+                                    </div>
+                                    <RequestOverviewChart data={dashboard.monthly_requests} loading={isLoading} />
+                                </Card>
                             </div>
 
-                            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-5 dark:border-slate-800 dark:bg-slate-900">
-                                <div className="mb-3">
-                                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Request Status Distribution</h3>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400">Share across all six review workflow stages</p>
-                                </div>
-                                <RequestStatusChart data={dashboard.status_distribution} loading={isLoading} />
+                            <div className="lg:col-span-5">
+                                <Card padding={5} elevation="low">
+                                    <div className="mb-3">
+                                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Request Status Distribution</h3>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">Share across all six review workflow stages</p>
+                                    </div>
+                                    <RequestStatusChart data={dashboard.status_distribution} loading={isLoading} />
+                                </Card>
                             </div>
                         </section>
                     </>
@@ -221,33 +223,35 @@ export default function AdminDashboard({ dashboard }: AdminDashboardProps) {
 
                 {/* Recent Customization Requests + Popular Boat Models & Activity */}
                 <section className="grid gap-6 lg:grid-cols-12">
-                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs lg:col-span-8 dark:border-slate-800 dark:bg-slate-900">
-                        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-                            <div>
-                                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Recent Customization Requests</h3>
-                                <p className="text-xs text-slate-500 dark:text-slate-400">Latest boat customization submissions from customers</p>
+                    <div className="lg:col-span-8">
+                        <Card padding={0} elevation="low">
+                            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+                                <div>
+                                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Recent Customization Requests</h3>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">Latest boat customization submissions from customers</p>
+                                </div>
+                                <Link
+                                    href="/admin/customization-requests"
+                                    className="text-xs font-semibold text-[#126B9A] hover:underline dark:text-sky-400"
+                                >
+                                    View All Requests
+                                </Link>
                             </div>
-                            <Link
-                                href="/admin/customization-requests"
-                                className="text-xs font-semibold text-[#126B9A] hover:underline dark:text-sky-400"
-                            >
-                                View All Requests
-                            </Link>
-                        </div>
 
-                        <RecentRequestsTable requests={dashboard.recent_requests} loading={isLoading} />
+                            <RecentRequestsTable requests={dashboard.recent_requests} loading={isLoading} />
+                        </Card>
                     </div>
 
                     <div className="space-y-6 lg:col-span-4">
-                        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                        <Card padding={5} elevation="low">
                             <div className="mb-3">
                                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Popular Boat Models</h3>
                                 <p className="text-xs text-slate-500 dark:text-slate-400">Most requested FRP hulls</p>
                             </div>
                             <PopularBoatModels models={dashboard.top_boat_models} loading={isLoading} />
-                        </div>
+                        </Card>
 
-                        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                        <Card padding={5} elevation="low">
                             <div className="mb-3 flex items-center gap-2">
                                 <Activity className="h-4 w-4 text-[#0891B2]" />
                                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Recent Activity</h3>
@@ -273,7 +277,7 @@ export default function AdminDashboard({ dashboard }: AdminDashboardProps) {
                                     ))}
                                 </div>
                             )}
-                        </div>
+                        </Card>
                     </div>
                 </section>
             </div>

@@ -1,7 +1,7 @@
 import { ProfileDropdown } from '@/components/admin/ProfileDropdown';
 import { SidebarDropdown, SidebarSubItemConfig } from '@/components/admin/SidebarDropdown';
 import { SidebarItem } from '@/components/admin/SidebarItem';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { AdminContext, User } from '@/types';
 import { Link, router } from '@inertiajs/react';
 import { Anchor, ClipboardList, LayoutDashboard, LogOut, LucideIcon, MoreVertical, Settings, ShieldCheck, Ship, Users, X } from 'lucide-react';
@@ -132,7 +132,6 @@ export function AdminSidebar({ currentUrl, collapsed, mobileOpen, onCloseMobile,
     };
 
     const renderSidebarBody = (isCollapsed: boolean) => (
-        <TooltipProvider delayDuration={120}>
             <div className="flex h-full min-h-0 w-full flex-col overflow-hidden">
                 <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
                     <Link href="/admin/dashboard" className={`flex items-center gap-2.5 overflow-hidden ${isCollapsed ? 'mx-auto' : ''}`}>
@@ -206,30 +205,26 @@ export function AdminSidebar({ currentUrl, collapsed, mobileOpen, onCloseMobile,
                                 user={user}
                                 side="top"
                                 align="start"
-                                trigger={
+                                renderTrigger={(triggerProps) => (
                                     <button
                                         type="button"
+                                        {...triggerProps}
                                         title={user?.name ?? 'Profile Menu'}
                                         className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0891B2] text-xs font-bold text-white transition hover:ring-2 hover:ring-white/40"
                                     >
                                         {user?.name?.charAt(0)?.toUpperCase() ?? 'A'}
                                     </button>
-                                }
+                                )}
                             />
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <button
-                                        type="button"
-                                        onClick={handleLogout}
-                                        aria-label="Logout"
-                                        className="flex h-8 w-8 items-center justify-center rounded-lg text-sky-200/80 transition hover:bg-white/10 hover:text-white"
-                                    >
-                                        <LogOut className="h-4 w-4" />
-                                    </button>
-                                </TooltipTrigger>
-                                <TooltipContent side="right" className="border-slate-700 bg-slate-900 text-xs text-white">
-                                    Logout
-                                </TooltipContent>
+                            <Tooltip content="Logout" placement="end">
+                                <button
+                                    type="button"
+                                    onClick={handleLogout}
+                                    aria-label="Logout"
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg text-sky-200/80 transition hover:bg-white/10 hover:text-white"
+                                >
+                                    <LogOut className="h-4 w-4" />
+                                </button>
                             </Tooltip>
                         </div>
                     ) : (
@@ -249,15 +244,16 @@ export function AdminSidebar({ currentUrl, collapsed, mobileOpen, onCloseMobile,
                                     user={user}
                                     side="top"
                                     align="end"
-                                    trigger={
+                                    renderTrigger={(triggerProps) => (
                                         <button
                                             type="button"
+                                            {...triggerProps}
                                             aria-label="Open profile menu"
                                             className="rounded-md p-1 text-sky-200/75 transition hover:bg-white/10 hover:text-white"
                                         >
                                             <MoreVertical className="h-4 w-4" />
                                         </button>
-                                    }
+                                    )}
                                 />
                             </div>
 
@@ -273,7 +269,6 @@ export function AdminSidebar({ currentUrl, collapsed, mobileOpen, onCloseMobile,
                     )}
                 </div>
             </div>
-        </TooltipProvider>
     );
 
     return (

@@ -1,7 +1,12 @@
 import { BoatCard } from '@/components/customer/BoatCard';
 import { CustomerLayout } from '@/layouts/customer-layout';
 import { type BoatCatalogueFilters, type BoatCategorySummary, type BoatModelCardData, type LaravelPaginator } from '@/types/catalogue';
-import { Head, Link, router } from '@inertiajs/react';
+import { Button } from '@astryxdesign/core/Button';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { Pagination } from '@astryxdesign/core/Pagination';
+import { Selector } from '@astryxdesign/core/Selector';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { Head, router } from '@inertiajs/react';
 import { AlertCircle, Anchor, Loader2, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 
@@ -108,89 +113,79 @@ export default function BoatCataloguePage({ boats, categories, filters }: BoatCa
                 <form onSubmit={handleSearchSubmit} className="mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
                         {/* Search */}
-                        <div className="relative md:col-span-5">
-                            <label htmlFor="catalogue-search" className="sr-only">
-                                Search by boat name or model number
-                            </label>
-                            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
-                            <input
-                                id="catalogue-search"
+                        <div className="md:col-span-5">
+                            <TextInput
+                                label="Search by boat name or model number"
+                                isLabelHidden
                                 type="search"
+                                startIcon={<Search className="size-4" />}
+                                hasClear
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={setSearch}
                                 placeholder="Search by boat name or model number..."
-                                className="bg-marine-surface focus:border-marine-teal focus:ring-marine-teal/20 h-10 w-full rounded-xl border border-slate-200 pr-3 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:outline-none"
+                                enterKeyHint="search"
+                                width="100%"
                             />
                         </div>
 
                         {/* Category */}
                         <div className="md:col-span-3">
-                            <label htmlFor="catalogue-category" className="sr-only">
-                                Filter by boat category
-                            </label>
-                            <select
-                                id="catalogue-category"
-                                value={category}
-                                onChange={(e) => {
-                                    const nextCat = e.target.value;
+                            <Selector
+                                label="Filter by boat category"
+                                isLabelHidden
+                                value={category || '__all__'}
+                                onChange={(val) => {
+                                    const nextCat = !val || val === '__all__' ? '' : val;
                                     setCategory(nextCat);
                                     applyFilters({ category: nextCat });
                                 }}
-                                className="bg-marine-surface focus:border-marine-teal focus:ring-marine-teal/20 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-900 focus:bg-white focus:ring-2 focus:outline-none"
-                            >
-                                <option value="">All Categories</option>
-                                {categories.map((cat) => (
-                                    <option key={cat.id} value={cat.slug}>
-                                        {cat.name}
-                                    </option>
-                                ))}
-                            </select>
+                                options={[
+                                    { value: '__all__', label: 'All Categories' },
+                                    ...categories.map((cat) => ({ value: cat.slug, label: cat.name })),
+                                ]}
+                                width="100%"
+                            />
                         </div>
 
                         {/* Size */}
                         <div className="md:col-span-2">
-                            <label htmlFor="catalogue-size" className="sr-only">
-                                Filter by boat size
-                            </label>
-                            <select
-                                id="catalogue-size"
-                                value={size}
-                                onChange={(e) => {
-                                    const nextSize = e.target.value as BoatCatalogueFilters['size'];
+                            <Selector
+                                label="Filter by boat size"
+                                isLabelHidden
+                                value={size || '__all__'}
+                                onChange={(val) => {
+                                    const nextSize = (!val || val === '__all__' ? '' : val) as BoatCatalogueFilters['size'];
                                     setSize(nextSize);
                                     applyFilters({ size: nextSize });
                                 }}
-                                className="bg-marine-surface focus:border-marine-teal focus:ring-marine-teal/20 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-900 focus:bg-white focus:ring-2 focus:outline-none"
-                            >
-                                {SIZE_OPTIONS.map((opt) => (
-                                    <option key={opt.value} value={opt.value}>
-                                        {opt.label}
-                                    </option>
-                                ))}
-                            </select>
+                                options={SIZE_OPTIONS.map((opt) => ({
+                                    value: opt.value === '' ? '__all__' : opt.value,
+                                    label: opt.label,
+                                }))}
+                                width="100%"
+                            />
                         </div>
 
                         {/* Actions */}
                         <div className="flex items-center gap-2 md:col-span-2">
-                            <button
+                            <Button
+                                label="Filter"
                                 type="submit"
-                                disabled={isLoading}
-                                className="bg-marine-ocean hover:bg-marine-navy inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white transition disabled:opacity-60"
-                            >
-                                <SlidersHorizontal className="size-3.5" />
-                                Filter
-                            </button>
+                                variant="primary"
+                                isLoading={isLoading}
+                                icon={<SlidersHorizontal className="size-3.5" />}
+                                width="100%"
+                            />
 
                             {hasActiveFilters && (
-                                <button
-                                    type="button"
+                                <Button
+                                    label="Clear filters"
+                                    tooltip="Clear filters"
+                                    variant="secondary"
+                                    isIconOnly
+                                    icon={<RotateCcw className="size-3.5" />}
                                     onClick={handleClearFilters}
-                                    title="Clear filters"
-                                    aria-label="Clear filters"
-                                    className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-                                >
-                                    <RotateCcw className="size-3.5" />
-                                </button>
+                                />
                             )}
                         </div>
                     </div>
@@ -221,24 +216,22 @@ export default function BoatCataloguePage({ boats, categories, filters }: BoatCa
 
                 {/* Catalogue Grid or Empty State */}
                 {boats.data.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-                        <div className="bg-marine-surface text-marine-ocean mx-auto mb-3 flex size-12 items-center justify-center rounded-full">
-                            <Anchor className="size-6" />
-                        </div>
-                        <h2 className="text-marine-navy text-lg font-semibold">No boat models match your criteria</h2>
-                        <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
-                            Try adjusting your search keywords, category, or size filter to view available boats.
-                        </p>
-                        {hasActiveFilters && (
-                            <button
-                                type="button"
-                                onClick={handleClearFilters}
-                                className="bg-marine-ocean hover:bg-marine-navy mt-5 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white transition"
-                            >
-                                <RotateCcw className="size-4" />
-                                Clear Filters
-                            </button>
-                        )}
+                    <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12">
+                        <EmptyState
+                            icon={<Anchor className="size-6" />}
+                            title="No boat models match your criteria"
+                            description="Try adjusting your search keywords, category, or size filter to view available boats."
+                            actions={
+                                hasActiveFilters ? (
+                                    <Button
+                                        label="Clear Filters"
+                                        variant="primary"
+                                        icon={<RotateCcw className="size-4" />}
+                                        onClick={handleClearFilters}
+                                    />
+                                ) : undefined
+                            }
+                        />
                     </div>
                 ) : (
                     <>
@@ -254,37 +247,19 @@ export default function BoatCataloguePage({ boats, categories, filters }: BoatCa
 
                         {/* Pagination */}
                         {boats.last_page > 1 && (
-                            <nav aria-label="Boat catalogue pagination" className="mt-10 flex flex-wrap items-center justify-center gap-1.5">
-                                {boats.links.map((link, idx) => {
-                                    const label = link.label.replace('&laquo;', '«').replace('&raquo;', '»');
-
-                                    if (!link.url) {
-                                        return (
-                                            <span
-                                                key={`${label}-${idx}`}
-                                                className="inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-400"
-                                            >
-                                                {label}
-                                            </span>
-                                        );
-                                    }
-
-                                    return (
-                                        <Link
-                                            key={`${label}-${idx}`}
-                                            href={link.url}
-                                            preserveState
-                                            className={`inline-flex h-9 min-w-9 items-center justify-center rounded-lg border px-3 text-xs font-medium transition ${
-                                                link.active
-                                                    ? 'border-marine-navy bg-marine-navy text-white'
-                                                    : 'hover:border-marine-ocean hover:text-marine-ocean border-slate-200 bg-white text-slate-700'
-                                            }`}
-                                        >
-                                            {label}
-                                        </Link>
-                                    );
-                                })}
-                            </nav>
+                            <div className="mt-10 flex justify-center">
+                                <Pagination
+                                    page={boats.current_page}
+                                    totalPages={boats.last_page}
+                                    label="Boat catalogue pagination"
+                                    onChange={(nextPage) => {
+                                        const matched = boats.links.find((l) => l.label === String(nextPage) && Boolean(l.url));
+                                        if (matched?.url) {
+                                            router.visit(matched.url, { preserveState: true, preserveScroll: true });
+                                        }
+                                    }}
+                                />
+                            </div>
                         )}
                     </>
                 )}

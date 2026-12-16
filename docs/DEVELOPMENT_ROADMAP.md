@@ -56,6 +56,11 @@
 - **07.8 Default Boat Configurations**: Asset-version-scoped 3D visual default editor (`/admin/default-configurations/{assetId}`) saving default colours, pattern, boat name, stickers, and initial camera preset without mutating existing customer drafts or submitted requests.
 - **07.9 Publishing & Customer Integration**: `BoatPublishingValidator` readiness checklist (category, GLB asset, part mappings, default config, design asset UV compatibility, preview media), unified `BoatConfiguratorOptionsService` driving dynamic Web Inertia configurator + new mobile APIs (`/boat-models/{slug}/default-configuration`, `/design-patterns`, `/stickers`), dynamic server validation in `BoatCustomizationService`, and `DynamicDesignSeeder`.
 
+## Meta Astryx Design System Integration *(Completed)*
+- Installed `@astryxdesign/core`, `@astryxdesign/theme-neutral`, `@stylexjs/stylex`, and `@astryxdesign/cli` (`v0.7.26`), created custom `boatcraftTheme` extending `neutralTheme`, configured CSS `@layer` precedence with Tailwind CSS v4, and synchronized light/dark `useAppearance` mode across `BoatCraftThemeRoot` and `CustomerLayout`.
+- Migrated Admin shared shell/widgets (preserving fixed sidebar dimensions & independent scroll), all 18 Admin Inertia pages, Customer catalogue/review/saved-designs/confirmation pages, and Configurator UI controls while preserving starter `auth`/`settings` scaffolding and decoupling 3D WebGL components.
+- Documented architecture and upgrade steps in `docs/DESIGN_SYSTEM.md`.
+
 ## Phase 08: Quotations, Orders & Flutter Mobile App Integration
 - Add quotation generation, pricing rules, confirmed manufacturing orders, and customer revision submission workflows.
 - Add Sanctum mobile token auth endpoints (`/api/v1/auth/login`, `/register`, `/logout`, `/me`) and validate complete REST API v1 contract against Flutter mobile client requirements.

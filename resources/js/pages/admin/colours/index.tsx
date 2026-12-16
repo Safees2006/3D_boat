@@ -3,10 +3,15 @@ import { ConfirmActionDialog } from '@/components/admin/ConfirmActionDialog';
 import { EmptyState } from '@/components/admin/EmptyState';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { RightDrawer } from '@/components/admin/RightDrawer';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { Selector } from '@astryxdesign/core/Selector';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import AdminLayout from '@/layouts/admin-layout';
 import { AdminColorPartTarget, AdminColorRow, AdminColorSwatchOption, PaginatedPayload } from '@/types/admin';
 import { Head, router } from '@inertiajs/react';
@@ -151,78 +156,76 @@ export default function AdminColoursIndex({ colors, activePalette, boatParts, fi
                     title="Marine Colour Catalogue"
                     description="Manage reusable gelcoat & hull colours, assign compatible palettes to customizable boat parts, and configure HEX picker permissions."
                     actions={
-                        <Button type="button" onClick={openCreateDrawer} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            <Plus className="mr-1.5 h-4 w-4" />
-                            Add Colour
-                        </Button>
+                        <Button
+                            label="Add Colour"
+                            variant="primary"
+                            icon={<Plus className="h-4 w-4" />}
+                            onClick={openCreateDrawer}
+                        />
                     }
                 />
 
                 <div className="grid gap-6 lg:grid-cols-12">
                     {/* Global Colour Palette Table */}
                     <div className="space-y-4 lg:col-span-7">
-                        <form
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                runQuery();
-                            }}
-                            className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-end dark:border-slate-800 dark:bg-slate-900"
-                        >
-                            <div className="flex-1 space-y-1">
-                                <Label htmlFor="clr-search" className="text-xs text-slate-600 dark:text-slate-300">
-                                    Search Colours (Name, Code, HEX)
-                                </Label>
-                                <div className="relative">
-                                    <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                                    <Input
-                                        id="clr-search"
+                        <Card padding={4} elevation="low">
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    runQuery();
+                                }}
+                                className="flex flex-col gap-3 sm:flex-row sm:items-end"
+                            >
+                                <div className="flex-1">
+                                    <TextInput
+                                        label="Search Colours (Name, Code, HEX)"
+                                        startIcon={<Search className="h-4 w-4" />}
+                                        hasClear
                                         value={search}
-                                        onChange={(e) => setSearch(e.target.value)}
+                                        onChange={setSearch}
                                         placeholder="e.g. Ocean Blue, #126B9A..."
-                                        className="pl-9 dark:border-slate-700 dark:bg-slate-950"
+                                        width="100%"
                                     />
                                 </div>
-                            </div>
-                            <div className="w-full space-y-1 sm:w-40">
-                                <Label htmlFor="clr-status" className="text-xs text-slate-600 dark:text-slate-300">
-                                    Status
-                                </Label>
-                                <select
-                                    id="clr-status"
-                                    value={status}
-                                    onChange={(e) => {
-                                        setStatus(e.target.value);
-                                        runQuery({ status: e.target.value });
-                                    }}
-                                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                                >
-                                    <option value="">All</option>
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
-                                </select>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Button type="submit" size="sm" className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                                    Apply
-                                </Button>
-                                {(search || status) && (
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() => {
-                                            setSearch('');
-                                            setStatus('');
-                                            router.get('/admin/colours');
+                                <div className="w-full sm:w-40">
+                                    <Selector
+                                        label="Status"
+                                        value={status || '__all__'}
+                                        onChange={(val) => {
+                                            const next = !val || val === '__all__' ? '' : val;
+                                            setStatus(next);
+                                            runQuery({ status: next });
                                         }}
-                                    >
-                                        <RotateCcw className="h-3.5 w-3.5" />
-                                    </Button>
-                                )}
-                            </div>
-                        </form>
+                                        options={[
+                                            { value: '__all__', label: 'All' },
+                                            { value: 'active', label: 'Active' },
+                                            { value: 'inactive', label: 'Inactive' },
+                                        ]}
+                                        width="100%"
+                                    />
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Button label="Apply" type="submit" size="sm" variant="primary" />
+                                    {(search || status) && (
+                                        <Button
+                                            label="Clear Filters"
+                                            tooltip="Clear Filters"
+                                            size="sm"
+                                            variant="secondary"
+                                            isIconOnly
+                                            icon={<RotateCcw className="h-3.5 w-3.5" />}
+                                            onClick={() => {
+                                                setSearch('');
+                                                setStatus('');
+                                                router.get('/admin/colours');
+                                            }}
+                                        />
+                                    )}
+                                </div>
+                            </form>
+                        </Card>
 
-                        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                        <Card padding={0} elevation="low">
                             {colors.data.length === 0 ? (
                                 <EmptyState
                                     icon={Palette}
@@ -230,14 +233,12 @@ export default function AdminColoursIndex({ colors, activePalette, boatParts, fi
                                     description="Create reusable marine hull and trim colours for your fishing boat configurators."
                                     action={
                                         <Button
-                                            type="button"
+                                            label="Add Colour"
                                             size="sm"
+                                            variant="primary"
+                                            icon={<Plus className="h-3.5 w-3.5" />}
                                             onClick={openCreateDrawer}
-                                            className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]"
-                                        >
-                                            <Plus className="mr-1.5 h-3.5 w-3.5" />
-                                            Add Colour
-                                        </Button>
+                                        />
                                     }
                                 />
                             ) : (
@@ -279,31 +280,35 @@ export default function AdminColoursIndex({ colors, activePalette, boatParts, fi
                                                         {clr.boatPartsCount}
                                                     </td>
                                                     <td className="px-4 py-3">
-                                                        <span
-                                                            className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                                                clr.isActive
-                                                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                                                                    : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                                                            }`}
-                                                        >
-                                                            {clr.isActive ? 'Active' : 'Inactive'}
-                                                        </span>
+                                                        <Badge
+                                                            variant={clr.isActive ? 'success' : 'neutral'}
+                                                            icon={
+                                                                <StatusDot
+                                                                    variant={clr.isActive ? 'success' : 'neutral'}
+                                                                    label={clr.isActive ? 'Active' : 'Inactive'}
+                                                                />
+                                                            }
+                                                            label={clr.isActive ? 'Active' : 'Inactive'}
+                                                        />
                                                     </td>
                                                     <td className="px-4 py-3">
                                                         <div className="flex justify-end gap-1">
                                                             <Button
-                                                                type="button"
+                                                                label="Edit Colour"
+                                                                tooltip="Edit Colour"
                                                                 size="sm"
-                                                                variant="outline"
+                                                                variant="secondary"
+                                                                isIconOnly
+                                                                icon={<Pencil className="h-3.5 w-3.5" />}
                                                                 onClick={() => openEditDrawer(clr)}
-                                                                className="h-7 px-2"
-                                                            >
-                                                                <Pencil className="h-3.5 w-3.5" />
-                                                            </Button>
+                                                            />
                                                             <Button
-                                                                type="button"
+                                                                label={clr.isActive ? 'Deactivate Colour' : 'Activate Colour'}
+                                                                tooltip={clr.isActive ? 'Deactivate Colour' : 'Activate Colour'}
                                                                 size="sm"
-                                                                variant="outline"
+                                                                variant="secondary"
+                                                                isIconOnly
+                                                                icon={<Power className="h-3.5 w-3.5" />}
                                                                 onClick={() =>
                                                                     router.patch(
                                                                         `/admin/colours/${clr.id}/status`,
@@ -311,22 +316,19 @@ export default function AdminColoursIndex({ colors, activePalette, boatParts, fi
                                                                         { preserveScroll: true },
                                                                     )
                                                                 }
-                                                                className="h-7 px-2"
-                                                            >
-                                                                <Power className="h-3.5 w-3.5" />
-                                                            </Button>
+                                                            />
                                                             <Button
-                                                                type="button"
+                                                                label="Delete Colour"
+                                                                tooltip="Delete Colour"
                                                                 size="sm"
-                                                                variant="outline"
+                                                                variant="destructive"
+                                                                isIconOnly
+                                                                icon={<Trash2 className="h-3.5 w-3.5" />}
                                                                 onClick={() => {
                                                                     setDeleteError(null);
                                                                     setDeletingColor(clr);
                                                                 }}
-                                                                className="h-7 px-2 text-rose-600 dark:text-rose-400"
-                                                            >
-                                                                <Trash2 className="h-3.5 w-3.5" />
-                                                            </Button>
+                                                            />
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -343,15 +345,13 @@ export default function AdminColoursIndex({ colors, activePalette, boatParts, fi
                                 to={colors.to}
                                 links={colors.links}
                             />
-                        </div>
+                        </Card>
                     </div>
 
                     {/* Part Colour Assignment Panel */}
                     <div className="lg:col-span-5">
-                        <form
-                            onSubmit={handleSavePartAssignment}
-                            className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
-                        >
+                        <Card padding={5} elevation="low">
+                            <form onSubmit={handleSavePartAssignment} className="space-y-4">
                             <div>
                                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Assign Colours to Boat Part</h3>
                                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -365,26 +365,24 @@ export default function AdminColoursIndex({ colors, activePalette, boatParts, fi
                                 </p>
                             ) : (
                                 <>
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="assign-part" className="text-xs">
-                                            Target Boat Part
-                                        </Label>
-                                        <select
-                                            id="assign-part"
-                                            value={selectedPartId}
-                                            onChange={(e) => handleSelectPart(Number(e.target.value))}
-                                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                                        >
-                                            {boatParts.map((part) => (
-                                                <option key={part.id} value={part.id}>
-                                                    {part.boatModelName} (v{part.assetVersion}) — {part.displayName} [{part.partKey}]
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
+                                    <Selector
+                                        label="Target Boat Part"
+                                        hasSearch
+                                        value={String(selectedPartId)}
+                                        onChange={(val) => {
+                                            if (val) handleSelectPart(Number(val));
+                                        }}
+                                        options={boatParts.map((part) => ({
+                                            value: String(part.id),
+                                            label: `${part.boatModelName} (v${part.assetVersion}) — ${part.displayName} [${part.partKey}]`,
+                                        }))}
+                                        width="100%"
+                                    />
 
                                     <div className="space-y-2">
-                                        <Label className="text-xs">Compatible Active Colours ({assignedIds.length} selected)</Label>
+                                        <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                                            Compatible Active Colours ({assignedIds.length} selected)
+                                        </span>
                                         <div className="grid max-h-64 grid-cols-2 gap-2 overflow-y-auto pr-1">
                                             {activePalette.map((swatch) => {
                                                 const active = assignedIds.includes(swatch.id);
@@ -413,22 +411,25 @@ export default function AdminColoursIndex({ colors, activePalette, boatParts, fi
                                         </div>
                                     </div>
 
-                                    <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
-                                        <input type="checkbox" checked={allowCustomHex} onChange={(e) => setAllowCustomHex(e.target.checked)} />
-                                        Allow custom HEX colour selection for this part
-                                    </label>
+                                    <CheckboxInput
+                                        label="Allow custom HEX colour selection for this part"
+                                        size="sm"
+                                        value={allowCustomHex}
+                                        onChange={setAllowCustomHex}
+                                    />
 
                                     <Button
+                                        label={savingAssignment ? 'Saving Assignment...' : 'Save Part Colour Rules'}
                                         type="submit"
-                                        disabled={savingAssignment}
-                                        className="w-full bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]"
-                                    >
-                                        <Save className="mr-1.5 h-3.5 w-3.5" />
-                                        {savingAssignment ? 'Saving Assignment...' : 'Save Part Colour Rules'}
-                                    </Button>
+                                        variant="primary"
+                                        width="100%"
+                                        isLoading={savingAssignment}
+                                        icon={<Save className="h-3.5 w-3.5" />}
+                                    />
                                 </>
                             )}
                         </form>
+                        </Card>
                     </div>
                 </div>
             </div>
@@ -441,32 +442,28 @@ export default function AdminColoursIndex({ colors, activePalette, boatParts, fi
             >
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="clr-name">Colour Name *</Label>
-                            <Input
-                                id="clr-name"
-                                value={form.name}
-                                onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                                placeholder="e.g. Ocean Blue"
-                                required
-                            />
-                            <InputError message={errors.name} />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="clr-code">Unique Code *</Label>
-                            <Input
-                                id="clr-code"
-                                value={form.code}
-                                onChange={(e) => setForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
-                                placeholder="e.g. OCEAN-BLUE"
-                                required
-                            />
-                            <InputError message={errors.code} />
-                        </div>
+                        <TextInput
+                            label="Colour Name"
+                            isRequired
+                            value={form.name}
+                            onChange={(value) => setForm((p) => ({ ...p, name: value }))}
+                            placeholder="e.g. Ocean Blue"
+                            status={errors.name ? { type: 'error', message: errors.name } : undefined}
+                            width="100%"
+                        />
+                        <TextInput
+                            label="Unique Code"
+                            isRequired
+                            value={form.code}
+                            onChange={(value) => setForm((p) => ({ ...p, code: value.toUpperCase() }))}
+                            placeholder="e.g. OCEAN-BLUE"
+                            status={errors.code ? { type: 'error', message: errors.code } : undefined}
+                            width="100%"
+                        />
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label htmlFor="clr-hex">HEX Value *</Label>
+                        <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">HEX Value *</span>
                         <div className="flex items-center gap-3">
                             <input
                                 type="color"
@@ -474,58 +471,55 @@ export default function AdminColoursIndex({ colors, activePalette, boatParts, fi
                                 onChange={(e) => setForm((p) => ({ ...p, hex_code: e.target.value.toUpperCase() }))}
                                 className="h-10 w-14 cursor-pointer rounded border border-slate-200"
                             />
-                            <Input
-                                id="clr-hex"
-                                value={form.hex_code}
-                                onChange={(e) => setForm((p) => ({ ...p, hex_code: e.target.value.toUpperCase() }))}
-                                className="font-mono"
-                                required
-                            />
+                            <div className="flex-1">
+                                <TextInput
+                                    label="HEX code"
+                                    isLabelHidden
+                                    isRequired
+                                    value={form.hex_code}
+                                    onChange={(value) => setForm((p) => ({ ...p, hex_code: value.toUpperCase() }))}
+                                    status={errors.hex_code ? { type: 'error', message: errors.hex_code } : undefined}
+                                    width="100%"
+                                />
+                            </div>
                         </div>
-                        <InputError message={errors.hex_code} />
                     </div>
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="clr-desc">Description</Label>
-                        <textarea
-                            id="clr-desc"
-                            rows={2}
-                            value={form.description}
-                            onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        />
-                    </div>
+                    <TextArea
+                        label="Description"
+                        rows={2}
+                        value={form.description}
+                        onChange={(value) => setForm((p) => ({ ...p, description: value }))}
+                        width="100%"
+                    />
 
                     <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="clr-order">Display Order</Label>
-                            <Input
-                                id="clr-order"
-                                type="number"
-                                min={0}
-                                value={form.sort_order}
-                                onChange={(e) => setForm((p) => ({ ...p, sort_order: Number(e.target.value) || 0 }))}
-                            />
-                        </div>
+                        <NumberInput
+                            label="Display Order"
+                            min={0}
+                            isIntegerOnly
+                            value={form.sort_order}
+                            onChange={(val) => setForm((p) => ({ ...p, sort_order: val }))}
+                            width="100%"
+                        />
                         <div className="flex items-end pb-2">
-                            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
-                                <input
-                                    type="checkbox"
-                                    checked={form.is_active}
-                                    onChange={(e) => setForm((p) => ({ ...p, is_active: e.target.checked }))}
-                                />
-                                Active in palette
-                            </label>
+                            <CheckboxInput
+                                label="Active in palette"
+                                size="sm"
+                                value={form.is_active}
+                                onChange={(checked) => setForm((p) => ({ ...p, is_active: checked }))}
+                            />
                         </div>
                     </div>
 
                     <div className="flex justify-end gap-2 pt-2">
-                        <Button type="button" variant="outline" onClick={() => setDrawerOpen(false)}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={submitting} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            {editingColor ? 'Save Colour' : 'Create Colour'}
-                        </Button>
+                        <Button label="Cancel" variant="secondary" onClick={() => setDrawerOpen(false)} />
+                        <Button
+                            label={editingColor ? 'Save Colour' : 'Create Colour'}
+                            type="submit"
+                            variant="primary"
+                            isLoading={submitting}
+                        />
                     </div>
                 </form>
             </RightDrawer>

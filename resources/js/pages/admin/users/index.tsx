@@ -1,11 +1,14 @@
 import { AdminPagination } from '@/components/admin/AdminPagination';
 import { ConfirmActionDialog } from '@/components/admin/ConfirmActionDialog';
+import { EmptyState } from '@/components/admin/EmptyState';
 import { RightDrawer } from '@/components/admin/RightDrawer';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { Selector } from '@astryxdesign/core/Selector';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import AdminLayout from '@/layouts/admin-layout';
 import { SharedData } from '@/types';
 import { AdminUserRow, PaginatedPayload } from '@/types/admin';
@@ -127,81 +130,77 @@ export default function AdminUsersIndex({ users, filters }: AdminUsersIndexProps
             <Head title="System Users — BoatCraft Admin" />
 
             <div className="space-y-5">
-                <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-end dark:border-slate-800 dark:bg-slate-900">
-                    <form
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            runFilter();
-                        }}
-                        className="flex flex-1 flex-wrap items-end gap-3"
-                    >
-                        <div className="min-w-[200px] flex-1 space-y-1">
-                            <Label htmlFor="user-search" className="text-xs text-slate-600 dark:text-slate-300">
-                                Search Admin Users
-                            </Label>
-                            <div className="relative">
-                                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                                <Input
-                                    id="user-search"
+                <Card padding={4} elevation="low">
+                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                runFilter();
+                            }}
+                            className="flex flex-1 flex-wrap items-end gap-3"
+                        >
+                            <div className="min-w-[200px] flex-1">
+                                <TextInput
+                                    label="Search Admin Users"
+                                    startIcon={<Search className="h-4 w-4" />}
+                                    hasClear
                                     value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
+                                    onChange={setSearch}
                                     placeholder="Name, email, or phone..."
-                                    className="pl-9 dark:border-slate-700 dark:bg-slate-950"
+                                    width="100%"
                                 />
                             </div>
-                        </div>
 
-                        <div className="w-36 space-y-1">
-                            <Label htmlFor="user-status" className="text-xs text-slate-600 dark:text-slate-300">
-                                Status
-                            </Label>
-                            <select
-                                id="user-status"
-                                value={statusFilter}
-                                onChange={(e) => {
-                                    setStatusFilter(e.target.value);
-                                    runFilter({ status: e.target.value });
-                                }}
-                                className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                            >
-                                <option value="">All Statuses</option>
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
-                        </div>
+                            <div className="w-40">
+                                <Selector
+                                    label="Status"
+                                    value={statusFilter || '__all__'}
+                                    onChange={(val) => {
+                                        const next = !val || val === '__all__' ? '' : val;
+                                        setStatusFilter(next);
+                                        runFilter({ status: next });
+                                    }}
+                                    options={[
+                                        { value: '__all__', label: 'All Statuses' },
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'inactive', label: 'Inactive' },
+                                    ]}
+                                    width="100%"
+                                />
+                            </div>
 
-                        <Button type="submit" size="sm" variant="outline">
-                            Filter
-                        </Button>
-                        {(search || statusFilter) && (
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => {
-                                    setSearch('');
-                                    setStatusFilter('');
-                                    router.get('/admin/users');
-                                }}
-                            >
-                                <RotateCcw className="mr-1 h-3.5 w-3.5" />
-                                Clear
-                            </Button>
-                        )}
-                    </form>
+                            <Button label="Filter" type="submit" size="sm" variant="secondary" />
+                            {(search || statusFilter) && (
+                                <Button
+                                    label="Clear"
+                                    size="sm"
+                                    variant="ghost"
+                                    icon={<RotateCcw className="h-3.5 w-3.5" />}
+                                    onClick={() => {
+                                        setSearch('');
+                                        setStatusFilter('');
+                                        router.get('/admin/users');
+                                    }}
+                                />
+                            )}
+                        </form>
 
-                    <Button type="button" onClick={openCreateDrawer} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                        <Plus className="mr-1.5 h-4 w-4" />
-                        Add New User
-                    </Button>
-                </div>
+                        <Button
+                            label="Add New User"
+                            variant="primary"
+                            icon={<Plus className="h-4 w-4" />}
+                            onClick={openCreateDrawer}
+                        />
+                    </div>
+                </Card>
 
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <Card padding={0} elevation="low">
                     {users.data.length === 0 ? (
-                        <div className="px-6 py-12 text-center">
-                            <ShieldCheck className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-600" />
-                            <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">No Admin users matched</h3>
-                        </div>
+                        <EmptyState
+                            icon={ShieldCheck}
+                            title="No Admin users matched"
+                            description="Try adjusting your search query or status filter."
+                        />
                     ) : (
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm">
@@ -219,27 +218,24 @@ export default function AdminUsersIndex({ users, filters }: AdminUsersIndexProps
                                     {users.data.map((item) => (
                                         <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                                             <td className="px-4 py-3">
-                                                <p className="font-semibold text-slate-900 dark:text-white">
-                                                    {item.name}
-                                                    {item.id === auth.user?.id && (
-                                                        <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                                            You
-                                                        </span>
-                                                    )}
-                                                </p>
+                                                <div className="flex items-center gap-2">
+                                                    <p className="font-semibold text-slate-900 dark:text-white">{item.name}</p>
+                                                    {item.id === auth.user?.id && <Badge variant="neutral" label="You" />}
+                                                </div>
                                                 <p className="text-xs text-slate-500 dark:text-slate-400">{item.email}</p>
                                             </td>
                                             <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">{item.phoneNumber ?? '—'}</td>
                                             <td className="px-4 py-3">
-                                                <span
-                                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                                                        item.isActive
-                                                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                                                    }`}
-                                                >
-                                                    {item.isActive ? 'Active' : 'Inactive'}
-                                                </span>
+                                                <Badge
+                                                    variant={item.isActive ? 'success' : 'neutral'}
+                                                    icon={
+                                                        <StatusDot
+                                                            variant={item.isActive ? 'success' : 'neutral'}
+                                                            label={item.isActive ? 'Active' : 'Inactive'}
+                                                        />
+                                                    }
+                                                    label={item.isActive ? 'Active' : 'Inactive'}
+                                                />
                                             </td>
                                             <td className="px-4 py-3 text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">
                                                 {item.lastLoginAt ? new Date(item.lastLoginAt).toLocaleString() : 'Never'}
@@ -250,30 +246,20 @@ export default function AdminUsersIndex({ users, filters }: AdminUsersIndexProps
                                             <td className="px-4 py-3 text-right">
                                                 <div className="inline-flex items-center gap-1.5">
                                                     <Button
-                                                        type="button"
+                                                        label="Edit"
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="secondary"
+                                                        icon={<Pencil className="h-3 w-3" />}
                                                         onClick={() => openEditDrawer(item)}
-                                                        className="h-7 px-2.5 text-xs"
-                                                    >
-                                                        <Pencil className="mr-1 h-3 w-3" />
-                                                        Edit
-                                                    </Button>
+                                                    />
                                                     <Button
-                                                        type="button"
+                                                        label={item.isActive ? 'Deactivate' : 'Activate'}
                                                         size="sm"
-                                                        variant="outline"
-                                                        disabled={item.id === auth.user?.id && item.isActive}
+                                                        variant={item.isActive ? 'destructive' : 'secondary'}
+                                                        isDisabled={item.id === auth.user?.id && item.isActive}
+                                                        icon={<Power className="h-3 w-3" />}
                                                         onClick={() => setStatusTarget(item)}
-                                                        className={`h-7 px-2.5 text-xs ${
-                                                            item.isActive
-                                                                ? 'text-rose-600 hover:text-rose-700 dark:text-rose-400'
-                                                                : 'text-emerald-600 hover:text-emerald-700 dark:text-emerald-400'
-                                                        }`}
-                                                    >
-                                                        <Power className="mr-1 h-3 w-3" />
-                                                        {item.isActive ? 'Deactivate' : 'Activate'}
-                                                    </Button>
+                                                    />
                                                 </div>
                                             </td>
                                         </tr>
@@ -291,7 +277,7 @@ export default function AdminUsersIndex({ users, filters }: AdminUsersIndexProps
                         to={users.to}
                         links={users.links}
                     />
-                </div>
+                </Card>
             </div>
 
             {/* Add / Edit Admin User Right-Side Drawer */}
@@ -306,101 +292,75 @@ export default function AdminUsersIndex({ users, filters }: AdminUsersIndexProps
                 }
             >
                 <form onSubmit={handleSubmitUser} className="space-y-4">
-                    <div className="space-y-1.5">
-                        <Label htmlFor="sys-name">
-                            Full Name <span className="text-rose-500">*</span>
-                        </Label>
-                        <Input
-                            id="sys-name"
-                            value={form.data.name}
-                            onChange={(e) => form.setData('name', e.target.value)}
-                            required
-                            className="dark:border-slate-700 dark:bg-slate-900"
-                        />
-                        <InputError message={form.errors.name} />
-                    </div>
+                    <TextInput
+                        label="Full Name"
+                        isRequired
+                        value={form.data.name}
+                        onChange={(value) => form.setData('name', value)}
+                        status={form.errors.name ? { type: 'error', message: form.errors.name } : undefined}
+                        width="100%"
+                    />
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="sys-email">
-                            Email Address <span className="text-rose-500">*</span>
-                        </Label>
-                        <Input
-                            id="sys-email"
-                            type="email"
-                            value={form.data.email}
-                            onChange={(e) => form.setData('email', e.target.value)}
-                            required
-                            className="dark:border-slate-700 dark:bg-slate-900"
-                        />
-                        <InputError message={form.errors.email} />
-                    </div>
+                    <TextInput
+                        label="Email Address"
+                        type="email"
+                        isRequired
+                        value={form.data.email}
+                        onChange={(value) => form.setData('email', value)}
+                        status={form.errors.email ? { type: 'error', message: form.errors.email } : undefined}
+                        width="100%"
+                    />
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="sys-phone">Phone Number</Label>
-                        <Input
-                            id="sys-phone"
-                            value={form.data.phone_number}
-                            onChange={(e) => form.setData('phone_number', e.target.value)}
-                            placeholder="+94 77 123 4567"
-                            className="dark:border-slate-700 dark:bg-slate-900"
-                        />
-                        <InputError message={form.errors.phone_number} />
-                    </div>
+                    <TextInput
+                        label="Phone Number"
+                        type="tel"
+                        isOptional
+                        value={form.data.phone_number}
+                        onChange={(value) => form.setData('phone_number', value)}
+                        placeholder="+94 77 123 4567"
+                        status={form.errors.phone_number ? { type: 'error', message: form.errors.phone_number } : undefined}
+                        width="100%"
+                    />
 
                     <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="sys-password">
-                                {drawerMode === 'create' ? 'Password' : 'New Password (Optional)'}{' '}
-                                {drawerMode === 'create' && <span className="text-rose-500">*</span>}
-                            </Label>
-                            <Input
-                                id="sys-password"
-                                type="password"
-                                required={drawerMode === 'create'}
-                                value={form.data.password}
-                                onChange={(e) => form.setData('password', e.target.value)}
-                                className="dark:border-slate-700 dark:bg-slate-900"
-                            />
-                            <InputError message={form.errors.password} />
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="sys-password-confirm">
-                                Confirm Password {drawerMode === 'create' && <span className="text-rose-500">*</span>}
-                            </Label>
-                            <Input
-                                id="sys-password-confirm"
-                                type="password"
-                                required={drawerMode === 'create' || form.data.password.length > 0}
-                                value={form.data.password_confirmation}
-                                onChange={(e) => form.setData('password_confirmation', e.target.value)}
-                                className="dark:border-slate-700 dark:bg-slate-900"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-                        <Checkbox
-                            id="sys-active"
-                            checked={form.data.is_active}
-                            onCheckedChange={(checked) => form.setData('is_active', Boolean(checked))}
+                        <TextInput
+                            label={drawerMode === 'create' ? 'Password' : 'New Password (Optional)'}
+                            type="password"
+                            isRequired={drawerMode === 'create'}
+                            value={form.data.password}
+                            onChange={(value) => form.setData('password', value)}
+                            status={form.errors.password ? { type: 'error', message: form.errors.password } : undefined}
+                            width="100%"
                         />
-                        <div>
-                            <Label htmlFor="sys-active" className="cursor-pointer font-medium">
-                                Active Account
-                            </Label>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">Disabled accounts cannot log in or call Admin APIs.</p>
-                        </div>
+
+                        <TextInput
+                            label="Confirm Password"
+                            type="password"
+                            isRequired={drawerMode === 'create' || form.data.password.length > 0}
+                            value={form.data.password_confirmation}
+                            onChange={(value) => form.setData('password_confirmation', value)}
+                            width="100%"
+                        />
                     </div>
-                    <InputError message={form.errors.is_active} />
+
+                    <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+                        <CheckboxInput
+                            label="Active Account"
+                            description="Disabled accounts cannot log in or call Admin APIs."
+                            value={form.data.is_active}
+                            onChange={(checked) => form.setData('is_active', checked)}
+                            status={form.errors.is_active ? { type: 'error', message: form.errors.is_active } : undefined}
+                        />
+                    </div>
 
                     <div className="flex justify-end gap-2 pt-3">
-                        <Button type="button" variant="outline" onClick={() => setDrawerMode(null)} disabled={form.processing}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={form.processing} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            {form.processing ? 'Saving...' : drawerMode === 'create' ? 'Create Admin User' : 'Save Changes'}
-                        </Button>
+                        <Button label="Cancel" variant="secondary" isDisabled={form.processing} onClick={() => setDrawerMode(null)} />
+                        <Button
+                            label={form.processing ? 'Saving...' : drawerMode === 'create' ? 'Create Admin User' : 'Save Changes'}
+                            type="submit"
+                            variant="primary"
+                            isLoading={form.processing}
+                        />
                     </div>
                 </form>
             </RightDrawer>

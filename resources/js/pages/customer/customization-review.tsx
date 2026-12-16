@@ -1,7 +1,7 @@
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Button } from '@astryxdesign/core/Button';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { DEFAULT_BOAT_NAME_CONFIG, DEFAULT_DESIGN_PATTERN_ID, DESIGN_PATTERNS } from '@/config/design-patterns';
 import { CAMERA_VIEW_PRESETS, DEFAULT_FISHING_BOAT_COLORS, FISHING_BOAT_PARTS } from '@/config/fishing-boat-config';
 import { getStickerById } from '@/config/sticker-catalog';
@@ -40,7 +40,6 @@ import {
     CheckCircle2,
     Download,
     Layers,
-    Loader2,
     Paintbrush,
     Send,
     Sticker,
@@ -368,37 +367,34 @@ export default function CustomizationReviewPage({ boatModel, boatDetails, restor
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5">
-                        <Link
-                            href={editHref}
-                            className="text-marine-navy inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold transition hover:bg-slate-50"
-                        >
-                            <ArrowLeft className="size-3.5" />
-                            Edit Customization
-                        </Link>
+                        <Button
+                            label="Edit Customization"
+                            size="sm"
+                            variant="secondary"
+                            icon={<ArrowLeft className="size-3.5" />}
+                            onClick={() => router.visit(editHref)}
+                        />
 
                         <Button
-                            type="button"
-                            variant="outline"
+                            label="Save Design"
+                            size="sm"
+                            variant="secondary"
+                            isLoading={isSavingDraft}
+                            icon={<Bookmark className="size-3.5" />}
                             onClick={handleSaveDesign}
-                            disabled={isSavingDraft}
-                            className="gap-1.5 text-xs font-semibold"
-                        >
-                            {isSavingDraft ? <Loader2 className="size-3.5 animate-spin" /> : <Bookmark className="size-3.5" />}
-                            Save Design
-                        </Button>
+                        />
 
                         <Button
-                            type="button"
+                            label="Continue to Submit Request"
+                            size="sm"
+                            variant="primary"
+                            icon={<ArrowDown className="size-3.5" />}
                             onClick={() =>
                                 formSectionRef.current?.scrollIntoView({
                                     behavior: 'smooth',
                                 })
                             }
-                            className="bg-marine-accent gap-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400"
-                        >
-                            <ArrowDown className="size-3.5" />
-                            Continue to Submit Request
-                        </Button>
+                        />
                     </div>
                 </div>
 
@@ -494,19 +490,20 @@ export default function CustomizationReviewPage({ boatModel, boatDetails, restor
 
                         <div className="border-t border-slate-100 pt-4">
                             <Button
-                                type="button"
-                                variant="outline"
+                                label={
+                                    isGeneratingPreviews
+                                        ? 'Capturing 6 Angles...'
+                                        : Object.keys(previews).length > 0
+                                          ? 'Refresh 6-Angle Previews'
+                                          : 'Generate 6-Angle 3D Previews'
+                                }
+                                variant="secondary"
+                                size="sm"
+                                width="100%"
+                                isLoading={isGeneratingPreviews}
+                                icon={<Camera className="text-marine-teal size-4" />}
                                 onClick={handleGenerateAllPreviews}
-                                disabled={isGeneratingPreviews}
-                                className="w-full gap-2 text-xs font-semibold"
-                            >
-                                <Camera className="text-marine-teal size-4" />
-                                {isGeneratingPreviews
-                                    ? 'Capturing 6 Angles...'
-                                    : Object.keys(previews).length > 0
-                                      ? 'Refresh 6-Angle Previews'
-                                      : 'Generate 6-Angle 3D Previews'}
-                            </Button>
+                            />
                             {previewError && <p className="mt-2 text-xs text-rose-600">{previewError}</p>}
                         </div>
                     </div>
@@ -715,92 +712,76 @@ export default function CustomizationReviewPage({ boatModel, boatDetails, restor
 
                     <form onSubmit={handleSubmitRequest} className="space-y-5">
                         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="customer-full-name">
-                                    Full Name <span className="text-rose-600">*</span>
-                                </Label>
-                                <Input
-                                    id="customer-full-name"
-                                    type="text"
-                                    required
-                                    value={fullName}
-                                    onChange={(e) => setFullName(e.target.value)}
-                                    placeholder="e.g. Kamal Perera"
-                                    aria-invalid={Boolean(fieldErrors['customer.full_name'])}
-                                />
-                                {fieldErrors['customer.full_name'] && <p className="text-xs text-rose-600">{fieldErrors['customer.full_name']}</p>}
-                            </div>
+                            <TextInput
+                                label="Full Name"
+                                isRequired
+                                value={fullName}
+                                onChange={setFullName}
+                                placeholder="e.g. Kamal Perera"
+                                status={
+                                    fieldErrors['customer.full_name']
+                                        ? { type: 'error', message: fieldErrors['customer.full_name'] }
+                                        : undefined
+                                }
+                                width="100%"
+                            />
 
-                            <div className="space-y-1.5">
-                                <Label htmlFor="customer-phone">
-                                    Phone Number <span className="text-rose-600">*</span>
-                                </Label>
-                                <Input
-                                    id="customer-phone"
-                                    type="tel"
-                                    required
-                                    value={phoneNumber}
-                                    onChange={(e) => setPhoneNumber(e.target.value)}
-                                    placeholder="e.g. +94 77 123 4567"
-                                    aria-invalid={Boolean(fieldErrors['customer.phone_number'])}
-                                />
-                                {fieldErrors['customer.phone_number'] && (
-                                    <p className="text-xs text-rose-600">{fieldErrors['customer.phone_number']}</p>
-                                )}
-                            </div>
+                            <TextInput
+                                label="Phone Number"
+                                type="tel"
+                                isRequired
+                                value={phoneNumber}
+                                onChange={setPhoneNumber}
+                                placeholder="e.g. +94 77 123 4567"
+                                status={
+                                    fieldErrors['customer.phone_number']
+                                        ? { type: 'error', message: fieldErrors['customer.phone_number'] }
+                                        : undefined
+                                }
+                                width="100%"
+                            />
 
-                            <div className="space-y-1.5">
-                                <Label htmlFor="customer-email">Email Address (Optional)</Label>
-                                <Input
-                                    id="customer-email"
-                                    type="email"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    placeholder="e.g. name@example.com"
-                                    aria-invalid={Boolean(fieldErrors['customer.email'])}
-                                />
-                                {fieldErrors['customer.email'] && <p className="text-xs text-rose-600">{fieldErrors['customer.email']}</p>}
-                            </div>
+                            <TextInput
+                                label="Email Address"
+                                type="email"
+                                isOptional
+                                value={email}
+                                onChange={setEmail}
+                                placeholder="e.g. name@example.com"
+                                status={
+                                    fieldErrors['customer.email'] ? { type: 'error', message: fieldErrors['customer.email'] } : undefined
+                                }
+                                width="100%"
+                            />
 
-                            <div className="space-y-1.5">
-                                <Label htmlFor="customer-address">Address / Harbor Location (Optional)</Label>
-                                <Input
-                                    id="customer-address"
-                                    type="text"
-                                    value={address}
-                                    onChange={(e) => setAddress(e.target.value)}
-                                    placeholder="e.g. Negombo / Chilaw / Galle"
-                                />
-                            </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="additional-requirements">Additional Requirements / Notes (Optional)</Label>
-                            <textarea
-                                id="additional-requirements"
-                                rows={3}
-                                maxLength={2000}
-                                value={additionalRequirements}
-                                onChange={(e) => setAdditionalRequirements(e.target.value)}
-                                placeholder="Any special seating, fish-hold, engine transom, or hull stripe requests..."
-                                className="focus:border-marine-teal focus:ring-marine-teal/20 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs focus:ring-2 focus:outline-none"
+                            <TextInput
+                                label="Address / Harbor Location"
+                                isOptional
+                                value={address}
+                                onChange={setAddress}
+                                placeholder="e.g. Negombo / Chilaw / Galle"
+                                width="100%"
                             />
                         </div>
 
-                        <div className="space-y-1.5">
-                            <div className="bg-marine-surface flex items-start gap-2.5 rounded-xl border border-slate-200 p-3.5">
-                                <Checkbox
-                                    id="confirm-customization"
-                                    checked={confirmed}
-                                    onCheckedChange={(checked) => setConfirmed(checked === true)}
-                                    className="mt-0.5"
-                                />
-                                <Label htmlFor="confirm-customization" className="cursor-pointer text-xs leading-relaxed font-medium text-slate-700">
-                                    I confirm that the selected boat model, colours, pattern, boat name, stickers, and uploaded logo details are
-                                    accurate for review by the BoatCraft administration team.
-                                </Label>
-                            </div>
-                            {fieldErrors.confirmed && <p className="text-xs text-rose-600">{fieldErrors.confirmed}</p>}
+                        <TextArea
+                            label="Additional Requirements / Notes"
+                            isOptional
+                            rows={3}
+                            maxLength={2000}
+                            value={additionalRequirements}
+                            onChange={setAdditionalRequirements}
+                            placeholder="Any special seating, fish-hold, engine transom, or hull stripe requests..."
+                            width="100%"
+                        />
+
+                        <div className="bg-marine-surface rounded-xl border border-slate-200 p-3.5">
+                            <CheckboxInput
+                                label="I confirm that the selected boat model, colours, pattern, boat name, stickers, and uploaded logo details are accurate for review by the BoatCraft administration team."
+                                value={confirmed}
+                                onChange={setConfirmed}
+                                status={fieldErrors.confirmed ? { type: 'error', message: fieldErrors.confirmed } : undefined}
+                            />
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
@@ -813,13 +794,13 @@ export default function CustomizationReviewPage({ boatModel, boatDetails, restor
                             </Link>
 
                             <Button
+                                label={isSubmitting ? 'Submitting Request...' : 'Submit Customization Request'}
                                 type="submit"
-                                disabled={isSubmitting}
-                                className="bg-marine-accent gap-2 px-6 py-3 text-sm font-semibold text-slate-950 shadow-md hover:bg-amber-400"
-                            >
-                                {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-                                {isSubmitting ? 'Submitting Request...' : 'Submit Customization Request'}
-                            </Button>
+                                variant="primary"
+                                size="lg"
+                                isLoading={isSubmitting}
+                                icon={<Send className="size-4" />}
+                            />
                         </div>
                     </form>
                 </section>

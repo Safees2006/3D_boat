@@ -4,9 +4,13 @@ import { EmptyState } from '@/components/admin/EmptyState';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { RightDrawer } from '@/components/admin/RightDrawer';
 import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { Selector } from '@astryxdesign/core/Selector';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import AdminLayout from '@/layouts/admin-layout';
 import { AdminBoatPartAssetOption, AdminBoatPartRow, AdminBoatPartSelectedAsset, PaginatedPayload } from '@/types/admin';
 import { Head, router } from '@inertiajs/react';
@@ -210,48 +214,40 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                     actions={
                         selectedAsset && (
                             <div className="flex flex-wrap items-center gap-2">
-                                <Button type="button" variant="outline" size="sm" onClick={handleAutoDetect}>
-                                    <Sparkles className="mr-1.5 h-3.5 w-3.5 text-[#0891B2]" />
-                                    Auto-Detect Prototype Groups
-                                </Button>
                                 <Button
-                                    type="button"
+                                    label="Auto-Detect Prototype Groups"
                                     size="sm"
+                                    variant="secondary"
+                                    icon={<Sparkles className="h-3.5 w-3.5 text-[#0891B2]" />}
+                                    onClick={handleAutoDetect}
+                                />
+                                <Button
+                                    label="Add Part Mapping"
+                                    size="sm"
+                                    variant="primary"
+                                    icon={<Plus className="h-3.5 w-3.5" />}
                                     onClick={openCreateDrawer}
-                                    className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]"
-                                >
-                                    <Plus className="mr-1.5 h-3.5 w-3.5" />
-                                    Add Part Mapping
-                                </Button>
+                                />
                             </div>
                         )
                     }
                 />
 
                 {/* Asset Version Selector */}
-                <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-end dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex-1 space-y-1">
-                        <Label htmlFor="cp-asset" className="text-xs text-slate-600 dark:text-slate-300">
-                            Target 3D Boat Asset Version
-                        </Label>
-                        <select
-                            id="cp-asset"
-                            value={filters.boat_model_asset_id}
-                            onChange={(e) => switchAsset(e.target.value)}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            {assetOptions.length === 0 ? (
-                                <option value="">No 3D assets uploaded yet</option>
-                            ) : (
-                                assetOptions.map((opt) => (
-                                    <option key={opt.id} value={String(opt.id)}>
-                                        {opt.boatModelName} ({opt.boatModelNumber}) — v{opt.assetVersion} {opt.isActive ? '[Active]' : ''}
-                                    </option>
-                                ))
-                            )}
-                        </select>
-                    </div>
-                </div>
+                <Card padding={4} elevation="low">
+                    <Selector
+                        label="Target 3D Boat Asset Version"
+                        hasSearch
+                        value={filters.boat_model_asset_id || ''}
+                        placeholder="No 3D assets uploaded yet"
+                        onChange={(val) => switchAsset(val ?? '')}
+                        options={assetOptions.map((opt) => ({
+                            value: String(opt.id),
+                            label: `${opt.boatModelName} (${opt.boatModelNumber}) — v${opt.assetVersion}${opt.isActive ? ' [Active]' : ''}`,
+                        }))}
+                        width="100%"
+                    />
+                </Card>
 
                 {selectedAsset ? (
                     <div className="grid gap-6 lg:grid-cols-12">
@@ -309,9 +305,9 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                                             title="Test colour on 3D boat before saving"
                                         />
                                         <Button
-                                            type="button"
+                                            label="Reset Preview"
                                             size="sm"
-                                            variant="outline"
+                                            variant="secondary"
                                             onClick={() =>
                                                 setTestColors((prev) => {
                                                     const next = { ...prev };
@@ -319,16 +315,14 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                                                     return next;
                                                 })
                                             }
-                                        >
-                                            Reset Preview
-                                        </Button>
+                                        />
                                     </div>
                                 </div>
                             )}
                         </div>
 
                         {/* Mapped Parts List */}
-                        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs lg:col-span-6 dark:border-slate-800 dark:bg-slate-900">
+                        <Card padding={0} elevation="low">
                             {parts.data.length === 0 ? (
                                 <EmptyState
                                     icon={Layers}
@@ -336,14 +330,12 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                                     description="Use Auto-Detect Prototype Groups or Add Part Mapping to link GLB meshes to customization groups."
                                     action={
                                         <Button
-                                            type="button"
+                                            label="Auto-Detect Prototype Groups"
                                             size="sm"
+                                            variant="primary"
+                                            icon={<Sparkles className="h-3.5 w-3.5" />}
                                             onClick={handleAutoDetect}
-                                            className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]"
-                                        >
-                                            <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                                            Auto-Detect Prototype Groups
-                                        </Button>
+                                        />
                                     }
                                 />
                             ) : (
@@ -371,14 +363,8 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                                                                 <p className="text-sm font-semibold text-slate-900 dark:text-white">
                                                                     {part.displayName}
                                                                 </p>
-                                                                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                                                    {part.partKey}
-                                                                </span>
-                                                                {!part.isActive && (
-                                                                    <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                                                        Inactive
-                                                                    </span>
-                                                                )}
+                                                                <Badge variant="neutral" label={part.partKey} />
+                                                                {!part.isActive && <Badge variant="neutral" label="Inactive" />}
                                                             </div>
                                                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                                                                 Meshes: <span className="font-mono">{part.meshNames.join(', ')}</span>
@@ -388,18 +374,21 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
 
                                                     <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                                                         <Button
-                                                            type="button"
+                                                            label="Edit Part"
+                                                            tooltip="Edit Part"
                                                             size="sm"
-                                                            variant="outline"
+                                                            variant="secondary"
+                                                            isIconOnly
+                                                            icon={<Pencil className="h-3.5 w-3.5" />}
                                                             onClick={() => openEditDrawer(part)}
-                                                            className="h-7 px-2"
-                                                        >
-                                                            <Pencil className="h-3.5 w-3.5" />
-                                                        </Button>
+                                                        />
                                                         <Button
-                                                            type="button"
+                                                            label={part.isActive ? 'Deactivate Part' : 'Activate Part'}
+                                                            tooltip={part.isActive ? 'Deactivate Part' : 'Activate Part'}
                                                             size="sm"
-                                                            variant="outline"
+                                                            variant="secondary"
+                                                            isIconOnly
+                                                            icon={<Power className="h-3.5 w-3.5" />}
                                                             onClick={() =>
                                                                 router.patch(
                                                                     `/admin/customizable-parts/${part.id}/status`,
@@ -407,19 +396,16 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                                                                     { preserveScroll: true },
                                                                 )
                                                             }
-                                                            className="h-7 px-2"
-                                                        >
-                                                            <Power className="h-3.5 w-3.5" />
-                                                        </Button>
+                                                        />
                                                         <Button
-                                                            type="button"
+                                                            label="Delete Part"
+                                                            tooltip="Delete Part"
                                                             size="sm"
-                                                            variant="outline"
+                                                            variant="destructive"
+                                                            isIconOnly
+                                                            icon={<Trash2 className="h-3.5 w-3.5" />}
                                                             onClick={() => setDeletingPart(part)}
-                                                            className="h-7 px-2 text-rose-600 dark:text-rose-400"
-                                                        >
-                                                            <Trash2 className="h-3.5 w-3.5" />
-                                                        </Button>
+                                                        />
                                                     </div>
                                                 </div>
                                             </div>
@@ -435,7 +421,7 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                                 to={parts.to}
                                 links={parts.links}
                             />
-                        </div>
+                        </Card>
                     </div>
                 ) : (
                     <EmptyState
@@ -455,34 +441,32 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
             >
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="part-key">Part Identifier *</Label>
-                            <Input
-                                id="part-key"
-                                value={form.part_key}
-                                onChange={(e) => setForm((p) => ({ ...p, part_key: e.target.value }))}
-                                placeholder="e.g. Hull_Main"
-                                required
-                            />
-                            <InputError message={errors.part_key} />
-                        </div>
+                        <TextInput
+                            label="Part Identifier"
+                            isRequired
+                            value={form.part_key}
+                            onChange={(value) => setForm((p) => ({ ...p, part_key: value }))}
+                            placeholder="e.g. Hull_Main"
+                            status={errors.part_key ? { type: 'error', message: errors.part_key } : undefined}
+                            width="100%"
+                        />
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="part-name">Display Name *</Label>
-                            <Input
-                                id="part-name"
-                                value={form.display_name}
-                                onChange={(e) => setForm((p) => ({ ...p, display_name: e.target.value }))}
-                                placeholder="e.g. Main Body Hull"
-                                required
-                            />
-                            <InputError message={errors.display_name} />
-                        </div>
+                        <TextInput
+                            label="Display Name"
+                            isRequired
+                            value={form.display_name}
+                            onChange={(value) => setForm((p) => ({ ...p, display_name: value }))}
+                            placeholder="e.g. Main Body Hull"
+                            status={errors.display_name ? { type: 'error', message: errors.display_name } : undefined}
+                            width="100%"
+                        />
                     </div>
 
                     {/* Mesh Multi-Selector */}
                     <div className="space-y-1.5">
-                        <Label>Associated GLB Meshes ({form.mesh_names.length} selected) *</Label>
+                        <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                            Associated GLB Meshes ({form.mesh_names.length} selected) *
+                        </span>
                         <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2.5 dark:border-slate-800">
                             {selectedAsset?.detectedMeshes.map((mesh) => {
                                 const checked = form.mesh_names.includes(mesh.name);
@@ -507,70 +491,69 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
 
                     <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
-                            <Label htmlFor="part-color">Default Colour (HEX) *</Label>
+                            <span className="block text-xs font-medium text-slate-700 dark:text-slate-200">Default Colour (HEX) *</span>
                             <div className="flex items-center gap-2">
                                 <input
                                     type="color"
                                     value={form.default_color}
                                     onChange={(e) => setForm((p) => ({ ...p, default_color: e.target.value.toUpperCase() }))}
+                                    aria-label="Default colour picker"
                                     className="h-9 w-11 cursor-pointer rounded border border-slate-200"
                                 />
-                                <Input
-                                    id="part-color"
-                                    value={form.default_color}
-                                    onChange={(e) => setForm((p) => ({ ...p, default_color: e.target.value }))}
-                                    className="font-mono"
-                                />
+                                <div className="min-w-0 flex-1">
+                                    <TextInput
+                                        label="Default colour HEX"
+                                        isLabelHidden
+                                        size="sm"
+                                        value={form.default_color}
+                                        onChange={(val) => setForm((p) => ({ ...p, default_color: val }))}
+                                        status={errors.default_color ? { type: 'error', message: errors.default_color } : undefined}
+                                        width="100%"
+                                    />
+                                </div>
                             </div>
-                            <InputError message={errors.default_color} />
                         </div>
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="part-order">Display Order</Label>
-                            <Input
-                                id="part-order"
-                                type="number"
-                                min={0}
-                                value={form.sort_order}
-                                onChange={(e) => setForm((p) => ({ ...p, sort_order: Number(e.target.value) || 0 }))}
-                            />
-                        </div>
+                        <NumberInput
+                            label="Display Order"
+                            size="sm"
+                            min={0}
+                            isIntegerOnly
+                            value={form.sort_order}
+                            onChange={(val) => setForm((p) => ({ ...p, sort_order: val }))}
+                            width="100%"
+                        />
                     </div>
 
-                    <div className="space-y-2 rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800">
-                        <label className="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                checked={form.is_customizable}
-                                onChange={(e) => setForm((p) => ({ ...p, is_customizable: e.target.checked }))}
-                            />
-                            Customizable by customers
-                        </label>
-                        <label className="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                checked={form.allow_custom_hex}
-                                onChange={(e) => setForm((p) => ({ ...p, allow_custom_hex: e.target.checked }))}
-                            />
-                            Allow custom HEX picker
-                        </label>
-                        <label className="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                checked={form.is_active}
-                                onChange={(e) => setForm((p) => ({ ...p, is_active: e.target.checked }))}
-                            />
-                            Active on this 3D asset version
-                        </label>
+                    <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                        <CheckboxInput
+                            label="Customizable by customers"
+                            size="sm"
+                            value={form.is_customizable}
+                            onChange={(checked) => setForm((p) => ({ ...p, is_customizable: checked }))}
+                        />
+                        <CheckboxInput
+                            label="Allow custom HEX picker"
+                            size="sm"
+                            value={form.allow_custom_hex}
+                            onChange={(checked) => setForm((p) => ({ ...p, allow_custom_hex: checked }))}
+                        />
+                        <CheckboxInput
+                            label="Active on this 3D asset version"
+                            size="sm"
+                            value={form.is_active}
+                            onChange={(checked) => setForm((p) => ({ ...p, is_active: checked }))}
+                        />
                     </div>
 
                     <div className="flex justify-end gap-2 pt-2">
-                        <Button type="button" variant="outline" onClick={() => setDrawerOpen(false)}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={submitting} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            {editingPart ? 'Save Part Mapping' : 'Create Part Mapping'}
-                        </Button>
+                        <Button label="Cancel" variant="secondary" onClick={() => setDrawerOpen(false)} />
+                        <Button
+                            label={editingPart ? 'Save Part Mapping' : 'Create Part Mapping'}
+                            type="submit"
+                            variant="primary"
+                            isLoading={submitting}
+                        />
                     </div>
                 </form>
             </RightDrawer>

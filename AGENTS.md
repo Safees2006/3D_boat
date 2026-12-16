@@ -11,6 +11,7 @@ Before starting any task, read only the relevant documentation in `docs/` rather
 - [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md) — Chronological history of completed phases and decisions
 - [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) — REST API v1 contract, envelopes, auth, and endpoints
 - [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) — Current migrations and planned domain schema
+- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Meta Astryx integration, `boatcraftTheme` tokens, CSS layers, and theme mode rules
 - [docs/3D_MODEL_GUIDELINES.md](docs/3D_MODEL_GUIDELINES.md) — Blender/GLB naming, PBR, scale, and storage rules
 - [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) — Incremental phase plan
 
@@ -19,7 +20,8 @@ Before starting any task, read only the relevant documentation in `docs/` rather
 ## 2. Verified Technology Stack
 
 - **Backend**: PHP 8.2+, Laravel 12 (`laravel/framework: ^12.0`), Laravel Sanctum 4 (`laravel/sanctum: ^4.0`), Dompdf (`barryvdh/laravel-dompdf: ^3.1`)
-- **Frontend**: Inertia.js v2 (`@inertiajs/react`, `inertiajs/inertia-laravel`), React 19, TypeScript 5.7, Tailwind CSS v4 (`@tailwindcss/vite`), Radix UI / shadcn primitives, Ziggy
+- **Frontend**: Inertia.js v2 (`@inertiajs/react`, `inertiajs/inertia-laravel`), React 19, TypeScript 5.7, Tailwind CSS v4 (`@tailwindcss/vite`), **Meta Astryx Design System** (`@astryxdesign/core ^0.7.26`, `@astryxdesign/theme-neutral`, `@stylexjs/stylex`, `@astryxdesign/cli`), Radix UI / starter primitives (`components/ui/*` retained for starter `auth`/`settings`), Ziggy
+- **Design System & Theme (`docs/DESIGN_SYSTEM.md`)**: CLI-managed neutral theme module ([astryx-themes.ts](astryx-themes.ts) via `npx astryx theme add neutral`) + precompiled custom `boatcraftTheme` (`resources/js/themes/boatcraft/boatcraft.source.ts`) built via `npx astryx theme build`, CSS `@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;` ordering in `resources/css/app.css`, root `<Theme theme={themes[defaultThemeSlug]}>` + `<Theme theme={boatcraftTheme} mode={appearance}>` synchronized with `useAppearance()`, SSR wrapping in `resources/js/ssr.jsx`, and nested `mode="light"` `<Theme>` on `CustomerLayout`.
 - **Database**: MySQL (`boatcraft` in `.env`), SQLite `:memory:` for Pest tests (`phpunit.xml`)
 - **Testing & Quality**: Pest v3.8 (`pestphp/pest-plugin-laravel`), Laravel Pint, ESLint, Prettier
 - **3D Configurator**: Three.js (`^0.187.0`), React Three Fiber (`^9.8.2`), React Three Drei (`^10.7.9`), `@types/three` (`^0.187.0`)
@@ -60,3 +62,37 @@ Every REST API module added in future phases must include:
   - `npm run build`
   - `npm run lint`
   - `npx tsc --noEmit` (note any pre-existing starter issues separately)
+
+<!-- ASTRYX:START -->
+Astryx v0.7.26 · 179 components
+CLI: run every command as `npx astryx <cmd>` (shown below as `astryx ...`).
+
+SETUP (once, in app entry e.g. main.tsx) — without these, components render unstyled:
+  import "@astryxdesign/core/reset.css";
+  import "@astryxdesign/core/astryx.css";
+
+WORKFLOW — start every page from a template, never from scratch:
+1. `astryx build "<idea>"` — names the template to scaffold from and the parts it lacks.
+2. `astryx template <name> <path>` — scaffold it; keep its frame, gap and padding; replace the content.
+3. `astryx component <Name>` to read props before using one; `astryx template <Block>` prints a block example to read for a part it lacks. Astryx names differ from other libraries: buttons, badges, tokens and tabs take their text in `label` (Text, Heading and Link take children), booleans start with `is` or `has` (`isOpen`, `isDisabled`), and every input takes `value` and `onChange`.
+Changing an existing page? Keep it: skip step 2 and add components inside its sections; read a block example when it helps.
+Before you deliver a build, run `astryx doctor --built <dir>`; don't deliver it if it fails.
+When asked to share a page as one file, run `astryx experimental export <page.tsx>`: the file opens anywhere and its controls work; `--reverse` gets the source back.
+
+RULES:
+- No <div> — components handle all layout and spacing.
+- Read `astryx docs layout` before changing a template's frame.
+- Dense data = rows (Table, List/Item), not Card-wrapped lists. Badge = counts only.
+- Style with component props first, then Tailwind utilities backed by tokens. No raw hex/px.
+- Palettes and custom colors go through the theme, never :root overrides; so does a denser or roomier app, never gap and padding changes page by page. A change to one kind of part (the sidebar, its selected item, the gaps in a form) is a theme change too, not props on one page. Run `astryx theme add <slug>` to import; in code, extend an imported theme to customize it; `theme eject <slug>` only forks source. See `astryx docs theme`.
+- SELF-CHECK: re-read the file; replace any style={{…}}, raw <div>/<span>, imported .css/@apply, or hardcoded/arbitrary value (bg-[#fff], p-[13px]) with the component or a token-backed utility.
+
+`astryx help` lists every command. Key ones beyond the workflow:
+  search "<query>"   find any component / hook / doc / template
+  discover <words>   integrations you could add
+  docs <topic>       getting-started, principles, tokens, theme … (`astryx docs` lists all)
+  docs cli           commands and API reference
+  docs authoring     build an integration package, and every field it holds
+  upgrade --from <old version> --apply   run after a dependency bump
+To remove this block, run `astryx init --remove-agents`, which removes it from the agent files at the project root and in the folder you run it in; from any other file it leaves, delete everything from ASTRYX:START to ASTRYX:END.
+<!-- ASTRYX:END -->

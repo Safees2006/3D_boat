@@ -4,9 +4,15 @@ import { EmptyState } from '@/components/admin/EmptyState';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { RightDrawer } from '@/components/admin/RightDrawer';
 import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { Selector } from '@astryxdesign/core/Selector';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import AdminLayout from '@/layouts/admin-layout';
 import { AdminBoatCategoryRow, PaginatedPayload } from '@/types/admin';
 import { Head, router } from '@inertiajs/react';
@@ -254,77 +260,69 @@ export default function AdminBoatCategoriesIndex({ categories, filters }: AdminB
                     title="Boat Categories"
                     description="Organize Sri Lankan FRP fishing vessel classes, display ordering, imagery, and catalogue visibility."
                     actions={
-                        <Button type="button" onClick={openCreateDrawer} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            <Plus className="mr-1.5 h-4 w-4" />
-                            Add New Category
-                        </Button>
+                        <Button
+                            label="Add New Category"
+                            variant="primary"
+                            icon={<Plus className="h-4 w-4" />}
+                            onClick={openCreateDrawer}
+                        />
                     }
                 />
 
                 {/* Search & Filters */}
-                <form
-                    onSubmit={handleFilterSubmit}
-                    className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-end dark:border-slate-800 dark:bg-slate-900"
-                >
-                    <div className="flex-1 space-y-1">
-                        <Label htmlFor="cat-search" className="text-xs text-slate-600 dark:text-slate-300">
-                            Search Categories (Name, Slug, Description)
-                        </Label>
-                        <div className="relative">
-                            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <Input
-                                id="cat-search"
+                <Card padding={4} elevation="low">
+                    <form onSubmit={handleFilterSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                        <div className="flex-1">
+                            <TextInput
+                                label="Search Categories (Name, Slug, Description)"
+                                startIcon={<Search className="h-4 w-4" />}
+                                hasClear
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={setSearch}
                                 placeholder="e.g. Multiday Trawler, Outrigger, Coastal..."
-                                className="pl-9 dark:border-slate-700 dark:bg-slate-950"
+                                width="100%"
                             />
                         </div>
-                    </div>
 
-                    <div className="w-full space-y-1 sm:w-44">
-                        <Label htmlFor="cat-status" className="text-xs text-slate-600 dark:text-slate-300">
-                            Status
-                        </Label>
-                        <select
-                            id="cat-status"
-                            value={status}
-                            onChange={(e) => {
-                                setStatus(e.target.value);
-                                runQuery({ status: e.target.value });
-                            }}
-                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        >
-                            <option value="">All Categories</option>
-                            <option value="active">Active Only</option>
-                            <option value="inactive">Inactive Only</option>
-                        </select>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        <Button type="submit" size="sm" className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            Apply
-                        </Button>
-                        {(search || status) && (
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                    setSearch('');
-                                    setStatus('');
-                                    router.get('/admin/boat-categories');
+                        <div className="w-full sm:w-44">
+                            <Selector
+                                label="Status"
+                                value={status || '__all__'}
+                                onChange={(val) => {
+                                    const next = !val || val === '__all__' ? '' : val;
+                                    setStatus(next);
+                                    runQuery({ status: next });
                                 }}
-                            >
-                                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                                Clear
-                            </Button>
-                        )}
-                    </div>
-                </form>
+                                options={[
+                                    { value: '__all__', label: 'All Categories' },
+                                    { value: 'active', label: 'Active Only' },
+                                    { value: 'inactive', label: 'Inactive Only' },
+                                ]}
+                                width="100%"
+                            />
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                            <Button label="Apply" type="submit" size="sm" variant="primary" />
+                            {(search || status) && (
+                                <Button
+                                    label="Clear"
+                                    size="sm"
+                                    variant="secondary"
+                                    icon={<RotateCcw className="h-3.5 w-3.5" />}
+                                    onClick={() => {
+                                        setSearch('');
+                                        setStatus('');
+                                        router.get('/admin/boat-categories');
+                                    }}
+                                />
+                            )}
+                        </div>
+                    </form>
+                </Card>
 
                 {/* Table */}
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <Card padding={0} elevation="low">
                     {categories.data.length === 0 ? (
                         <EmptyState
                             icon={FolderOpen}
@@ -332,14 +330,12 @@ export default function AdminBoatCategoriesIndex({ categories, filters }: AdminB
                             description="Create a boat category or adjust your active search and status filters."
                             action={
                                 <Button
-                                    type="button"
+                                    label="Add New Category"
                                     size="sm"
+                                    variant="primary"
+                                    icon={<Plus className="h-3.5 w-3.5" />}
                                     onClick={openCreateDrawer}
-                                    className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]"
-                                >
-                                    <Plus className="mr-1.5 h-3.5 w-3.5" />
-                                    Add New Category
-                                </Button>
+                                />
                             }
                         />
                     ) : (
@@ -413,65 +409,58 @@ export default function AdminBoatCategoriesIndex({ categories, filters }: AdminB
                                                 {cat.sortOrder}
                                             </td>
                                             <td className="px-4 py-3">
-                                                <span
-                                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                                                        cat.isActive
-                                                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                                                            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                                                    }`}
-                                                >
-                                                    {cat.isActive ? 'Active' : 'Inactive'}
-                                                </span>
+                                                <Badge
+                                                    variant={cat.isActive ? 'success' : 'neutral'}
+                                                    icon={
+                                                        <StatusDot
+                                                            variant={cat.isActive ? 'success' : 'neutral'}
+                                                            label={cat.isActive ? 'Active' : 'Inactive'}
+                                                        />
+                                                    }
+                                                    label={cat.isActive ? 'Active' : 'Inactive'}
+                                                />
                                             </td>
                                             <td className="px-4 py-3">
                                                 <div className="flex items-center justify-end gap-1.5">
                                                     <Button
-                                                        type="button"
+                                                        label="View Category"
+                                                        tooltip="View Category"
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="secondary"
+                                                        isIconOnly
+                                                        icon={<Eye className="h-3.5 w-3.5" />}
                                                         onClick={() => setViewingCategory(cat)}
-                                                        title="View Category"
-                                                        className="h-8 px-2"
-                                                    >
-                                                        <Eye className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                     <Button
-                                                        type="button"
+                                                        label="Edit Category"
+                                                        tooltip="Edit Category"
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="secondary"
+                                                        isIconOnly
+                                                        icon={<Pencil className="h-3.5 w-3.5" />}
                                                         onClick={() => openEditDrawer(cat)}
-                                                        title="Edit Category"
-                                                        className="h-8 px-2"
-                                                    >
-                                                        <Pencil className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                     <Button
-                                                        type="button"
+                                                        label={cat.isActive ? 'Deactivate Category' : 'Activate Category'}
+                                                        tooltip={cat.isActive ? 'Deactivate Category' : 'Activate Category'}
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="secondary"
+                                                        isIconOnly
+                                                        icon={<Power className="h-3.5 w-3.5" />}
                                                         onClick={() => handleToggleStatus(cat)}
-                                                        title={cat.isActive ? 'Deactivate Category' : 'Activate Category'}
-                                                        className={`h-8 px-2 ${
-                                                            cat.isActive
-                                                                ? 'text-amber-600 hover:text-amber-700 dark:text-amber-400'
-                                                                : 'text-emerald-600 hover:text-emerald-700 dark:text-emerald-400'
-                                                        }`}
-                                                    >
-                                                        <Power className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                     <Button
-                                                        type="button"
+                                                        label="Delete Category"
+                                                        tooltip="Delete Category"
                                                         size="sm"
-                                                        variant="outline"
+                                                        variant="destructive"
+                                                        isIconOnly
+                                                        icon={<Trash2 className="h-3.5 w-3.5" />}
                                                         onClick={() => {
                                                             setDeleteError(null);
                                                             setDeletingCategory(cat);
                                                         }}
-                                                        title="Delete Category"
-                                                        className="h-8 px-2 text-rose-600 hover:border-rose-300 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
-                                                    >
-                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    />
                                                 </div>
                                             </td>
                                         </tr>
@@ -489,7 +478,7 @@ export default function AdminBoatCategoriesIndex({ categories, filters }: AdminB
                         to={categories.to}
                         links={categories.links}
                     />
-                </div>
+                </Card>
             </div>
 
             {/* Create / Edit Right-Side Drawer */}
@@ -501,22 +490,24 @@ export default function AdminBoatCategoriesIndex({ categories, filters }: AdminB
             >
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="space-y-1.5">
-                        <Label htmlFor="cat-form-name">Category Name *</Label>
-                        <Input
-                            id="cat-form-name"
+                        <TextInput
+                            label="Category Name"
+                            isRequired
                             value={data.name}
-                            onChange={(e) => setData('name', e.target.value)}
+                            onChange={(value) => setData('name', value)}
                             placeholder="e.g. Single-Day Coastal Boats"
-                            required
+                            status={errors.name ? { type: 'error', message: errors.name } : undefined}
+                            width="100%"
                         />
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
                             Auto-generated slug preview: <span className="font-mono text-[#126B9A] dark:text-sky-400">/{previewSlug(data.name)}</span>
                         </p>
-                        <InputError message={errors.name} />
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label htmlFor="cat-form-image">Category Image (PNG, JPEG, WebP — max 5 MB)</Label>
+                        <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                            Category Image (PNG, JPEG, WebP — max 5 MB)
+                        </span>
                         {previewUrl ? (
                             <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
                                 <img src={previewUrl} alt="Category preview" className="h-40 w-full object-cover" />
@@ -549,53 +540,45 @@ export default function AdminBoatCategoriesIndex({ categories, filters }: AdminB
                         <InputError message={errors.image} />
                     </div>
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="cat-form-desc">Description</Label>
-                        <textarea
-                            id="cat-form-desc"
-                            rows={3}
-                            value={data.description}
-                            onChange={(e) => setData('description', e.target.value)}
-                            placeholder="Brief description of this boat class and fishing application..."
-                            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0891B2] focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                        />
-                        <InputError message={errors.description} />
-                    </div>
+                    <TextArea
+                        label="Description"
+                        rows={3}
+                        value={data.description}
+                        onChange={(value) => setData('description', value)}
+                        placeholder="Brief description of this boat class and fishing application..."
+                        status={errors.description ? { type: 'error', message: errors.description } : undefined}
+                        width="100%"
+                    />
 
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="cat-form-order">Display Order</Label>
-                            <Input
-                                id="cat-form-order"
-                                type="number"
-                                min={0}
-                                max={9999}
-                                value={data.sort_order}
-                                onChange={(e) => setData('sort_order', Number(e.target.value) || 0)}
-                            />
-                            <InputError message={errors.sort_order} />
-                        </div>
+                        <NumberInput
+                            label="Display Order"
+                            min={0}
+                            max={9999}
+                            isIntegerOnly
+                            value={data.sort_order}
+                            onChange={(val) => setData('sort_order', val)}
+                            status={errors.sort_order ? { type: 'error', message: errors.sort_order } : undefined}
+                            width="100%"
+                        />
 
                         <div className="flex items-end pb-2">
-                            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-                                <input
-                                    type="checkbox"
-                                    checked={data.is_active}
-                                    onChange={(e) => setData('is_active', e.target.checked)}
-                                    className="rounded border-slate-300 text-[#092D40] focus:ring-[#0891B2]"
-                                />
-                                Active in catalogue
-                            </label>
+                            <CheckboxInput
+                                label="Active in catalogue"
+                                value={data.is_active}
+                                onChange={(checked) => setData('is_active', checked)}
+                            />
                         </div>
                     </div>
 
                     <div className="flex justify-end gap-2 pt-3">
-                        <Button type="button" variant="outline" onClick={() => setDrawerOpen(false)}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={processing} className="bg-[#092D40] text-white hover:bg-[#126B9A] dark:bg-[#0891B2]">
-                            {editingCategory ? 'Save Changes' : 'Create Category'}
-                        </Button>
+                        <Button label="Cancel" variant="secondary" onClick={() => setDrawerOpen(false)} />
+                        <Button
+                            label={editingCategory ? 'Save Changes' : 'Create Category'}
+                            type="submit"
+                            variant="primary"
+                            isLoading={processing}
+                        />
                     </div>
                 </form>
             </RightDrawer>

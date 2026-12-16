@@ -26,7 +26,8 @@
 | PDF Generation | barryvdh/laravel-dompdf | `^3.1.2` (`dompdf/dompdf ^3.1.6` for customization request summaries) |
 | Frontend Bridge | Inertia.js | `inertiajs/inertia-laravel ^2.0`, `@inertiajs/react ^2.0.0` |
 | UI Library | React + TypeScript | React `^19.0.0`, TypeScript `^5.7.2` |
-| Styling | Tailwind CSS | `^4.0.0` (`@tailwindcss/vite ^4.0.6`), Radix UI primitives |
+| Design System | Meta Astryx (`boatcraftTheme`) | `@astryxdesign/core ^0.7.26`, `@astryxdesign/theme-neutral ^0.7.26`, `@stylexjs/stylex`, `@astryxdesign/cli` (see `docs/DESIGN_SYSTEM.md`) |
+| Styling | Tailwind CSS | `^4.0.0` (`@tailwindcss/vite ^4.0.6`), starter `components/ui/*` primitives (`@radix-ui/*` / `@headlessui/react`) retained for auth/settings |
 | Routing Helper | Ziggy | `tightenco/ziggy ^2.4` |
 | Database | MySQL | `boatcraft` on `127.0.0.1:3306` |
 | Automated Testing | Pest PHP | `^3.8` (`pestphp/pest-plugin-laravel ^3.2`, SQLite `:memory:`) |

@@ -1,6 +1,8 @@
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
 import { CustomerLayout } from '@/layouts/customer-layout';
 import { type BoatConfigurationPayload } from '@/types/configurator';
-import { Head, Link } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { Bookmark, CheckCircle2, Download, Home, Layers, Paintbrush } from 'lucide-react';
 
 interface RequestSummaryProps {
@@ -54,9 +56,7 @@ export default function CustomizationRequestConfirmationPage({ requestSummary }:
                                 <CheckCircle2 className="size-7" />
                             </div>
                             <div className="space-y-1">
-                                <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                                    Status: {requestSummary.statusLabel}
-                                </span>
+                                <Badge variant="success" label={`Status: ${requestSummary.statusLabel}`} />
                                 <h1 className="text-marine-navy text-2xl font-bold tracking-tight sm:text-3xl">Request Submitted Successfully</h1>
                                 <p className="text-sm text-slate-600">
                                     Your boat customization request has been recorded for review by the BoatCraft administration team.
@@ -71,29 +71,26 @@ export default function CustomizationRequestConfirmationPage({ requestSummary }:
                     </div>
 
                     <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-6">
-                        <a
+                        <Button
+                            label="Download Request Summary (PDF)"
                             href={requestSummary.pdfDownloadUrl}
-                            className="bg-marine-accent inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-amber-400"
-                        >
-                            <Download className="size-4" />
-                            Download Request Summary (PDF)
-                        </a>
+                            variant="primary"
+                            icon={<Download className="size-4" />}
+                        />
 
-                        <Link
-                            href="/saved-designs"
-                            className="text-marine-navy inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold transition hover:bg-slate-50"
-                        >
-                            <Bookmark className="size-4" />
-                            Saved Designs
-                        </Link>
+                        <Button
+                            label="Saved Designs"
+                            variant="secondary"
+                            icon={<Bookmark className="size-4" />}
+                            onClick={() => router.visit('/saved-designs')}
+                        />
 
-                        <Link
-                            href="/"
-                            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                        >
-                            <Home className="size-4" />
-                            Back to Home
-                        </Link>
+                        <Button
+                            label="Back to Home"
+                            variant="secondary"
+                            icon={<Home className="size-4" />}
+                            onClick={() => router.visit('/')}
+                        />
                     </div>
                 </section>
 

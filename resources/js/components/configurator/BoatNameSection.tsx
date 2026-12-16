@@ -1,8 +1,9 @@
 import { RangeControl } from '@/components/configurator/RangeControl';
 import { SideSelectorControl } from '@/components/configurator/SideSelectorControl';
 import { SwatchColorControl } from '@/components/configurator/SwatchColorControl';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Button } from '@astryxdesign/core/Button';
+import { Selector } from '@astryxdesign/core/Selector';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { BOAT_NAME_FONT_OPTIONS, BOAT_NAME_WEIGHT_OPTIONS } from '@/config/design-patterns';
 import { type BoatNameConfig, type BoatNameFontKey, type BoatNameFontWeight } from '@/types/configurator';
 import { Type } from 'lucide-react';
@@ -31,41 +32,24 @@ export function BoatNameSection({ value, onChange }: BoatNameSectionProps) {
         <div className="space-y-4">
             {/* Boat Name Input & Quick Multilingual Samples */}
             <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor="boat-name-input" className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                        <Type className="size-3.5 text-sky-500" />
-                        Boat Name (English / தமிழ் / සිංහල)
-                    </Label>
-                    {value.text.length > 0 && (
-                        <button
-                            type="button"
-                            onClick={() => onChange((prev) => ({ ...prev, text: '' }))}
-                            className="text-[11px] font-medium text-rose-600 hover:underline dark:text-rose-400"
-                        >
-                            Clear text
-                        </button>
-                    )}
-                </div>
-
-                <Input
-                    id="boat-name-input"
-                    type="text"
-                    maxLength={32}
+                <TextInput
+                    label="Boat Name (English / தமிழ் / සිංහල)"
+                    startIcon={<Type className="size-3.5 text-sky-500" />}
+                    hasClear
                     value={value.text}
-                    onChange={(e) => {
-                        const nextText = e.target.value;
-                        onChange((prev) => ({ ...prev, text: nextText }), 'boat-name-text');
-                    }}
+                    onChange={(nextText) => onChange((prev) => ({ ...prev, text: nextText.slice(0, 32) }), 'boat-name-text')}
                     placeholder="Enter boat name (e.g. Samudra / சமுத்திரா / සමුද්‍ර)"
-                    className="text-sm"
+                    width="100%"
                 />
 
                 <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[11px] text-slate-400">Quick try:</span>
                     {MULTILINGUAL_SAMPLES.map((sample) => (
-                        <button
+                        <Button
                             key={sample.label}
-                            type="button"
+                            label={sample.label}
+                            size="sm"
+                            variant="secondary"
                             onClick={() =>
                                 onChange((prev) => ({
                                     ...prev,
@@ -73,61 +57,42 @@ export function BoatNameSection({ value, onChange }: BoatNameSectionProps) {
                                     fontFamily: sample.font,
                                 }))
                             }
-                            className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 transition hover:border-sky-400 hover:bg-sky-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-sky-500"
-                        >
-                            {sample.label}
-                        </button>
+                        />
                     ))}
                 </div>
             </div>
 
             {/* Font Family & Weight */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                <div className="space-y-1.5">
-                    <Label htmlFor="boat-name-font" className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                        Font Family
-                    </Label>
-                    <select
-                        id="boat-name-font"
-                        value={value.fontFamily}
-                        onChange={(e) =>
-                            onChange((prev) => ({
-                                ...prev,
-                                fontFamily: e.target.value as BoatNameFontKey,
-                            }))
-                        }
-                        className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-900 shadow-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                    >
-                        {BOAT_NAME_FONT_OPTIONS.map((font) => (
-                            <option key={font.key} value={font.key}>
-                                {font.label}
-                            </option>
-                        ))}
-                    </select>
-                </div>
+                <Selector
+                    label="Font Family"
+                    size="sm"
+                    value={value.fontFamily}
+                    onChange={(val) =>
+                        val &&
+                        onChange((prev) => ({
+                            ...prev,
+                            fontFamily: val as BoatNameFontKey,
+                        }))
+                    }
+                    options={BOAT_NAME_FONT_OPTIONS.map((font) => ({ value: font.key, label: font.label }))}
+                    width="100%"
+                />
 
-                <div className="space-y-1.5">
-                    <Label htmlFor="boat-name-weight" className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                        Font Weight
-                    </Label>
-                    <select
-                        id="boat-name-weight"
-                        value={value.fontWeight}
-                        onChange={(e) =>
-                            onChange((prev) => ({
-                                ...prev,
-                                fontWeight: e.target.value as BoatNameFontWeight,
-                            }))
-                        }
-                        className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-900 shadow-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                    >
-                        {BOAT_NAME_WEIGHT_OPTIONS.map((weight) => (
-                            <option key={weight.value} value={weight.value}>
-                                {weight.label}
-                            </option>
-                        ))}
-                    </select>
-                </div>
+                <Selector
+                    label="Font Weight"
+                    size="sm"
+                    value={value.fontWeight}
+                    onChange={(val) =>
+                        val &&
+                        onChange((prev) => ({
+                            ...prev,
+                            fontWeight: val as BoatNameFontWeight,
+                        }))
+                    }
+                    options={BOAT_NAME_WEIGHT_OPTIONS.map((weight) => ({ value: weight.value, label: weight.label }))}
+                    width="100%"
+                />
             </div>
 
             {/* Side Placement */}

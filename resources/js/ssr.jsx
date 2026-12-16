@@ -2,8 +2,10 @@
 import {
 createInertiaApp
 } from '@inertiajs/react';
+import { Theme } from '@astryxdesign/core/theme';
 import createServer from '@inertiajs/react/server';
 import ReactDOMServer from 'react-dom/server';
+import { boatcraftTheme } from './themes/boatcraft/boatcraft';
 
 createServer((page) =>
     createInertiaApp({
@@ -16,6 +18,10 @@ createServer((page) =>
             return pages[`./pages/${name}.tsx`];
         },
         // prettier-ignore
-        setup: ({ App, props }) => <App {...props} />,
+        setup: ({ App, props }) => (
+            <Theme theme={boatcraftTheme} mode="light">
+                <App {...props} />
+            </Theme>
+        ),
     }),
 );
