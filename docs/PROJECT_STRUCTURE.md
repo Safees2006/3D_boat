@@ -28,7 +28,11 @@ app/
 │       └── CreateAdminCommand.php     # `boatcraft:create-admin` interactive Admin initializer
 ├── Enums/
 │   ├── CustomizationAssetType.php     # custom_logo, preview_image
-│   └── CustomizationRequestStatus.php # submitted, under_review, changes_requested, approved, rejected, cancelled + state machine
+│   ├── CustomizationRequestStatus.php # submitted, under_review, changes_requested, approved, rejected, cancelled + state machine
+│   ├── DiscountType.php               # none, fixed, percentage
+│   ├── OrderStatus.php                # confirmed, awaiting_production, in_production, quality_inspection, ready_for_delivery, delivered, cancelled
+│   ├── PricingRuleCategory.php        # base_boat, body_color, interior_color, design_pattern, sticker, boat_name, custom_logo, other
+│   └── QuotationStatus.php            # draft, sent, changes_requested, accepted, declined, expired, cancelled, converted_to_order
 ├── Http/
 │   ├── Controllers/
 │   │   ├── Admin/              # Inertia controllers for Administration Dashboard
@@ -39,21 +43,26 @@ app/
 │   │   │   ├── AdminBoatModelAssetController.php          # /admin/3d-models upload, inspect & versioning
 │   │   │   ├── AdminBoatModelController.php               # /admin/boat-models CRUD, gallery & publish
 │   │   │   ├── AdminBoatPartController.php                # /admin/customizable-parts mesh/color mapping
+│   │   │   ├── AdminBoatPricingRuleController.php         # /admin/pricing-rules pricing configuration CRUD
 │   │   │   ├── AdminColorController.php                   # /admin/colours global palette CRUD
 │   │   │   ├── AdminCustomerController.php                # /admin/customers, /{id}
 │   │   │   ├── AdminCustomizationRequestController.php    # /admin/customization-requests, /{ref}, status, assignment, notes, pdf, csv, assets
 │   │   │   ├── AdminDashboardController.php               # /admin/dashboard
 │   │   │   ├── AdminDesignPatternController.php           # /admin/design-patterns templates & compatibility
 │   │   │   ├── AdminNotificationController.php            # /admin/notifications/{id}/read & read-all
+│   │   │   ├── AdminOrderController.php                   # /admin/orders list, detail, milestone updates, notes
 │   │   │   ├── AdminProfileController.php                 # /admin/profile & /admin/settings
+│   │   │   ├── AdminQuotationController.php               # /admin/quotations create, edit, send, revise, cancel, pdf, convert
 │   │   │   ├── AdminStickerController.php                 # /admin/stickers library & compatibility
 │   │   │   └── AdminUserController.php                    # /admin/users Admin CRUD & active status
 │   │   ├── Api/
 │   │   │   └── V1/
-│   │   │       ├── Admin/      # AdminDashboardController, AdminCustomizationRequestController, AdminCustomerController, AdminUserController, AdminNotificationController, AdminBoatCategoryController, AdminBoatModelController, AdminBoatModelAssetController, AdminBoatPartController, AdminColorController, AdminDesignPatternController, AdminStickerController, AdminBoatDefaultConfigurationController
+│   │   │       ├── Admin/      # AdminDashboardController, AdminCustomizationRequestController, AdminCustomerController, AdminUserController, AdminNotificationController, AdminBoatCategoryController, AdminBoatModelController, AdminBoatModelAssetController, AdminBoatPartController, AdminBoatPricingRuleController, AdminColorController, AdminDesignPatternController, AdminStickerController, AdminBoatDefaultConfigurationController, AdminQuotationController, AdminOrderController
 │   │   │       ├── ApiController.php               # Base API v1 controller (pagination & response helpers)
 │   │   │       ├── BoatCategoryController.php      # GET /api/boat-categories & /api/v1/boat-categories
 │   │   │       ├── BoatModelController.php         # GET /api/boat-models, /{slug}, /customization-options, /default-configuration, /design-patterns, /stickers
+│   │   │       ├── CustomerOrderController.php     # Customer GET /api/orders, /{reference}, /{reference}/history
+│   │   │       ├── CustomerQuotationController.php # Customer GET /api/quotations, /{ref}, /{ref}/pdf & accept/decline/changes
 │   │   │       ├── CustomizationAssetController.php # POST /api/customization-assets & /web/customization-assets
 │   │   │       ├── CustomizationDraftController.php # CRUD /api/customization-drafts & /web/customization-drafts
 │   │   │       ├── CustomizationRequestController.php # POST/GET /api/customization-requests & /web/customization-requests
@@ -64,6 +73,8 @@ app/
 │   │   │   ├── BoatConfiguratorController.php             # GET /boat-configurator (dev route)
 │   │   │   ├── BoatCustomizationController.php            # GET /boats/{slug}/customize (?draft=)
 │   │   │   ├── BoatCustomizationReviewController.php      # GET /boats/{slug}/customize/review
+│   │   │   ├── CustomerOrderController.php                # GET /orders/{reference}
+│   │   │   ├── CustomerQuotationController.php            # GET /quotations/{reference}, /pdf & accept/decline/changes
 │   │   │   ├── CustomizationAssetAccessController.php     # Private & signed GET /customization-assets/{uuid}
 │   │   │   ├── CustomizationRequestConfirmationController.php # GET /customization-requests/{ref}/confirmation & /pdf
 │   │   │   ├── HomeController.php                         # GET /
@@ -89,6 +100,7 @@ app/
 │   │   ├── BoatModelAsset.php
 │   │   ├── BoatModelImage.php
 │   │   ├── BoatPart.php
+│   │   ├── BoatPricingRule.php
 │   │   ├── Color.php
 │   │   ├── Customer.php
 │   │   ├── CustomizationRequest.php
@@ -97,10 +109,25 @@ app/
 │   │   ├── CustomizationRequestNote.php
 │   │   ├── CustomizationRequestStatusHistory.php
 │   │   ├── DesignPattern.php
+│   │   ├── Order.php
+│   │   ├── OrderItem.php
+│   │   ├── OrderNote.php
+│   │   ├── OrderStatusHistory.php
+│   │   ├── Quotation.php
+│   │   ├── QuotationAcceptance.php
+│   │   ├── QuotationDelivery.php
+│   │   ├── QuotationItem.php
+│   │   ├── QuotationRevision.php
+│   │   ├── QuotationStatusHistory.php
 │   │   ├── Sticker.php
 │   │   └── User.php                # Authenticatable user model with Sanctum HasApiTokens & single-role Admin helpers
 ├── Notifications/
-│   └── NewCustomizationRequestNotification.php # DB notification sent to active admins on new submission
+│   ├── NewCustomizationRequestNotification.php # DB notification sent to active admins on new submission
+│   ├── OrderCreatedNotification.php
+│   ├── OrderStatusUpdatedNotification.php
+│   ├── QuotationAcceptedNotification.php
+│   ├── QuotationChangesRequestedNotification.php
+│   └── QuotationDeclinedNotification.php
 ├── Policies/
 │   ├── BoatCategoryPolicy.php
 │   ├── BoatCustomizationDraftPolicy.php
@@ -108,11 +135,14 @@ app/
 │   ├── BoatModelAssetPolicy.php
 │   ├── BoatModelPolicy.php
 │   ├── BoatPartPolicy.php
+│   ├── BoatPricingRulePolicy.php
 │   ├── ColorPolicy.php
 │   ├── CustomerPolicy.php
 │   ├── CustomizationRequestAssetPolicy.php
 │   ├── CustomizationRequestPolicy.php
 │   ├── DesignPatternPolicy.php
+│   ├── OrderPolicy.php
+│   ├── QuotationPolicy.php
 │   ├── StickerPolicy.php
 │   └── UserPolicy.php
 ├── Providers/
@@ -129,21 +159,29 @@ app/
 │   │   ├── AdminCustomizationRequestService.php     # Filtering, locked transitions, assignments, notes, 3D payload & safe CSV
 │   │   ├── AdminDashboardService.php                # Cross-DB dashboard KPIs, charts & activity queries
 │   │   ├── AdminDesignPatternService.php            # Design pattern templates, UV-mask check & compatibility
+│   │   ├── AdminOrderService.php                    # Order creation/listing, milestone transitions & private yard notes
+│   │   ├── AdminQuotationService.php                # Quotation create, update, send, immutable revisions, cancel & convert
 │   │   ├── AdminStickerService.php                  # Sticker library CRUD, image upload & compatibility
 │   │   ├── AdminUserService.php                     # Admin user CRUD & last-active-Admin protection
 │   │   └── BoatPublishingValidator.php              # Structured 7-point publishing readiness verification
 │   ├── BoatConfiguratorOptionsService.php           # Dynamic DB parts, colours, patterns, stickers & default resolver
 │   ├── BoatCustomizationService.php                 # Strict server-side schemaVersion=2 & dynamic rule validation
+│   ├── BoatPricingCalculatorService.php             # Rule matching & integer-cent subtotal/discount/tax/total computation
+│   ├── CustomerOrderService.php                     # Customer/guest order detail & visible milestone queries
+│   ├── CustomerQuotationService.php                 # Customer/guest quotation access, acceptance, decline & change requests
 │   ├── CustomizationAssetService.php                # Private logo/preview image validation, signed URLs & temp cleanup
 │   ├── CustomizationDraftService.php                # Versioned draft save/update/restore service
 │   ├── CustomizationRequestService.php              # Atomic request submission, snapshot, idempotency & admin notifications
 │   ├── CustomizationSummaryPdfService.php           # Shared Dompdf request summary generator (Customer & Admin)
 │   ├── GlbInspector.php                             # Server-side binary GLB parser, URI guard & metadata inspector
-│   └── RequestReferenceGenerator.php                # Concurrency-safe BC-YYYY-000001 reference generator
+│   ├── QuotationPdfService.php                      # Shared Dompdf quotation PDF generator (excludes private_notes)
+│   └── RequestReferenceGenerator.php                # Concurrency-safe BC / QT / ORD YYYY-000001 reference generator
 └── Support/
     ├── ApiResponse.php         # Standardized JSON envelope builder (success, created, paginated, error)
     ├── BoatPresenter.php       # Customer Inertia card/detail/configurator view-model presenter
-    ├── GuestAccessTokenStore.php # SHA-256 guest token generation, session storage & X-Guest-Token lookup
+    ├── GuestAccessTokenStore.php # SHA-256 guest tokens (`guest_draft_tokens`, `guest_request_tokens`, `guest_quotation_tokens`, `guest_order_tokens`)
+    ├── HistoricalModelPayload.php # Exact historical 3D GLB & asset payload builder (no silent replacement)
+    ├── Money.php               # Exact integer minor-unit (cent) financial arithmetic helper
     ├── PublicAssetUrl.php      # Absolute mobile & root-relative web asset URL helper
     └── PublicMediaStorage.php  # Safe image validation/storage, existence check & cleanup on public disk
 
@@ -155,6 +193,7 @@ routes/
 │   ├── admin.php               # Admin REST API routes (/api/admin/* & /api/v1/admin/*)
 │   ├── catalogue.php           # Public rate-limited boat catalogue & customization-options API routes
 │   ├── customization.php       # Customization asset upload, draft CRUD & request submission API routes
+│   ├── sales.php               # Customer quotation & order tracking API routes (/api/quotations/*, /api/orders/*)
 │   └── v1.php                  # Versioned REST API routes (/api/v1/*, named api.v1.*)
 ├── admin.php                   # Admin Inertia routes (/admin/*, named admin.*)
 ├── api.php                     # API entry point (loads api/v1.php, api/catalogue.php, api/customization.php, api/admin.php)
@@ -183,6 +222,7 @@ resources/js/
 │   │   ├── PageHeader.tsx              # Reusable welcome/section header with actions slot
 │   │   ├── PopularBoatModels.tsx       # Top requested hulls thumbnail cards
 │   │   ├── ProfileDropdown.tsx         # User avatar, name/email, profile/settings & logout menu (no role badges)
+│   │   ├── QuotationItemsEditor.tsx    # Interactive quotation line-item, discount & tax editor
 │   │   ├── RecentRequestsTable.tsx     # Compact recent requests summary table
 │   │   ├── RequestOverviewChart.tsx    # Responsive SVG area+line chart with hover tooltips
 │   │   ├── RequestStatusChart.tsx      # Responsive SVG donut chart for all 6 request statuses
@@ -250,6 +290,15 @@ resources/js/
 │   │   │   └── show.tsx        # Visual 3D default boat configuration editor (/admin/default-configurations/{assetId})
 │   │   ├── design-patterns/
 │   │   │   └── index.tsx       # Decorative design patterns, mask uploads & compatible boat mapping (/admin/design-patterns)
+│   │   ├── orders/
+│   │   │   ├── index.tsx       # Confirmed orders listing, search & status filters (/admin/orders)
+│   │   │   └── show.tsx        # Order details, read-only 3D spec, milestone timeline & internal notes (/admin/orders/{id})
+│   │   ├── pricing-rules/
+│   │   │   └── index.tsx       # Configurable boat & customization charge rules CRUD (/admin/pricing-rules)
+│   │   ├── quotations/
+│   │   │   ├── create.tsx      # Full-page quotation builder from approved request (/admin/quotations/create/{ref})
+│   │   │   ├── index.tsx       # Quotations listing, filters & approved request picker (/admin/quotations)
+│   │   │   └── show.tsx        # Quotation details, send, revise, PDF, portal link & convert-to-order (/admin/quotations/{id})
 │   │   ├── stickers/
 │   │   │   └── index.tsx       # Marine sticker catalog, image upload & compatible boat mapping (/admin/stickers)
 │   │   ├── users/
@@ -266,7 +315,9 @@ resources/js/
 │   │   ├── customization-request-confirmation.tsx # Request confirmation & PDF summary link (/customization-requests/{ref}/confirmation)
 │   │   ├── customization-review.tsx             # Dedicated 6-angle review & submission page (/boats/{slug}/customize/review)
 │   │   ├── home.tsx                             # Customer home page (/)
-│   │   └── saved-designs.tsx                    # Saved drafts & submitted requests workspace (/saved-designs)
+│   │   ├── order-show.tsx                       # Customer manufacturing order tracking & 3D spec (/orders/{ref})
+│   │   ├── quotation-show.tsx                   # Customer quotation inspection, PDF & accept/decline/changes portal (/quotations/{ref})
+│   │   └── saved-designs.tsx                    # Saved drafts, submitted requests, quotations & orders (/saved-designs)
 │   ├── settings/               # Profile, password, appearance pages
 │   ├── dashboard.tsx           # Authenticated starter dashboard
 │   └── welcome.tsx             # Unused starter landing page
@@ -286,6 +337,7 @@ resources/js/
 ## Asset, View & Storage Structure
 
 - `resources/views/pdf/customization-request-summary.blade.php` — Dompdf template for customer customization request PDF summaries.
+- `resources/views/pdf/quotation.blade.php` — Dompdf template for customer & admin quotation PDFs (excludes `private_notes`).
 - `storage/app/private/customization-assets/` — Private customer logos (`logos/`) and multi-angle 3D preview renders (`previews/`) served only via policy-checked routes or temporary signed URLs.
 - `storage/app/public/models/` — Uploaded GLB/GLTF 3D boat & accessory assets (served publicly at `/storage/models/...` via `public/storage` link).
 - `public/models/boats/fishing_boat_prototype.glb` — Temporary Sri Lankan FRP fishing boat prototype GLB asset (268,912 bytes, 23 meshes).
@@ -293,8 +345,8 @@ resources/js/
 
 ## Test Structure (`tests/`)
 
-- `tests/Feature/Admin/` — Admin auth, workflow, boat categories, boat models, 3D assets, parts, colours, design patterns, stickers, default configurations & publishing integration (`AdminDashboardAndWorkflowTest.php`, `AdminBoatCategoryTest.php`, `AdminBoatModelTest.php`, `AdminBoatModelAssetTest.php`, `AdminBoatPartTest.php`, `AdminColorTest.php`, `AdminDesignPatternTest.php`, `AdminStickerTest.php`, `AdminDefaultConfigurationTest.php`, `AdminPublishingAndIntegrationTest.php`)
-- `tests/Feature/Api/V1/` — REST API tests (`ApiFoundationTest.php`, `BoatCatalogueApiTest.php`, `CustomizationWorkflowApiTest.php`, `AdminPortalApiTest.php`)
+- `tests/Feature/Admin/` — Admin auth, workflow, boat categories, boat models, 3D assets, parts, colours, design patterns, stickers, default configurations, publishing integration, pricing rules & quotations/orders (`AdminDashboardAndWorkflowTest.php`, `AdminBoatCategoryTest.php`, `AdminBoatModelTest.php`, `AdminBoatModelAssetTest.php`, `AdminBoatPartTest.php`, `AdminColorTest.php`, `AdminDesignPatternTest.php`, `AdminStickerTest.php`, `AdminDefaultConfigurationTest.php`, `AdminPublishingAndIntegrationTest.php`, `AdminBoatPricingRuleTest.php`, `AdminQuotationAndOrderTest.php`)
+- `tests/Feature/Api/V1/` — REST API tests (`ApiFoundationTest.php`, `BoatCatalogueApiTest.php`, `CustomizationWorkflowApiTest.php`, `AdminPortalApiTest.php`, `SalesQuotationAndOrderApiTest.php`)
 - `tests/Feature/Auth/` — Existing authentication feature tests
 - `tests/Feature/Customer/` — Customer web & configurator tests (`BoatConfiguratorTest.php`, `CustomerWebsiteTest.php`, `CustomizationWorkflowTest.php`)
 - `tests/Feature/Settings/` — Existing settings feature tests

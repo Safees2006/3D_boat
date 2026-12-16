@@ -1,9 +1,11 @@
 import { Button } from '@astryxdesign/core/Button';
 import { CustomerLayout } from '@/layouts/customer-layout';
 import { ApiRequestError, deleteCustomizationDraft } from '@/lib/customization-client';
+import { OrderStatusBadge, QuotationStatusBadge } from '@/components/admin/StatusIndicator';
+import { type OrderStatusValue, type QuotationStatusValue } from '@/types/admin';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Head, Link, router } from '@inertiajs/react';
-import { AlertTriangle, Bookmark, CheckCircle2, Compass, FileCheck2, Trash2 } from 'lucide-react';
+import { AlertTriangle, Bookmark, CheckCircle2, Compass, FileCheck2, FileText, PackageCheck, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 interface SavedDraftSummary {
@@ -36,12 +38,42 @@ interface SubmittedRequestSummary {
     customBoatName: string;
 }
 
+interface CustomerQuotationSummary {
+    id: number;
+    quotationNumber: string;
+    status: QuotationStatusValue;
+    statusLabel: string;
+    currency: string;
+    grandTotal: string;
+    quotationDate: string | null;
+    validUntil: string | null;
+    boatName: string;
+    modelNumber: string;
+    customBoatName: string;
+}
+
+interface CustomerOrderSummary {
+    id: number;
+    orderNumber: string;
+    status: OrderStatusValue;
+    statusLabel: string;
+    currency: string;
+    grandTotal: string;
+    orderDate: string | null;
+    estimatedCompletionDate: string | null;
+    boatName: string;
+    modelNumber: string;
+    customBoatName: string;
+}
+
 interface SavedDesignsPageProps {
     drafts: SavedDraftSummary[];
     submittedRequests: SubmittedRequestSummary[];
+    customerQuotations: CustomerQuotationSummary[];
+    customerOrders: CustomerOrderSummary[];
 }
 
-export default function SavedDesignsPage({ drafts, submittedRequests }: SavedDesignsPageProps) {
+export default function SavedDesignsPage({ drafts, submittedRequests, customerQuotations = [], customerOrders = [] }: SavedDesignsPageProps) {
     const [deletingId, setDeletingId] = useState<number | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -235,6 +267,96 @@ export default function SavedDesignsPage({ drafts, submittedRequests }: SavedDes
                                         variant="primary"
                                         icon={<FileCheck2 className="size-3.5" />}
                                         onClick={() => router.visit(`/customization-requests/${req.referenceNumber}/confirmation`)}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </section>
+
+                {/* Quotations */}
+                <section className="space-y-4">
+                    <h2 className="text-marine-navy text-xl font-bold">Quotations ({customerQuotations.length})</h2>
+
+                    {customerQuotations.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+                            Issued quotations linked to your account or quotation link will appear here.
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            {customerQuotations.map((q) => (
+                                <div
+                                    key={q.id}
+                                    className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center"
+                                >
+                                    <div className="space-y-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="text-marine-navy font-mono text-sm font-bold">{q.quotationNumber}</span>
+                                            <QuotationStatusBadge status={q.status} label={q.statusLabel} />
+                                        </div>
+                                        <p className="text-sm font-medium text-slate-800">
+                                            {q.boatName} {q.modelNumber ? `(${q.modelNumber})` : ''}
+                                        </p>
+                                        <p className="text-xs font-semibold text-slate-700">
+                                            {q.currency} {Number(q.grandTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </p>
+                                        <p className="text-[11px] text-slate-500">
+                                            {q.quotationDate ? `Date: ${q.quotationDate}` : ''}
+                                            {q.validUntil ? ` · Valid until: ${q.validUntil}` : ''}
+                                        </p>
+                                    </div>
+
+                                    <Button
+                                        label="View Quotation"
+                                        size="sm"
+                                        variant="primary"
+                                        icon={<FileText className="size-3.5" />}
+                                        onClick={() => router.visit(`/quotations/${q.quotationNumber}`)}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </section>
+
+                {/* Confirmed Orders */}
+                <section className="space-y-4">
+                    <h2 className="text-marine-navy text-xl font-bold">Confirmed Orders ({customerOrders.length})</h2>
+
+                    {customerOrders.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+                            Confirmed manufacturing orders linked to your account or order link will appear here.
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            {customerOrders.map((order) => (
+                                <div
+                                    key={order.id}
+                                    className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center"
+                                >
+                                    <div className="space-y-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="text-marine-navy font-mono text-sm font-bold">{order.orderNumber}</span>
+                                            <OrderStatusBadge status={order.status} label={order.statusLabel} />
+                                        </div>
+                                        <p className="text-sm font-medium text-slate-800">
+                                            {order.boatName} {order.modelNumber ? `(${order.modelNumber})` : ''}
+                                        </p>
+                                        <p className="text-xs font-semibold text-slate-700">
+                                            {order.currency} {Number(order.grandTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </p>
+                                        <p className="text-[11px] text-slate-500">
+                                            {order.orderDate ? `Ordered: ${order.orderDate}` : ''}
+                                            {order.estimatedCompletionDate ? ` · Est. completion: ${order.estimatedCompletionDate}` : ''}
+                                        </p>
+                                    </div>
+
+                                    <Button
+                                        label="Track Order"
+                                        size="sm"
+                                        variant="primary"
+                                        icon={<PackageCheck className="size-3.5" />}
+                                        onClick={() => router.visit(`/orders/${order.orderNumber}`)}
                                     />
                                 </div>
                             ))}

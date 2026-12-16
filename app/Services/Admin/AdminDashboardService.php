@@ -3,10 +3,15 @@
 namespace App\Services\Admin;
 
 use App\Enums\CustomizationRequestStatus;
+use App\Enums\OrderStatus;
+use App\Enums\QuotationStatus;
 use App\Models\BoatModel;
 use App\Models\Customer;
 use App\Models\CustomizationRequest;
 use App\Models\CustomizationRequestActivityLog;
+use App\Models\Order;
+use App\Models\Quotation;
+use App\Support\Money;
 use App\Support\PublicAssetUrl;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,6 +55,42 @@ class AdminDashboardService
             + $statusMap[CustomizationRequestStatus::UnderReview->value]
             + $statusMap[CustomizationRequestStatus::ChangesRequested->value];
 
+        $quotationStatsRaw = Quotation::query()
+            ->when($from, fn (Builder $q) => $q->whereDate('quotation_date', '>=', $from->toDateString()))
+            ->when($to, fn (Builder $q) => $q->whereDate('quotation_date', '<=', $to->toDateString()))
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $quotationMap = [];
+        foreach (QuotationStatus::cases() as $qStatus) {
+            $quotationMap[$qStatus->value] = (int) ($quotationStatsRaw[$qStatus->value] ?? 0);
+        }
+
+        $orderStatsRaw = Order::query()
+            ->when($from, fn (Builder $q) => $q->whereDate('order_date', '>=', $from->toDateString()))
+            ->when($to, fn (Builder $q) => $q->whereDate('order_date', '<=', $to->toDateString()))
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $orderMap = [];
+        foreach (OrderStatus::cases() as $oStatus) {
+            $orderMap[$oStatus->value] = (int) ($orderStatsRaw[$oStatus->value] ?? 0);
+        }
+
+        $defaultCurrency = (string) config('boatcraft.default_currency', 'LKR');
+        $confirmedValueRows = Order::query()
+            ->where('status', '!=', OrderStatus::Cancelled->value)
+            ->when($from, fn (Builder $q) => $q->whereDate('order_date', '>=', $from->toDateString()))
+            ->when($to, fn (Builder $q) => $q->whereDate('order_date', '<=', $to->toDateString()))
+            ->get(['currency', 'grand_total']);
+
+        $confirmedOrderValueCents = 0;
+        foreach ($confirmedValueRows->where('currency', $defaultCurrency) as $orderRow) {
+            $confirmedOrderValueCents += Money::toCents((string) $orderRow->grand_total);
+        }
+
         $stats = [
             'total_requests' => $totalRequests,
             'submitted_requests' => $statusMap[CustomizationRequestStatus::Submitted->value],
@@ -61,6 +102,17 @@ class AdminDashboardService
             'cancelled_requests' => $statusMap[CustomizationRequestStatus::Cancelled->value],
             'total_customers' => $totalCustomers,
             'total_boat_models' => $totalBoatModels,
+            'total_quotations' => array_sum($quotationMap),
+            'draft_quotations' => $quotationMap[QuotationStatus::Draft->value],
+            'sent_quotations' => $quotationMap[QuotationStatus::Sent->value],
+            'accepted_quotations' => $quotationMap[QuotationStatus::Accepted->value],
+            'expired_quotations' => $quotationMap[QuotationStatus::Expired->value],
+            'total_orders' => array_sum($orderMap),
+            'orders_in_production' => $orderMap[OrderStatus::InProduction->value],
+            'orders_ready_for_delivery' => $orderMap[OrderStatus::ReadyForDelivery->value],
+            'delivered_orders' => $orderMap[OrderStatus::Delivered->value],
+            'confirmed_order_value' => Money::fromCents($confirmedOrderValueCents),
+            'default_currency' => $defaultCurrency,
         ];
 
         $statusDistribution = [];
@@ -158,11 +210,75 @@ class AdminDashboardService
             ->values()
             ->all();
 
+        $monthlyQuotations = $this->monthlyModelSeries(Quotation::query(), 'quotation_date', $from, $to);
+        $monthlyOrders = $this->monthlyModelSeries(Order::query(), 'order_date', $from, $to);
+
+        $totalOrdersCount = array_sum($orderMap);
+        $orderStatusDistribution = [];
+        foreach (OrderStatus::cases() as $oStatus) {
+            $count = $orderMap[$oStatus->value];
+            $orderStatusDistribution[] = [
+                'status' => $oStatus->value,
+                'label' => $oStatus->label(),
+                'count' => $count,
+                'percentage' => $totalOrdersCount > 0 ? round(($count / $totalOrdersCount) * 100, 1) : 0.0,
+            ];
+        }
+
+        $recentQuotations = Quotation::query()
+            ->with(['customer:id,full_name', 'boatModel:id,name'])
+            ->when($from, fn (Builder $q) => $q->whereDate('quotation_date', '>=', $from->toDateString()))
+            ->when($to, fn (Builder $q) => $q->whereDate('quotation_date', '<=', $to->toDateString()))
+            ->orderByDesc('quotation_date')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get()
+            ->map(fn (Quotation $q) => [
+                'id' => $q->id,
+                'quotation_number' => $q->quotation_number,
+                'customer_name' => $q->customer_snapshot['full_name'] ?? $q->customer?->full_name ?? 'Customer',
+                'boat_model_name' => $q->boat_snapshot['name'] ?? $q->boatModel?->name ?? 'Fishing Boat',
+                'grand_total' => (string) $q->grand_total,
+                'currency' => $q->currency,
+                'status' => $q->status->value,
+                'status_label' => $q->status->label(),
+                'quotation_date' => $q->quotation_date?->toDateString(),
+            ])
+            ->values()
+            ->all();
+
+        $recentOrders = Order::query()
+            ->with(['customer:id,full_name', 'boatModel:id,name'])
+            ->when($from, fn (Builder $q) => $q->whereDate('order_date', '>=', $from->toDateString()))
+            ->when($to, fn (Builder $q) => $q->whereDate('order_date', '<=', $to->toDateString()))
+            ->orderByDesc('order_date')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get()
+            ->map(fn (Order $o) => [
+                'id' => $o->id,
+                'order_number' => $o->order_number,
+                'customer_name' => $o->customer_snapshot['full_name'] ?? $o->customer?->full_name ?? 'Customer',
+                'boat_model_name' => $o->boat_snapshot['name'] ?? $o->boatModel?->name ?? 'Fishing Boat',
+                'grand_total' => (string) $o->grand_total,
+                'currency' => $o->currency,
+                'status' => $o->status->value,
+                'status_label' => $o->status->label(),
+                'order_date' => $o->order_date?->toDateString(),
+            ])
+            ->values()
+            ->all();
+
         return [
             'stats' => $stats,
             'status_distribution' => $statusDistribution,
+            'order_status_distribution' => $orderStatusDistribution,
             'monthly_requests' => $monthlyRequests,
+            'monthly_quotations' => $monthlyQuotations,
+            'monthly_orders' => $monthlyOrders,
             'recent_requests' => $recentRequests,
+            'recent_quotations' => $recentQuotations,
+            'recent_orders' => $recentOrders,
             'recent_activity' => $recentActivity,
             'top_boat_models' => $topBoatModels,
             'filters' => [
@@ -170,6 +286,48 @@ class AdminDashboardService
                 'date_to' => $dateTo ?? '',
             ],
         ];
+    }
+
+    /**
+     * @return list<array{month: string, label: string, count: int}>
+     */
+    private function monthlyModelSeries(Builder $query, string $dateColumn, ?Carbon $from, ?Carbon $to): array
+    {
+        $end = $to ? $to->copy()->startOfMonth() : now()->startOfMonth();
+        $start = $from ? $from->copy()->startOfMonth() : $end->copy()->subMonths(5);
+
+        if ($start->gt($end)) {
+            $start = $end->copy();
+        }
+        if ($start->diffInMonths($end) > 11) {
+            $start = $end->copy()->subMonths(11);
+        }
+
+        $driver = DB::connection()->getDriverName();
+        $monthExpr = $driver === 'sqlite'
+            ? "strftime('%Y-%m', {$dateColumn})"
+            : "DATE_FORMAT({$dateColumn}, '%Y-%m')";
+
+        $counts = $query
+            ->whereDate($dateColumn, '>=', $start->copy()->startOfMonth()->toDateString())
+            ->whereDate($dateColumn, '<=', $end->copy()->endOfMonth()->toDateString())
+            ->selectRaw("{$monthExpr} as month_key, COUNT(*) as aggregate")
+            ->groupBy('month_key')
+            ->pluck('aggregate', 'month_key');
+
+        $series = [];
+        $cursor = $start->copy();
+        while ($cursor->lte($end)) {
+            $key = $cursor->format('Y-m');
+            $series[] = [
+                'month' => $key,
+                'label' => $cursor->format('M Y'),
+                'count' => (int) ($counts[$key] ?? 0),
+            ];
+            $cursor->addMonth();
+        }
+
+        return $series;
     }
 
     /**

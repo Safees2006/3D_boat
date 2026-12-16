@@ -210,6 +210,37 @@ export default function AdminCustomizationRequestShow({ requestDetail, reviewers
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
+                            {requestDetail.canCreateQuotation && (
+                                <Link href={`/admin/quotations/create/${requestDetail.referenceNumber}`}>
+                                    <Button
+                                        label="Create Quotation"
+                                        size="sm"
+                                        variant="primary"
+                                        icon={<FileText className="h-3.5 w-3.5" />}
+                                    />
+                                </Link>
+                            )}
+
+                            {requestDetail.quotations && requestDetail.quotations.length > 0 && (
+                                <Link href={`/admin/quotations/${requestDetail.quotations[0].id}`}>
+                                    <Button
+                                        label={`View Quotation (${requestDetail.quotations[0].quotationNumber})`}
+                                        size="sm"
+                                        variant="secondary"
+                                    />
+                                </Link>
+                            )}
+
+                            {requestDetail.linkedOrder && (
+                                <Link href={`/admin/orders/${requestDetail.linkedOrder.id}`}>
+                                    <Button
+                                        label={`Order ${requestDetail.linkedOrder.orderNumber}`}
+                                        size="sm"
+                                        variant="secondary"
+                                    />
+                                </Link>
+                            )}
+
                             {canExport && (
                                 <Button
                                     label="Download PDF Summary"

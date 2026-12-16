@@ -335,11 +335,44 @@ All administrative endpoints are mounted under both `/api/admin/*` and `/api/v1/
 - **Stickers**: `GET|POST /api/admin/stickers`, `POST /api/admin/stickers/import-defaults`, `GET|PUT|PATCH|DELETE /api/admin/stickers/{id}`, `PATCH /api/admin/stickers/{id}/status`, `PATCH /api/admin/stickers/{id}/compatibility`.
 - **Default Configurations**: `GET|PUT /api/admin/boat-model-assets/{assetId}/default-configuration` (persists asset-scoped default configuration & `default_camera_view` without modifying existing drafts or submitted requests).
 
+### Boat Pricing, Quotations & Manufacturing Orders *(Phase 08)*
+
+Mounted under both `/api/*` and `/api/v1/*`:
+
+#### Admin Pricing Rules (`auth:sanctum` + `EnsureActiveAdmin`)
+- `GET /api/admin/boat-pricing-rules` — Paginated pricing rules (`search`, `boat_model_id`, `category`, `is_active`, `per_page`).
+- `POST /api/admin/boat-pricing-rules` — Create pricing rule (enforces null `unit_price` when unconfigured vs `is_free = true`).
+- `PUT|PATCH /api/admin/boat-pricing-rules/{id}` & `DELETE /api/admin/boat-pricing-rules/{id}` — Update or remove rule without modifying historical quotations or orders.
+
+#### Admin Quotations (`auth:sanctum` + `EnsureActiveAdmin`)
+- `GET /api/admin/quotations` — Paginated quotations (`search`, `status`, `customer_id`, `boat_model_id`, `date_from`, `date_to`, `sort_by`, `sort_dir`, `per_page`).
+- `POST /api/admin/quotations` — Create quotation from an `Approved` customization request (`QT-YYYY-000001`), computing totals via backend `Money` integer cents; optionally `issue_immediately`.
+- `GET /api/admin/quotations/{id}` & `PUT|PATCH /api/admin/quotations/{id}` — Retrieve quotation (with revisions, items, acceptances, delivery logs, historical 3D model metadata, and `private_notes`) or update draft quotation.
+- `POST /api/admin/quotations/{id}/send` — Issue draft quotation to customer and generate/log delivery link (`X-Guest-Token` / `?token=`).
+- `POST /api/admin/quotations/{id}/revise` — Create an immutable numbered revision, mark prior revisions `is_superseded`, and re-issue (`sent`).
+- `POST /api/admin/quotations/{id}/cancel` — Cancel quotation (`reason`).
+- `GET /api/admin/quotations/{id}/history` & `GET /api/admin/quotations/{id}/pdf` — Audit history and downloadable PDF (never includes `private_notes`).
+- `POST /api/admin/quotations/{id}/convert-to-order` — Atomically convert an `accepted` quotation into a confirmed manufacturing order (`ORD-YYYY-000001`).
+
+#### Admin Manufacturing Orders (`auth:sanctum` + `EnsureActiveAdmin`)
+- `GET /api/admin/orders` — Paginated orders (`search`, `status`, `boat_model_id`, `date_from`, `date_to`, `per_page`).
+- `GET /api/admin/orders/{id}` — Full order detail preserving exact accepted 3D asset version, configuration, pricing items, milestone timeline, and private `order_notes`.
+- `PATCH /api/admin/orders/{id}/status` — Transition `OrderStatus`, optionally update schedule dates (`estimated_production_start_date`, `estimated_completion_date`, `delivery_date`) and `customer_visible` milestone flag.
+- `GET /api/admin/orders/{id}/history` & `POST /api/admin/orders/{id}/notes` — Order milestone history and private Admin yard notes.
+
+#### Customer Quotations & Orders (`routes/api/sales.php` — Sanctum User or `X-Guest-Token`)
+- `GET /api/quotations` *(requires `auth:sanctum`)* — Paginated list of non-draft quotations belonging to the authenticated customer.
+- `GET /api/quotations/{reference}` — Customer-safe quotation view (explicitly excludes `private_notes`). Accessible to owning Sanctum user or matching `X-Guest-Token` / `?token=`.
+- `GET /api/quotations/{reference}/pdf` — Downloadable quotation PDF.
+- `POST /api/quotations/{reference}/accept` — Confirm `revision_number`, `confirm_configuration`, `confirm_pricing`, `confirm_terms` (`throttle:customization-writes`).
+- `POST /api/quotations/{reference}/decline` & `POST /api/quotations/{reference}/request-changes` — Customer decline or revision request (`remarks` required on change requests).
+- `GET /api/orders` *(requires `auth:sanctum`)* — Paginated confirmed orders for authenticated customer.
+- `GET /api/orders/{reference}` & `GET /api/orders/{reference}/history` — Customer-safe order details, historical 3D specs, and `customer_visible` milestones (strictly excludes `order_notes`).
+
 ---
 
 ## Planned API v1 Modules (Future Phases)
 
 | Phase | Endpoint Group | Purpose |
 | --- | --- | --- |
-| Phase 08 | `/api/v1/auth/*` | Customer mobile login, registration, logout, token revocation, profile |
-| Phase 08 | `/api/v1/admin/quotations`, `/orders` | Quotation generation, pricing rules, and confirmed manufacturing order workflow |
+| Mobile Client Auth | `/api/v1/auth/*` | Customer mobile login, registration, logout, token revocation, profile |

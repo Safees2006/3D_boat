@@ -61,7 +61,12 @@
 - Migrated Admin shared shell/widgets (preserving fixed sidebar dimensions & independent scroll), all 18 Admin Inertia pages, Customer catalogue/review/saved-designs/confirmation pages, and Configurator UI controls while preserving starter `auth`/`settings` scaffolding and decoupling 3D WebGL components.
 - Documented architecture and upgrade steps in `docs/DESIGN_SYSTEM.md`.
 
-## Phase 08: Quotations, Orders & Flutter Mobile App Integration
-- Add quotation generation, pricing rules, confirmed manufacturing orders, and customer revision submission workflows.
+## Phase 08: Boat Pricing, Quotations & Order Management *(Completed — Single-Role Admin)*
+- Migrated `boat_pricing_rules`, `quotations`, `quotation_items`, `quotation_revisions`, `quotation_status_histories`, `quotation_acceptances`, `quotation_deliveries`, `orders`, `order_items`, `order_status_histories`, and `order_notes`.
+- Implemented backend integer-cent financial arithmetic (`App\Support\Money`, `BoatPricingCalculatorService`), sequential `QT-YYYY-000001` / `ORD-YYYY-000001` reference generation (`RequestReferenceGenerator`), and asset/model deletion guards referencing quotations, revisions, or orders.
+- Built `/admin/pricing-rules`, full-page quotation creation from approved requests (`/admin/quotations/create/{reference}`), quotation listing/management (`/admin/quotations`, `/admin/quotations/{id}`), immutable numbered revisions, `QuotationPdfService` PDF export, customer quotation portal (`/quotations/{reference}`), atomic order conversion, manufacturing order tracking (`/admin/orders`, `/admin/orders/{id}`, `/orders/{reference}`), Admin notifications, Sales dashboard KPIs/charts, `/saved-designs` quotation & order integration, and full `/api/admin/*` + `/api/quotations/*` + `/api/orders/*` REST parity.
+- Documented workflows in `docs/QUOTATION_AND_ORDER_WORKFLOW.md` and verified via Pest feature/API tests (`AdminBoatPricingRuleTest`, `AdminQuotationAndOrderTest`, `SalesQuotationAndOrderApiTest`).
+
+## Phase 09: Flutter Mobile App Integration
 - Add Sanctum mobile token auth endpoints (`/api/v1/auth/login`, `/register`, `/logout`, `/me`) and validate complete REST API v1 contract against Flutter mobile client requirements.
 - End-to-end API contract verification, scheduled pruning of expired temporary assets/drafts, load checks, and release documentation.

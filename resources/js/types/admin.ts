@@ -2,6 +2,25 @@ import { BoatConfigurationPayload, BoatModelMetadata } from '@/types/configurato
 
 export type RequestStatusValue = 'submitted' | 'under_review' | 'changes_requested' | 'approved' | 'rejected' | 'cancelled';
 
+export type QuotationStatusValue =
+    | 'draft'
+    | 'sent'
+    | 'changes_requested'
+    | 'accepted'
+    | 'declined'
+    | 'expired'
+    | 'cancelled'
+    | 'converted_to_order';
+
+export type OrderStatusValue =
+    | 'confirmed'
+    | 'awaiting_production'
+    | 'in_production'
+    | 'quality_inspection'
+    | 'ready_for_delivery'
+    | 'delivered'
+    | 'cancelled';
+
 export interface PaginatedPayload<T> {
     data: T[];
     current_page: number;
@@ -28,6 +47,17 @@ export interface AdminDashboardStats {
     cancelled_requests: number;
     total_customers: number;
     total_boat_models: number;
+    total_quotations?: number;
+    draft_quotations?: number;
+    sent_quotations?: number;
+    accepted_quotations?: number;
+    expired_quotations?: number;
+    total_orders?: number;
+    orders_in_production?: number;
+    orders_ready_for_delivery?: number;
+    delivered_orders?: number;
+    confirmed_order_value?: string;
+    default_currency?: string;
 }
 
 export interface AdminDashboardData {
@@ -38,7 +68,23 @@ export interface AdminDashboardData {
         count: number;
         percentage: number;
     }>;
+    order_status_distribution?: Array<{
+        status: OrderStatusValue;
+        label: string;
+        count: number;
+        percentage: number;
+    }>;
     monthly_requests: Array<{
+        month: string;
+        label: string;
+        count: number;
+    }>;
+    monthly_quotations?: Array<{
+        month: string;
+        label: string;
+        count: number;
+    }>;
+    monthly_orders?: Array<{
         month: string;
         label: string;
         count: number;
@@ -55,6 +101,28 @@ export interface AdminDashboardData {
         assigned_reviewer: { id: number; name: string } | null;
         preview_url: string | null;
         submitted_at: string | null;
+    }>;
+    recent_quotations?: Array<{
+        id: number;
+        quotation_number: string;
+        customer_name: string;
+        boat_model_name: string;
+        grand_total: string;
+        currency: string;
+        status: QuotationStatusValue;
+        status_label: string;
+        quotation_date: string | null;
+    }>;
+    recent_orders?: Array<{
+        id: number;
+        order_number: string;
+        customer_name: string;
+        boat_model_name: string;
+        grand_total: string;
+        currency: string;
+        status: OrderStatusValue;
+        status_label: string;
+        order_date: string | null;
     }>;
     recent_activity: Array<{
         id: number;
@@ -215,6 +283,22 @@ export interface AdminRequestDetail {
     notes: AdminRequestNoteItem[];
     statusHistories: AdminStatusHistoryItem[];
     activityLogs: AdminActivityLogItem[];
+    canCreateQuotation?: boolean;
+    quotations?: Array<{
+        id: number;
+        quotationNumber: string;
+        status: QuotationStatusValue;
+        statusLabel: string;
+        grandTotal: string;
+        currency: string;
+        revisionNumber: number;
+    }>;
+    linkedOrder?: {
+        id: number;
+        orderNumber: string;
+        status: OrderStatusValue;
+        statusLabel: string;
+    } | null;
 }
 
 export interface AdminCustomerRow {

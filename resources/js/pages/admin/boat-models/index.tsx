@@ -312,12 +312,19 @@ export default function AdminBoatModelsIndex({ boatModels, categories, filters }
                     title="Boat Models"
                     description="Manage fishing boat hull models, technical dimensions, image galleries, 3D asset links, and catalogue publication."
                     actions={
-                        <Button
-                            label="Add New Boat"
-                            variant="primary"
-                            icon={<Plus className="h-4 w-4" />}
-                            onClick={openCreateDrawer}
-                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                                label="Pricing Rules"
+                                variant="secondary"
+                                onClick={() => router.visit('/admin/pricing-rules')}
+                            />
+                            <Button
+                                label="Add New Boat"
+                                variant="primary"
+                                icon={<Plus className="h-4 w-4" />}
+                                onClick={openCreateDrawer}
+                            />
+                        </div>
                     }
                 />
 

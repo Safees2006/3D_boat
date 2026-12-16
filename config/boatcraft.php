@@ -3,10 +3,24 @@
 return [
     /*
     |--------------------------------------------------------------------------
-    | Request Reference Number Prefix
+    | Request, Quotation & Order Reference Number Prefixes
     |--------------------------------------------------------------------------
     */
     'reference_prefix' => env('BOATCRAFT_REFERENCE_PREFIX', 'BC'),
+    'quotation_prefix' => env('BOATCRAFT_QUOTATION_PREFIX', 'QT'),
+    'order_prefix' => env('BOATCRAFT_ORDER_PREFIX', 'ORD'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pricing, Currency & Quotation Defaults
+    |--------------------------------------------------------------------------
+    */
+    'default_currency' => strtoupper((string) env('BOATCRAFT_DEFAULT_CURRENCY', 'LKR')),
+    'supported_currencies' => ['LKR', 'USD', 'EUR', 'GBP'],
+    'default_tax_rate' => env('BOATCRAFT_DEFAULT_TAX_RATE') !== null && env('BOATCRAFT_DEFAULT_TAX_RATE') !== ''
+        ? (string) env('BOATCRAFT_DEFAULT_TAX_RATE')
+        : null,
+    'default_quotation_validity_days' => (int) env('BOATCRAFT_QUOTATION_VALIDITY_DAYS', 14),
 
     /*
     |--------------------------------------------------------------------------

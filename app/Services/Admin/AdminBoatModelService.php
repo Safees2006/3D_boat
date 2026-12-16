@@ -333,11 +333,13 @@ class AdminBoatModelService
     {
         $requestsCount = $boat->customizationRequests()->count();
         $draftsCount = $boat->customizationDrafts()->count();
+        $quotationsCount = $boat->quotations()->count();
+        $ordersCount = $boat->orders()->count();
 
-        if ($requestsCount > 0 || $draftsCount > 0) {
+        if ($requestsCount > 0 || $draftsCount > 0 || $quotationsCount > 0 || $ordersCount > 0) {
             throw ValidationException::withMessages([
                 'boat_model' => [
-                    "Cannot permanently delete \"{$boat->name}\" because it is referenced by {$requestsCount} customization request(s) and {$draftsCount} saved draft(s). Deactivate or unpublish it instead.",
+                    "Cannot permanently delete \"{$boat->name}\" because it is referenced by historical requests, drafts, quotations, or orders. Deactivate or unpublish it instead.",
                 ],
             ]);
         }

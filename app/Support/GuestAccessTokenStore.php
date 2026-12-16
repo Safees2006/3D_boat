@@ -170,7 +170,7 @@ class GuestAccessTokenStore
         }
 
         if ($request->hasSession()) {
-            foreach (['guest_asset_tokens', 'guest_draft_tokens', 'guest_request_tokens'] as $bag) {
+            foreach (['guest_asset_tokens', 'guest_draft_tokens', 'guest_request_tokens', 'guest_quotation_tokens', 'guest_order_tokens'] as $bag) {
                 $values = $request->session()->get($bag, []);
                 if (is_array($values)) {
                     foreach ($values as $value) {
@@ -183,5 +183,69 @@ class GuestAccessTokenStore
         }
 
         return array_values(array_unique($collected));
+    }
+
+    public static function rememberQuotationToken(Request $request, string $quotationNumber, string $plainToken): void
+    {
+        if (! $request->hasSession()) {
+            return;
+        }
+
+        $tokens = $request->session()->get('guest_quotation_tokens', []);
+        $tokens[$quotationNumber] = $plainToken;
+        $request->session()->put('guest_quotation_tokens', $tokens);
+    }
+
+    public static function resolveQuotationToken(Request $request, string $quotationNumber): ?string
+    {
+        $headerToken = $request->header('X-Guest-Token');
+        if (is_string($headerToken) && $headerToken !== '') {
+            return $headerToken;
+        }
+
+        $queryToken = $request->query('token');
+        if (is_string($queryToken) && $queryToken !== '') {
+            return $queryToken;
+        }
+
+        if (! $request->hasSession()) {
+            return null;
+        }
+
+        $token = $request->session()->get("guest_quotation_tokens.{$quotationNumber}");
+
+        return is_string($token) && $token !== '' ? $token : null;
+    }
+
+    public static function rememberOrderToken(Request $request, string $orderNumber, string $plainToken): void
+    {
+        if (! $request->hasSession()) {
+            return;
+        }
+
+        $tokens = $request->session()->get('guest_order_tokens', []);
+        $tokens[$orderNumber] = $plainToken;
+        $request->session()->put('guest_order_tokens', $tokens);
+    }
+
+    public static function resolveOrderToken(Request $request, string $orderNumber): ?string
+    {
+        $headerToken = $request->header('X-Guest-Token');
+        if (is_string($headerToken) && $headerToken !== '') {
+            return $headerToken;
+        }
+
+        $queryToken = $request->query('token');
+        if (is_string($queryToken) && $queryToken !== '') {
+            return $queryToken;
+        }
+
+        if (! $request->hasSession()) {
+            return null;
+        }
+
+        $token = $request->session()->get("guest_order_tokens.{$orderNumber}");
+
+        return is_string($token) && $token !== '' ? $token : null;
     }
 }

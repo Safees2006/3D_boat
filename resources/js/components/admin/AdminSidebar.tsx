@@ -4,7 +4,7 @@ import { SidebarItem } from '@/components/admin/SidebarItem';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { AdminContext, User } from '@/types';
 import { Link, router } from '@inertiajs/react';
-import { Anchor, ClipboardList, LayoutDashboard, LogOut, LucideIcon, MoreVertical, Settings, ShieldCheck, Ship, Users, X } from 'lucide-react';
+import { Anchor, ClipboardList, FileSpreadsheet, LayoutDashboard, LogOut, LucideIcon, MoreVertical, PackageCheck, Settings, ShieldCheck, Ship, Users, X } from 'lucide-react';
 
 export const ADMIN_SIDEBAR_DIMENSIONS = {
     expandedWidthClass: 'w-64 min-w-64 max-w-64',
@@ -74,6 +74,27 @@ const ADMIN_SIDEBAR_GROUPS: AdminSidebarGroupConfig[] = [
                     { title: 'Design Patterns', href: '/admin/design-patterns', matchPrefix: '/admin/design-patterns', implemented: true },
                     { title: 'Stickers', href: '/admin/stickers', matchPrefix: '/admin/stickers', implemented: true },
                 ],
+            },
+        ],
+    },
+    {
+        heading: 'Sales',
+        items: [
+            {
+                type: 'link',
+                title: 'Quotations',
+                href: '/admin/quotations',
+                matchPrefix: '/admin/quotations',
+                icon: FileSpreadsheet,
+                implemented: true,
+            },
+            {
+                type: 'link',
+                title: 'Orders',
+                href: '/admin/orders',
+                matchPrefix: '/admin/orders',
+                icon: PackageCheck,
+                implemented: true,
             },
         ],
     },

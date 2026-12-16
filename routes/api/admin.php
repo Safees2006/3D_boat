@@ -5,12 +5,15 @@ use App\Http\Controllers\Api\V1\Admin\AdminBoatDefaultConfigurationController;
 use App\Http\Controllers\Api\V1\Admin\AdminBoatModelAssetController;
 use App\Http\Controllers\Api\V1\Admin\AdminBoatModelController;
 use App\Http\Controllers\Api\V1\Admin\AdminBoatPartController;
+use App\Http\Controllers\Api\V1\Admin\AdminBoatPricingRuleController;
 use App\Http\Controllers\Api\V1\Admin\AdminColorController;
 use App\Http\Controllers\Api\V1\Admin\AdminCustomerController;
 use App\Http\Controllers\Api\V1\Admin\AdminCustomizationRequestController;
 use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
 use App\Http\Controllers\Api\V1\Admin\AdminDesignPatternController;
 use App\Http\Controllers\Api\V1\Admin\AdminNotificationController;
+use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
+use App\Http\Controllers\Api\V1\Admin\AdminQuotationController;
 use App\Http\Controllers\Api\V1\Admin\AdminStickerController;
 use App\Http\Controllers\Api\V1\Admin\AdminUserController;
 use Illuminate\Support\Facades\Route;
@@ -182,6 +185,50 @@ Route::prefix('admin')
             ->name('boat-default-configurations.upsert');
         Route::delete('boat-default-configurations/{assetId}', [AdminBoatDefaultConfigurationController::class, 'destroy'])
             ->name('boat-default-configurations.destroy');
+
+        // Boat Pricing Rules
+        Route::get('boat-pricing-rules', [AdminBoatPricingRuleController::class, 'index'])
+            ->name('boat-pricing-rules.index');
+        Route::post('boat-pricing-rules', [AdminBoatPricingRuleController::class, 'store'])
+            ->name('boat-pricing-rules.store');
+        Route::match(['put', 'patch'], 'boat-pricing-rules/{id}', [AdminBoatPricingRuleController::class, 'update'])
+            ->name('boat-pricing-rules.update');
+        Route::delete('boat-pricing-rules/{id}', [AdminBoatPricingRuleController::class, 'destroy'])
+            ->name('boat-pricing-rules.destroy');
+
+        // Admin Quotations
+        Route::get('quotations', [AdminQuotationController::class, 'index'])
+            ->name('quotations.index');
+        Route::post('quotations', [AdminQuotationController::class, 'store'])
+            ->name('quotations.store');
+        Route::get('quotations/{id}', [AdminQuotationController::class, 'show'])
+            ->name('quotations.show');
+        Route::match(['put', 'patch'], 'quotations/{id}', [AdminQuotationController::class, 'update'])
+            ->name('quotations.update');
+        Route::post('quotations/{id}/send', [AdminQuotationController::class, 'send'])
+            ->name('quotations.send');
+        Route::post('quotations/{id}/revise', [AdminQuotationController::class, 'revise'])
+            ->name('quotations.revise');
+        Route::post('quotations/{id}/cancel', [AdminQuotationController::class, 'cancel'])
+            ->name('quotations.cancel');
+        Route::get('quotations/{id}/history', [AdminQuotationController::class, 'history'])
+            ->name('quotations.history');
+        Route::get('quotations/{id}/pdf', [AdminQuotationController::class, 'pdf'])
+            ->name('quotations.pdf');
+        Route::post('quotations/{id}/convert-to-order', [AdminQuotationController::class, 'convertToOrder'])
+            ->name('quotations.convert-to-order');
+
+        // Admin Orders
+        Route::get('orders', [AdminOrderController::class, 'index'])
+            ->name('orders.index');
+        Route::get('orders/{id}', [AdminOrderController::class, 'show'])
+            ->name('orders.show');
+        Route::patch('orders/{id}/status', [AdminOrderController::class, 'updateStatus'])
+            ->name('orders.status');
+        Route::get('orders/{id}/history', [AdminOrderController::class, 'history'])
+            ->name('orders.history');
+        Route::post('orders/{id}/notes', [AdminOrderController::class, 'storeNote'])
+            ->name('orders.notes.store');
 
         // System Users (all active Admins create & manage Admin accounts)
         Route::get('users', [AdminUserController::class, 'index'])

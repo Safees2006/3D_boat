@@ -255,3 +255,29 @@
    - Migrated customer pages (`BoatCard`, `/boats`, `/saved-designs`, `/boats/{slug}/customize/review`, `/customization-requests/{ref}/confirmation`) and 3D configurator controls (`ColorCustomizationPanel` `Divider`, `RangeControl` `Slider`, `SwatchColorControl` `TextInput`, `BoatNameSection`, `SideSelectorControl`, `CustomLogoSection`), removing all remaining `@/components/ui/*` (`Input`, `Label`, `Separator`) usage from BoatCraft Admin and Configurator components while keeping Three.js / React Three Fiber / Drei / `hull-graphics-renderer.ts` canvas logic completely untouched.
    - Audited `@headlessui/react` and `@radix-ui/*` imports across `resources/js/`: confirmed remaining references belong only to untouched starter `components/ui/*` and `pages/settings/{password,profile}.tsx`, so those starter files were preserved intact.
    - Created `docs/DESIGN_SYSTEM.md` documenting installed versions, MIT license, `v0.7.26` upgrade workflow, CSS cascade layers, theme synchronization, and architecture rules.
+
+---
+
+## Phase 08 — Boat Pricing, Quotations and Order Management (2026-12-16)
+
+### Completed Tasks
+
+1. **Database Schema, Monetary Arithmetic & Reference Counters**
+   - Migrated 10 tables (`2026_12_16_110000` through `110900`): `boat_pricing_rules`, `quotations`, `quotation_items`, `quotation_revisions`, `quotation_status_histories`, `quotation_acceptances`, `quotation_deliveries`, `orders`, `order_items`, `order_status_histories`, and `order_notes`.
+   - Added `App\Support\Money` for integer minor-unit (cent) financial calculations (`toCents`, `fromCents`, `lineAmountCents`, `percentageOfCents`) across all backend quotation and revision totals (`LKR` default currency).
+   - Extended `RequestReferenceGenerator` to issue concurrency-safe sequential `QT-YYYY-000001` and `ORD-YYYY-000001` numbers inside database transactions (`lockForUpdate()`).
+
+2. **Pricing Rules & Quotation Builder (`AdminBoatPricingRuleService`, `BoatPricingCalculatorService`, `AdminQuotationService`)**
+   - Built `/admin/pricing-rules` drawer CRUD and `/api/admin/boat-pricing-rules` distinguishing explicitly free rules (`is_free = true`) from unconfigured options (`unit_price = null`) without inventing production pricing, and without altering historical quotations or orders when rules change.
+   - Built `/admin/quotations`, full-page `/admin/quotations/create/{reference}`, and `/admin/quotations/{id}` with auto-suggested pricing lines from the approved request, manual line editing (`QuotationItemsEditor`), percentage/fixed discounts, configurable optional tax, immutable numbered revisions (`quotation_revisions` + `is_superseded`), portal share token generation, PDF generation (`QuotationPdfService` excluding `private_notes`), and cancellation.
+   - Extended `AdminBoatModelService::delete()` and `AdminBoatModelAssetService::delete()` to block deleting models or 3D GLB assets referenced by quotations, revisions, or orders.
+
+3. **Customer Quotation Portal & Order Conversion (`CustomerQuotationService`, `AdminOrderService`, `CustomerOrderService`)**
+   - Built customer quotation portal (`/quotations/{reference}`, `/quotations/{reference}/pdf`, and `/api/quotations/*`) secured by `user_id` ownership or unguessable SHA-256 `X-Guest-Token` / `?token=` links (`GuestAccessTokenStore`), supporting revision-locked acceptance (`confirm_configuration`, `confirm_pricing`, `confirm_terms`), change requests, and declines, while automatically transitioning overdue sent quotations cleanly to `expired`.
+   - Implemented atomic one-click quotation-to-order conversion (`convertToOrder` guarded by `lockForUpdate()` and unique `orders.quotation_id`) preserving exact historical `boat_model_asset_id`, `model_version`, 3D configuration, snapshots, and itemized pricing.
+   - Built `/admin/orders`, `/admin/orders/{id}`, and customer `/orders/{reference}` + `/saved-designs` quotation/order integration with `OrderStatus` lifecycle transitions (`confirmed` -> `awaiting_production` -> `in_production` -> `quality_inspection` -> `ready_for_delivery` -> `delivered` | `cancelled`), `customer_visible` timeline filtering, private `order_notes`, `HistoricalModelPayload` read-only 3D spec inspection, and DB notifications (`QuotationAcceptedNotification`, `QuotationDeclinedNotification`, `QuotationChangesRequestedNotification`, `OrderCreatedNotification`, `OrderStatusUpdatedNotification`).
+   - Added Sales sidebar group (`Quotations`, `Orders`) in `AdminSidebar.tsx`, `Create Quotation` CTA on `/admin/customization-requests/{reference}`, and live Sales/Order KPIs (`Total Confirmed Order Value`, monthly quotations/orders trends, order status distribution, and recent quotations/orders) on `/admin/dashboard`.
+
+4. **Documentation & Verification**
+   - Created `docs/QUOTATION_AND_ORDER_WORKFLOW.md` and updated `AGENTS.md`, `docs/DATABASE_SCHEMA.md`, `docs/API_DOCUMENTATION.md`, `docs/PROJECT_CONTEXT.md`, `docs/PROJECT_STRUCTURE.md`, and `docs/DEVELOPMENT_ROADMAP.md`.
+   - Added automated feature and REST API tests (`AdminBoatPricingRuleTest`, `AdminQuotationAndOrderTest`, `SalesQuotationAndOrderApiTest`) verifying monetary precision, reference sequencing, guest/user authorization, expiry & revision locks, atomic conversion, historical 3D preservation, private note exclusion, and deletion guards.

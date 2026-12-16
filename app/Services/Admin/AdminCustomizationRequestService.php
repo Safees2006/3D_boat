@@ -346,6 +346,8 @@ class AdminCustomizationRequestService
             'statusHistories.changedBy:id,name',
             'notes.author:id,name,email',
             'activityLogs.actor:id,name',
+            'quotations:id,customization_request_id,quotation_number,status,grand_total,currency,current_revision_number',
+            'order:id,customization_request_id,order_number,status',
         ]);
 
         $historicalAsset = $record->boatModelAsset;
@@ -508,6 +510,22 @@ class AdminCustomizationRequestService
                 'actorName' => $log->actor?->name ?? 'Customer / System',
                 'createdAt' => $log->created_at?->toIso8601String(),
             ])->values()->all(),
+            'canCreateQuotation' => $record->status === CustomizationRequestStatus::Approved,
+            'quotations' => $record->quotations->map(fn ($q) => [
+                'id' => $q->id,
+                'quotationNumber' => $q->quotation_number,
+                'status' => $q->status->value,
+                'statusLabel' => $q->status->label(),
+                'grandTotal' => (string) $q->grand_total,
+                'currency' => $q->currency,
+                'revisionNumber' => $q->current_revision_number,
+            ])->values()->all(),
+            'linkedOrder' => $record->order ? [
+                'id' => $record->order->id,
+                'orderNumber' => $record->order->order_number,
+                'status' => $record->order->status->value,
+                'statusLabel' => $record->order->status->label(),
+            ] : null,
         ];
     }
 

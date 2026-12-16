@@ -35,4 +35,14 @@ class Customer extends Model
     {
         return $this->hasMany(CustomizationRequest::class);
     }
+
+    public function quotations(): HasMany
+    {
+        return $this->hasMany(Quotation::class);
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
 }

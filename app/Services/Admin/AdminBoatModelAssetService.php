@@ -233,11 +233,14 @@ class AdminBoatModelAssetService
     {
         $requestsCount = $asset->customizationRequests()->count();
         $draftsCount = $asset->customizationDrafts()->count();
+        $quotationsCount = \App\Models\Quotation::query()->where('boat_model_asset_id', $asset->id)->count()
+            + \App\Models\QuotationRevision::query()->where('boat_model_asset_id', $asset->id)->count();
+        $ordersCount = \App\Models\Order::query()->where('boat_model_asset_id', $asset->id)->count();
 
-        if ($requestsCount > 0 || $draftsCount > 0) {
+        if ($requestsCount > 0 || $draftsCount > 0 || $quotationsCount > 0 || $ordersCount > 0) {
             throw ValidationException::withMessages([
                 'asset' => [
-                    "Cannot delete 3D asset v{$asset->asset_version} because it is referenced by {$requestsCount} submitted request(s) and {$draftsCount} draft(s). Historical asset versions must be preserved.",
+                    "Cannot delete 3D asset v{$asset->asset_version} because it is referenced by historical requests, drafts, quotations, or orders. Historical asset versions must be preserved.",
                 ],
             ]);
         }

@@ -7,6 +7,8 @@ use App\Http\Controllers\Customer\BoatCatalogueController;
 use App\Http\Controllers\Customer\BoatConfiguratorController;
 use App\Http\Controllers\Customer\BoatCustomizationController;
 use App\Http\Controllers\Customer\BoatCustomizationReviewController;
+use App\Http\Controllers\Customer\CustomerOrderController;
+use App\Http\Controllers\Customer\CustomerQuotationController;
 use App\Http\Controllers\Customer\CustomizationAssetAccessController;
 use App\Http\Controllers\Customer\CustomizationRequestConfirmationController;
 use App\Http\Controllers\Customer\HomeController;
@@ -46,6 +48,22 @@ Route::get('/customization-requests/{reference}/confirmation', [CustomizationReq
 
 Route::get('/customization-requests/{reference}/pdf', [CustomizationRequestConfirmationController::class, 'pdf'])
     ->name('customization-requests.pdf');
+
+// Customer Quotations & Order Tracking
+Route::get('/quotations/{reference}', [CustomerQuotationController::class, 'show'])
+    ->name('customer.quotations.show');
+Route::get('/quotations/{reference}/pdf', [CustomerQuotationController::class, 'pdf'])
+    ->name('customer.quotations.pdf');
+Route::middleware('throttle:customization-writes')->group(function () {
+    Route::post('/quotations/{reference}/accept', [CustomerQuotationController::class, 'accept'])
+        ->name('customer.quotations.accept');
+    Route::post('/quotations/{reference}/decline', [CustomerQuotationController::class, 'decline'])
+        ->name('customer.quotations.decline');
+    Route::post('/quotations/{reference}/request-changes', [CustomerQuotationController::class, 'requestChanges'])
+        ->name('customer.quotations.request-changes');
+});
+Route::get('/orders/{reference}', [CustomerOrderController::class, 'show'])
+    ->name('customer.orders.show');
 
 Route::get('/customization-assets/{uuid}', [CustomizationAssetAccessController::class, 'show'])
     ->name('customization-assets.show');

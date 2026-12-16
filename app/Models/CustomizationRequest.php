@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class CustomizationRequest extends Model
 {
@@ -138,5 +139,15 @@ class CustomizationRequest extends Model
     public function activityLogs(): HasMany
     {
         return $this->hasMany(CustomizationRequestActivityLog::class)->orderBy('created_at')->orderBy('id');
+    }
+
+    public function quotations(): HasMany
+    {
+        return $this->hasMany(Quotation::class)->orderByDesc('id');
+    }
+
+    public function order(): HasOne
+    {
+        return $this->hasOne(Order::class);
     }
 }

@@ -5,13 +5,16 @@ use App\Http\Controllers\Admin\AdminBoatDefaultConfigurationController;
 use App\Http\Controllers\Admin\AdminBoatModelAssetController;
 use App\Http\Controllers\Admin\AdminBoatModelController;
 use App\Http\Controllers\Admin\AdminBoatPartController;
+use App\Http\Controllers\Admin\AdminBoatPricingRuleController;
 use App\Http\Controllers\Admin\AdminColorController;
 use App\Http\Controllers\Admin\AdminCustomerController;
 use App\Http\Controllers\Admin\AdminCustomizationRequestController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminDesignPatternController;
 use App\Http\Controllers\Admin\AdminNotificationController;
+use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminProfileController;
+use App\Http\Controllers\Admin\AdminQuotationController;
 use App\Http\Controllers\Admin\AdminStickerController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\Auth\AdminAuthenticatedSessionController;
@@ -194,6 +197,52 @@ Route::prefix('admin')->name('admin.')->group(function () {
             ->name('default-configurations.upsert');
         Route::delete('default-configurations/{assetId}', [AdminBoatDefaultConfigurationController::class, 'destroy'])
             ->name('default-configurations.destroy');
+
+        // Sales & Pricing: Boat Pricing Rules
+        Route::get('pricing-rules', [AdminBoatPricingRuleController::class, 'index'])
+            ->name('pricing-rules.index');
+        Route::post('pricing-rules', [AdminBoatPricingRuleController::class, 'store'])
+            ->name('pricing-rules.store');
+        Route::patch('pricing-rules/{id}', [AdminBoatPricingRuleController::class, 'update'])
+            ->name('pricing-rules.update');
+        Route::delete('pricing-rules/{id}', [AdminBoatPricingRuleController::class, 'destroy'])
+            ->name('pricing-rules.destroy');
+
+        // Sales: Quotations
+        Route::get('quotations', [AdminQuotationController::class, 'index'])
+            ->name('quotations.index');
+        Route::get('quotations/create/{reference}', [AdminQuotationController::class, 'create'])
+            ->name('quotations.create');
+        Route::post('quotations', [AdminQuotationController::class, 'store'])
+            ->name('quotations.store');
+        Route::get('quotations/{id}', [AdminQuotationController::class, 'show'])
+            ->name('quotations.show');
+        Route::patch('quotations/{id}', [AdminQuotationController::class, 'update'])
+            ->name('quotations.update');
+        Route::post('quotations/{id}/send', [AdminQuotationController::class, 'send'])
+            ->name('quotations.send');
+        Route::post('quotations/{id}/share-link', [AdminQuotationController::class, 'regenerateLink'])
+            ->name('quotations.share-link');
+        Route::post('quotations/{id}/revise', [AdminQuotationController::class, 'revise'])
+            ->name('quotations.revise');
+        Route::post('quotations/{id}/cancel', [AdminQuotationController::class, 'cancel'])
+            ->name('quotations.cancel');
+        Route::get('quotations/{id}/pdf', [AdminQuotationController::class, 'pdf'])
+            ->name('quotations.pdf');
+        Route::post('quotations/{id}/convert-to-order', [AdminQuotationController::class, 'convertToOrder'])
+            ->name('quotations.convert-to-order');
+
+        // Sales: Orders
+        Route::get('orders', [AdminOrderController::class, 'index'])
+            ->name('orders.index');
+        Route::get('orders/{id}', [AdminOrderController::class, 'show'])
+            ->name('orders.show');
+        Route::patch('orders/{id}/status', [AdminOrderController::class, 'updateStatus'])
+            ->name('orders.status');
+        Route::post('orders/{id}/notes', [AdminOrderController::class, 'storeNote'])
+            ->name('orders.notes.store');
+        Route::post('orders/{id}/tracking-link', [AdminOrderController::class, 'regenerateTrackingLink'])
+            ->name('orders.tracking-link');
 
         // System Users (all active Admins manage Admin accounts)
         Route::get('users', [AdminUserController::class, 'index'])

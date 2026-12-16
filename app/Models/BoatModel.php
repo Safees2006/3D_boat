@@ -101,6 +101,21 @@ class BoatModel extends Model
             ->withTimestamps();
     }
 
+    public function pricingRules(): HasMany
+    {
+        return $this->hasMany(BoatPricingRule::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function quotations(): HasMany
+    {
+        return $this->hasMany(Quotation::class);
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
     #[Scope]
     protected function publiclyVisible(Builder $query): Builder
     {
