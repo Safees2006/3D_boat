@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\QuotationStatus;
 use App\Http\Requests\Customer\AcceptQuotationRequest;
 use App\Http\Requests\Customer\DeclineQuotationRequest;
 use App\Http\Requests\Customer\RequestQuotationChangesRequest;
@@ -30,15 +31,26 @@ class CustomerQuotationController extends ApiController
             return $this->error('Authentication required.', 401);
         }
 
+        $statusFilter = $request->query('status');
+        if (is_string($statusFilter) && $statusFilter !== '') {
+            $parsedStatus = QuotationStatus::tryFrom($statusFilter);
+            if ($parsedStatus === null || $parsedStatus === QuotationStatus::Draft) {
+                return $this->error('Invalid quotation status filter.', 422);
+            }
+        }
+
         $quotations = Quotation::query()
             ->with(['customizationRequest:id,reference_number'])
+            ->where('status', '!=', QuotationStatus::Draft)
             ->where(function (Builder $query) use ($user) {
                 $query->where('user_id', $user->id)
                     ->orWhereHas('customer', fn (Builder $cq) => $cq->where('user_id', $user->id));
             })
+            ->when(is_string($statusFilter) && $statusFilter !== '', fn (Builder $q) => $q->where('status', $statusFilter))
             ->orderByDesc('quotation_date')
             ->orderByDesc('id')
-            ->paginate($this->resolvePerPage($request));
+            ->paginate($this->resolvePerPage($request))
+            ->withQueryString();
 
         return $this->paginated(
             CustomerQuotationResource::collection($quotations),

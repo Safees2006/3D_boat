@@ -339,6 +339,20 @@ export default function AdminQuotationsIndex({
                 onClose={() => setPickerOpen(false)}
                 title="Create Quotation From Request"
                 subtitle="Select an Approved customization request to pre-load customer, 3D configuration, and pricing rules."
+                isDirty={false}
+                footer={({ requestClose }) => (
+                    <>
+                        <Button label="Cancel" variant="secondary" onClick={requestClose} />
+                        {approvedRequests.length > 0 && (
+                            <Button
+                                label="Continue to Quotation Builder"
+                                variant="primary"
+                                isDisabled={!selectedRequestRef}
+                                onClick={() => router.get(`/admin/quotations/create/${selectedRequestRef}`)}
+                            />
+                        )}
+                    </>
+                )}
             >
                 {approvedRequests.length === 0 ? (
                     <EmptyState
@@ -359,15 +373,6 @@ export default function AdminQuotationsIndex({
                             }))}
                             width="100%"
                         />
-                        <div className="flex justify-end gap-2">
-                            <Button label="Cancel" variant="secondary" onClick={() => setPickerOpen(false)} />
-                            <Button
-                                label="Continue to Quotation Builder"
-                                variant="primary"
-                                isDisabled={!selectedRequestRef}
-                                onClick={() => router.get(`/admin/quotations/create/${selectedRequestRef}`)}
-                            />
-                        </div>
                     </div>
                 )}
             </RightDrawer>

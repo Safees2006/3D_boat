@@ -439,8 +439,36 @@ export default function AdminColoursIndex({ colors, activePalette, boatParts, fi
                 onClose={() => setDrawerOpen(false)}
                 title={editingColor ? `Edit Colour: ${editingColor.name}` : 'Add Global Marine Colour'}
                 subtitle="Editing a global colour updates future options without modifying historical submitted boat requests."
+                isDirty={
+                    drawerOpen &&
+                    (editingColor
+                        ? form.name !== editingColor.name ||
+                          form.code !== editingColor.code ||
+                          form.hex_code !== editingColor.hexCode ||
+                          form.description !== (editingColor.description ?? '') ||
+                          form.sort_order !== editingColor.sortOrder ||
+                          form.is_active !== editingColor.isActive
+                        : form.name !== '' ||
+                          form.code !== '' ||
+                          form.hex_code !== '#126B9A' ||
+                          form.description !== '' ||
+                          !form.is_active)
+                }
+                isSubmitting={submitting}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Saving...' : editingColor ? 'Save Colour' : 'Create Colour'}
+                            type="submit"
+                            form="boat-color-drawer-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
             >
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form id="boat-color-drawer-form" onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-2 gap-3">
                         <TextInput
                             label="Colour Name"
@@ -510,16 +538,6 @@ export default function AdminColoursIndex({ colors, activePalette, boatParts, fi
                                 onChange={(checked) => setForm((p) => ({ ...p, is_active: checked }))}
                             />
                         </div>
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <Button label="Cancel" variant="secondary" onClick={() => setDrawerOpen(false)} />
-                        <Button
-                            label={editingColor ? 'Save Colour' : 'Create Colour'}
-                            type="submit"
-                            variant="primary"
-                            isLoading={submitting}
-                        />
                     </div>
                 </form>
             </RightDrawer>

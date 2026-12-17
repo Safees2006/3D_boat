@@ -469,6 +469,16 @@ export const boatcraftTheme = {
       "base": {
         "padding": "var(--spacing-3)"
       }
+    },
+    "drawer": {
+      "base": {
+        "padding": "24px"
+      }
+    },
+    "drawer-header-title-block": {
+      "base": {
+        "gap": "6px"
+      }
     }
   },
   __onDark: {

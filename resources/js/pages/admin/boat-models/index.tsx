@@ -609,8 +609,53 @@ export default function AdminBoatModelsIndex({ boatModels, categories, filters }
                 onClose={() => setDrawerOpen(false)}
                 title={editingBoat ? `Edit ${editingBoat.name}` : 'Add New Boat Model'}
                 subtitle="Enter verified specifications, optional dimensions, thumbnail, and catalogue visibility."
+                isDirty={
+                    drawerOpen &&
+                    (editingBoat
+                        ? String(editingBoat.boatCategoryId) !== formState.boat_category_id ||
+                          editingBoat.name !== formState.name ||
+                          editingBoat.modelNumber !== formState.model_number ||
+                          (editingBoat.description ?? '') !== formState.description ||
+                          (editingBoat.length !== null ? String(editingBoat.length) : '') !== formState.length ||
+                          (editingBoat.width !== null ? String(editingBoat.width) : '') !== formState.width ||
+                          (editingBoat.height !== null ? String(editingBoat.height) : '') !== formState.height ||
+                          (editingBoat.material ?? '') !== formState.material ||
+                          (editingBoat.capacity ?? '') !== formState.capacity ||
+                          (editingBoat.engineCompatibility ?? '') !== formState.engine_compatibility ||
+                          editingBoat.sortOrder !== formState.sort_order ||
+                          editingBoat.isActive !== formState.is_active ||
+                          editingBoat.isPublished !== formState.is_published ||
+                          editingBoat.isFeatured !== formState.is_featured ||
+                          formState.thumbnail !== null ||
+                          formState.remove_thumbnail ||
+                          formState.galleryFiles.length > 0
+                        : formState.name !== '' ||
+                          formState.model_number !== '' ||
+                          formState.description !== '' ||
+                          formState.length !== '' ||
+                          formState.width !== '' ||
+                          formState.height !== '' ||
+                          formState.capacity !== '' ||
+                          formState.engine_compatibility !== '' ||
+                          formState.thumbnail !== null ||
+                          formState.galleryFiles.length > 0 ||
+                          specPairs.length > 0)
+                }
+                isSubmitting={submitting}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Saving...' : editingBoat ? 'Save Changes' : 'Create Boat Model'}
+                            type="submit"
+                            form="boat-model-drawer-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
             >
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form id="boat-model-drawer-form" onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="space-y-1.5 sm:col-span-2">
                             <TextInput
@@ -875,16 +920,6 @@ export default function AdminBoatModelsIndex({ boatModels, categories, filters }
                     </div>
 
                     <InputError message={errors.is_published} />
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <Button label="Cancel" variant="secondary" onClick={() => setDrawerOpen(false)} />
-                        <Button
-                            label={editingBoat ? 'Save Changes' : 'Create Boat Model'}
-                            type="submit"
-                            variant="primary"
-                            isLoading={submitting}
-                        />
-                    </div>
                 </form>
             </RightDrawer>
 

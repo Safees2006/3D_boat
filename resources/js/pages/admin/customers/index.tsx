@@ -248,8 +248,28 @@ export default function AdminCustomersIndex({ customers, filters }: AdminCustome
                 onClose={() => setEditingCustomer(null)}
                 title="Edit Customer Contact Profile"
                 subtitle="Updates the current customer directory entry. Previously submitted request snapshots remain immutable."
+                isDirty={
+                    editingCustomer !== null &&
+                    (data.full_name !== editingCustomer.fullName ||
+                        data.phone_number !== editingCustomer.phoneNumber ||
+                        data.email !== (editingCustomer.email ?? '') ||
+                        data.address !== (editingCustomer.address ?? ''))
+                }
+                isSubmitting={processing}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Saving...' : 'Save Contact Details'}
+                            type="submit"
+                            form="admin-customer-edit-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
             >
-                <form onSubmit={handleSaveCustomer} className="space-y-4">
+                <form id="admin-customer-edit-form" onSubmit={handleSaveCustomer} className="space-y-4">
                     <TextInput
                         label="Full Name"
                         isRequired
@@ -288,16 +308,6 @@ export default function AdminCustomersIndex({ customers, filters }: AdminCustome
                         status={errors.address ? { type: 'error', message: errors.address } : undefined}
                         width="100%"
                     />
-
-                    <div className="flex justify-end gap-2 pt-3">
-                        <Button label="Cancel" variant="secondary" isDisabled={processing} onClick={() => setEditingCustomer(null)} />
-                        <Button
-                            label={processing ? 'Saving...' : 'Save Contact Details'}
-                            type="submit"
-                            variant="primary"
-                            isLoading={processing}
-                        />
-                    </div>
                 </form>
             </RightDrawer>
         </AdminLayout>

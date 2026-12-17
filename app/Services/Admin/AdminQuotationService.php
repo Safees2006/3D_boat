@@ -10,6 +10,7 @@ use App\Models\QuotationDelivery;
 use App\Models\QuotationRevision;
 use App\Models\QuotationStatusHistory;
 use App\Models\User;
+use App\Notifications\CustomerQuotationNotification;
 use App\Services\BoatPricingCalculatorService;
 use App\Services\RequestReferenceGenerator;
 use App\Support\GuestAccessTokenStore;
@@ -338,7 +339,7 @@ class AdminQuotationService
      */
     public function send(Quotation $quotation, User $actor, bool $regenerateToken = false, ?string $notes = null): array
     {
-        return DB::transaction(function () use ($quotation, $actor, $regenerateToken, $notes): array {
+        $result = DB::transaction(function () use ($quotation, $actor, $regenerateToken, $notes): array {
             $locked = Quotation::query()->withCount('items')->whereKey($quotation->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== QuotationStatus::Draft) {
@@ -398,11 +399,20 @@ class AdminQuotationService
             ]);
 
             return [
-                'quotation' => $locked->fresh(['items', 'revisions', 'statusHistories', 'deliveries']),
+                'quotation' => $locked->fresh(['user', 'customer.user', 'customizationRequest:id,reference_number', 'items', 'revisions', 'statusHistories', 'deliveries']),
                 'share_url' => $shareUrl,
                 'access_token' => $tokenData['plain'],
             ];
         });
+
+        $sentQuotation = $result['quotation'];
+        $customerUser = $sentQuotation->user ?? $sentQuotation->customer?->user;
+        if ($customerUser !== null && ! $customerUser->isAdmin() && $customerUser->is_active) {
+            $eventType = $sentQuotation->current_revision_number > 1 ? 'revised' : 'issued';
+            $customerUser->notify(new CustomerQuotationNotification($sentQuotation, $eventType));
+        }
+
+        return $result;
     }
 
     /**

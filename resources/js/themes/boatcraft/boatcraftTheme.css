@@ -580,6 +580,14 @@
     --astryx-section-padding: var(--spacing-3);
   }
 
+  .astryx-drawer {
+    --astryx-drawer-padding: 24px;
+  }
+
+  .astryx-drawer-header-title-block {
+    gap: 6px;
+  }
+
   .astryx-text[data-color="primary"] { color: var(--color-text-primary); }
 
   .astryx-heading[data-color="primary"] { color: var(--color-text-primary); }

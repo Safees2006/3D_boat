@@ -10,6 +10,7 @@ use App\Models\BoatModel;
 use App\Policies\BoatCustomizationDraftPolicy;
 use App\Services\CustomizationDraftService;
 use App\Support\GuestAccessTokenStore;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -19,6 +20,36 @@ class CustomizationDraftController extends ApiController
         private CustomizationDraftService $draftService,
         private BoatCustomizationDraftPolicy $draftPolicy,
     ) {}
+
+    /**
+     * List the authenticated customer's non-expired saved customization drafts.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if ($user === null) {
+            return $this->error('Authentication required.', 401);
+        }
+
+        $slug = is_string($request->query('boat_model_slug')) ? trim((string) $request->query('boat_model_slug')) : '';
+
+        $drafts = BoatCustomizationDraft::query()
+            ->where('user_id', $user->id)
+            ->where('expires_at', '>', now())
+            ->with(['boatModel.category', 'boatModelAsset', 'assets'])
+            ->when($slug !== '', function (Builder $query) use ($slug) {
+                $query->whereHas('boatModel', fn (Builder $bq) => $bq->where('slug', $slug));
+            })
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->paginate($this->resolvePerPage($request))
+            ->withQueryString();
+
+        return $this->paginated(
+            BoatCustomizationDraftResource::collection($drafts),
+            'Saved customization drafts retrieved.',
+        );
+    }
 
     /**
      * Save a new customization draft.

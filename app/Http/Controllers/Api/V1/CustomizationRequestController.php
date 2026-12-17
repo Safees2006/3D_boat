@@ -11,10 +11,12 @@ use App\Models\CustomizationRequest;
 use App\Policies\BoatCustomizationDraftPolicy;
 use App\Policies\CustomizationRequestPolicy;
 use App\Services\CustomizationRequestService;
+use App\Services\CustomizationSummaryPdfService;
 use App\Support\GuestAccessTokenStore;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 
 class CustomizationRequestController extends ApiController
 {
@@ -22,6 +24,7 @@ class CustomizationRequestController extends ApiController
         private CustomizationRequestService $requestService,
         private CustomizationRequestPolicy $requestPolicy,
         private BoatCustomizationDraftPolicy $draftPolicy,
+        private CustomizationSummaryPdfService $summaryPdfService,
     ) {}
 
     /**
@@ -145,5 +148,25 @@ class CustomizationRequestController extends ApiController
             new CustomizationRequestResource($record),
             'Customization request retrieved.',
         );
+    }
+
+    /**
+     * Download the customization request summary PDF for the authorized customer or guest.
+     */
+    public function pdf(Request $request, string $reference): HttpResponse|JsonResponse
+    {
+        $record = CustomizationRequest::query()
+            ->with(['assets', 'statusHistories'])
+            ->where('reference_number', $reference)
+            ->firstOrFail();
+
+        $user = auth('sanctum')->user() ?? $request->user();
+        $guestToken = GuestAccessTokenStore::resolveRequestToken($request, $record->reference_number);
+
+        if (! $this->requestPolicy->view($user, $record, $guestToken)) {
+            return $this->error('You are not authorized to download this customization request summary.', 403);
+        }
+
+        return $this->summaryPdfService->download($record);
     }
 }

@@ -208,8 +208,28 @@ export default function AdminCustomerShow({ customer, requests }: CustomerDetail
                 onClose={() => setDrawerOpen(false)}
                 title="Edit Customer Contact Profile"
                 subtitle="Changes update the customer profile only; past request snapshots stay immutable."
+                isDirty={
+                    drawerOpen &&
+                    (data.full_name !== customer.fullName ||
+                        data.phone_number !== customer.phoneNumber ||
+                        data.email !== (customer.email ?? '') ||
+                        data.address !== (customer.address ?? ''))
+                }
+                isSubmitting={processing}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Saving...' : 'Save Contact Details'}
+                            type="submit"
+                            form="admin-customer-show-edit-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
             >
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form id="admin-customer-show-edit-form" onSubmit={handleSubmit} className="space-y-4">
                     <TextInput
                         label="Full Name"
                         isRequired
@@ -248,16 +268,6 @@ export default function AdminCustomerShow({ customer, requests }: CustomerDetail
                         status={errors.address ? { type: 'error', message: errors.address } : undefined}
                         width="100%"
                     />
-
-                    <div className="flex justify-end gap-2 pt-3">
-                        <Button label="Cancel" variant="secondary" isDisabled={processing} onClick={() => setDrawerOpen(false)} />
-                        <Button
-                            label={processing ? 'Saving...' : 'Save Contact Details'}
-                            type="submit"
-                            variant="primary"
-                            isLoading={processing}
-                        />
-                    </div>
                 </form>
             </RightDrawer>
         </AdminLayout>

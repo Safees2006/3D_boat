@@ -74,4 +74,17 @@ export const boatcraftTheme = defineTheme({
         '--color-border-control': ['#94A3B8', '#475569'],
         '--color-skeleton': ['#E2E8F0', '#1E293B'],
     },
+
+    components: {
+        drawer: {
+            base: {
+                padding: '24px',
+            },
+        },
+        'drawer-header-title-block': {
+            base: {
+                gap: '6px',
+            },
+        },
+    },
 });

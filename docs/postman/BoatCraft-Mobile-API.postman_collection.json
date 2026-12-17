@@ -1,0 +1,575 @@
+{
+  "info": {
+    "_postman_id": "9f6b4b70-4c95-4b11-94b2-boatcraft-mobile-v1",
+    "name": "BoatCraft Mobile REST API v1",
+    "description": "Complete customer mobile API collection for BoatCraft 3D Fishing Boat Customization System. Uses Sanctum Bearer tokens for authenticated customers and X-Guest-Token for guest flows.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "api_base", "value": "http://127.0.0.1:8000/api/v1" },
+    { "key": "base_url", "value": "http://127.0.0.1:8000" }
+  ],
+  "item": [
+    {
+      "name": "01. Health & Mobile Auth",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{api_base}}/health"
+          }
+        },
+        {
+          "name": "Register Customer Account",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Kasun Perera\",\n  \"email\": \"{{customer_email}}\",\n  \"phone_number\": \"+94771234567\",\n  \"password\": \"{{customer_password}}\",\n  \"password_confirmation\": \"{{customer_password}}\",\n  \"device_name\": \"Flutter Mobile App\"\n}"
+            },
+            "url": "{{api_base}}/auth/register"
+          }
+        },
+        {
+          "name": "Login Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customer_email}}\",\n  \"password\": \"{{customer_password}}\",\n  \"device_name\": \"Flutter Mobile App\"\n}"
+            },
+            "url": "{{api_base}}/auth/login"
+          }
+        },
+        {
+          "name": "Get Authenticated Customer Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{api_base}}/auth/me"
+          }
+        },
+        {
+          "name": "Update Customer Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Kasun Perera\",\n  \"email\": \"{{customer_email}}\",\n  \"phone_number\": \"+94771234567\",\n  \"address\": \"Negombo Fishery Harbour Road\"\n}"
+            },
+            "url": "{{api_base}}/auth/me"
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customer_email}}\"\n}"
+            },
+            "url": "{{api_base}}/auth/forgot-password"
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"<reset_token>\",\n  \"email\": \"{{customer_email}}\",\n  \"password\": \"NewSecurePass123!\",\n  \"password_confirmation\": \"NewSecurePass123!\"\n}"
+            },
+            "url": "{{api_base}}/auth/reset-password"
+          }
+        },
+        {
+          "name": "Logout Current Device",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{api_base}}/auth/logout"
+          }
+        },
+        {
+          "name": "Logout All Devices",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{api_base}}/auth/logout-all"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Boat Catalogue & Configurator Metadata",
+      "item": [
+        {
+          "name": "List Boat Categories (Paginated)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{api_base}}/boat-categories?page=1&per_page=15"
+          }
+        },
+        {
+          "name": "List Boat Models (Search, Filter & Pagination)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{api_base}}/boat-models?search=fishing&category=&size=&featured=1&page=1&per_page=15"
+          }
+        },
+        {
+          "name": "Get Boat Model Details",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{api_base}}/boat-models/{{boat_slug}}"
+          }
+        },
+        {
+          "name": "Get Boat Customization Options (Parts, Colours, Patterns, Stickers, Defaults)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{api_base}}/boat-models/{{boat_slug}}/customization-options"
+          }
+        },
+        {
+          "name": "Get Default Configuration",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{api_base}}/boat-models/{{boat_slug}}/default-configuration"
+          }
+        },
+        {
+          "name": "Get Compatible Design Patterns",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{api_base}}/boat-models/{{boat_slug}}/design-patterns"
+          }
+        },
+        {
+          "name": "Get Compatible Stickers",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{api_base}}/boat-models/{{boat_slug}}/stickers"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Mobile 3D WebView Session",
+      "item": [
+        {
+          "name": "Create Scoped WebView Session Launch URL",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"boat_model_slug\": \"{{boat_slug}}\",\n  \"draft_id\": null,\n  \"theme\": \"light\"\n}"
+            },
+            "url": "{{api_base}}/mobile/webview-session"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Customization Assets & Saved Designs",
+      "item": [
+        {
+          "name": "Upload Custom Logo or Preview Image",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": "" },
+                { "key": "asset_type", "value": "custom_logo", "type": "text" }
+              ]
+            },
+            "url": "{{api_base}}/customization-assets"
+          }
+        },
+        {
+          "name": "List My Saved Drafts (Authenticated)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{api_base}}/customization-drafts?page=1&per_page=15"
+          }
+        },
+        {
+          "name": "Save New Draft (Auth or Guest)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"boat_model_slug\": \"{{boat_slug}}\",\n  \"title\": \"Coastal Blue Spec\",\n  \"configuration\": {\n    \"schemaVersion\": 2,\n    \"boatModelSlug\": \"{{boat_slug}}\",\n    \"colors\": {\n      \"Hull_Main\": \"#126B9A\",\n      \"Hull_Bottom\": \"#092D40\",\n      \"Interior\": \"#F4F7FA\"\n    },\n    \"designPattern\": {\n      \"patternId\": \"wave\",\n      \"primaryColor\": \"#0891B2\",\n      \"secondaryColor\": \"#FFFFFF\",\n      \"accentColor\": \"#F59E0B\"\n    },\n    \"boatName\": {\n      \"text\": \"SEA STAR\",\n      \"fontFamily\": \"sans\",\n      \"fontSize\": 42,\n      \"fontWeight\": \"700\",\n      \"color\": \"#FFFFFF\",\n      \"outlineColor\": \"#092D40\",\n      \"positionX\": 52,\n      \"positionY\": 45,\n      \"rotation\": 0,\n      \"side\": \"both\"\n    },\n    \"stickers\": [],\n    \"customLogo\": null\n  }\n}"
+            },
+            "url": "{{api_base}}/customization-drafts"
+          }
+        },
+        {
+          "name": "Restore Saved Draft (Auth or X-Guest-Token)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{api_base}}/customization-drafts/{{draft_id}}"
+          }
+        },
+        {
+          "name": "Update Saved Draft (PUT/PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Coastal Blue Spec v2\",\n  \"configuration\": {\n    \"schemaVersion\": 2,\n    \"boatModelSlug\": \"{{boat_slug}}\",\n    \"colors\": {\n      \"Hull_Main\": \"#0891B2\"\n    },\n    \"designPattern\": {\n      \"patternId\": \"plain\",\n      \"primaryColor\": \"#0891B2\",\n      \"secondaryColor\": \"#FFFFFF\",\n      \"accentColor\": \"#F59E0B\"\n    },\n    \"boatName\": {\n      \"text\": \"SEA STAR\",\n      \"fontFamily\": \"sans\",\n      \"fontSize\": 42,\n      \"fontWeight\": \"700\",\n      \"color\": \"#FFFFFF\",\n      \"outlineColor\": \"#092D40\",\n      \"positionX\": 52,\n      \"positionY\": 45,\n      \"rotation\": 0,\n      \"side\": \"both\"\n    },\n    \"stickers\": [],\n    \"customLogo\": null\n  }\n}"
+            },
+            "url": "{{api_base}}/customization-drafts/{{draft_id}}"
+          }
+        },
+        {
+          "name": "Delete Saved Draft",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{api_base}}/customization-drafts/{{draft_id}}"
+          }
+        },
+        {
+          "name": "Fetch Private Uploaded Asset",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{base_url}}/customization-assets/{{asset_uuid}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Customization Requests",
+      "item": [
+        {
+          "name": "Submit Customization Request (Idempotent)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"boat_model_slug\": \"{{boat_slug}}\",\n  \"idempotency_key\": \"{{idempotency_key}}\",\n  \"customer\": {\n    \"full_name\": \"Kasun Perera\",\n    \"phone_number\": \"+94771234567\",\n    \"email\": \"{{customer_email}}\",\n    \"address\": \"Negombo\"\n  },\n  \"additional_requirements\": \"Reinforced bow rail mount\",\n  \"confirmed\": true,\n  \"configuration\": {\n    \"schemaVersion\": 2,\n    \"boatModelSlug\": \"{{boat_slug}}\",\n    \"colors\": {\n      \"Hull_Main\": \"#126B9A\",\n      \"Hull_Bottom\": \"#092D40\"\n    },\n    \"designPattern\": {\n      \"patternId\": \"classic_stripe\",\n      \"primaryColor\": \"#0891B2\",\n      \"secondaryColor\": \"#FFFFFF\",\n      \"accentColor\": \"#F59E0B\"\n    },\n    \"boatName\": {\n      \"text\": \"OCEAN KING\",\n      \"fontFamily\": \"sans\",\n      \"fontSize\": 42,\n      \"fontWeight\": \"700\",\n      \"color\": \"#FFFFFF\",\n      \"outlineColor\": \"#092D40\",\n      \"positionX\": 50,\n      \"positionY\": 45,\n      \"rotation\": 0,\n      \"side\": \"both\"\n    },\n    \"stickers\": [],\n    \"customLogo\": null\n  },\n  \"preview_asset_ids\": []\n}"
+            },
+            "url": "{{api_base}}/customization-requests"
+          }
+        },
+        {
+          "name": "List My Customization Requests (Authenticated)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{api_base}}/customization-requests?status=&page=1&per_page=15"
+          }
+        },
+        {
+          "name": "Get Request Details (Auth or X-Guest-Token)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{api_base}}/customization-requests/{{request_reference}}"
+          }
+        },
+        {
+          "name": "Download Request Summary PDF",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{api_base}}/customization-requests/{{request_reference}}/pdf"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Quotations & Orders",
+      "item": [
+        {
+          "name": "List My Quotations (Authenticated)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{api_base}}/quotations?status=&page=1&per_page=15"
+          }
+        },
+        {
+          "name": "Get Quotation Details",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{api_base}}/quotations/{{quotation_number}}"
+          }
+        },
+        {
+          "name": "Download Quotation PDF",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{api_base}}/quotations/{{quotation_number}}/pdf"
+          }
+        },
+        {
+          "name": "Accept Quotation Revision",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"revision_number\": {{quotation_revision}},\n  \"confirm_configuration\": true,\n  \"confirm_pricing\": true,\n  \"confirm_terms\": true,\n  \"remarks\": \"Approved from mobile app.\"\n}"
+            },
+            "url": "{{api_base}}/quotations/{{quotation_number}}/accept"
+          }
+        },
+        {
+          "name": "Decline Quotation",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"remarks\": \"Outside budget at this time.\"\n}"
+            },
+            "url": "{{api_base}}/quotations/{{quotation_number}}/decline"
+          }
+        },
+        {
+          "name": "Request Quotation Changes",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"remarks\": \"Please revise delivery lead time.\"\n}"
+            },
+            "url": "{{api_base}}/quotations/{{quotation_number}}/request-changes"
+          }
+        },
+        {
+          "name": "List My Orders (Authenticated)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{api_base}}/orders?status=&page=1&per_page=15"
+          }
+        },
+        {
+          "name": "Get Order Details",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{api_base}}/orders/{{order_number}}"
+          }
+        },
+        {
+          "name": "Get Order Tracking Timeline",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{api_base}}/orders/{{order_number}}/history"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. Customer Notifications",
+      "item": [
+        {
+          "name": "List Customer Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{api_base}}/notifications?unread=0&page=1&per_page=15"
+          }
+        },
+        {
+          "name": "Get Unread Notification Count",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{api_base}}/notifications/unread-count"
+          }
+        },
+        {
+          "name": "Mark Notification As Read",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{api_base}}/notifications/{{notification_id}}/read"
+          }
+        },
+        {
+          "name": "Mark All Notifications As Read",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{api_base}}/notifications/read-all"
+          }
+        }
+      ]
+    },
+    {
+      "name": "08. Error & Auth Boundary Checks",
+      "item": [
+        {
+          "name": "Unauthenticated Request (Expect 401)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{api_base}}/customization-requests"
+          }
+        },
+        {
+          "name": "Customer Accessing Admin API (Expect 403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{bearer_token}}" }
+            ],
+            "url": "{{api_base}}/admin/dashboard"
+          }
+        },
+        {
+          "name": "Validation Failure Sample (Expect 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"boat_model_slug\": \"\"\n}"
+            },
+            "url": "{{api_base}}/customization-drafts"
+          }
+        }
+      ]
+    }
+  ]
+}

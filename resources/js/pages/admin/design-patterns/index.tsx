@@ -576,8 +576,45 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
                 onClose={() => setDrawerOpen(false)}
                 title={editingPattern ? `Edit Pattern: ${editingPattern.name}` : 'Create Design Pattern'}
                 subtitle="Configure pattern template identifier, default colours, colour channels, and preview/mask images."
+                isDirty={
+                    drawerOpen &&
+                    (editingPattern
+                        ? form.name !== editingPattern.name ||
+                          form.code !== editingPattern.code ||
+                          form.description !== (editingPattern.description ?? '') ||
+                          form.renderer_type !== editingPattern.rendererType ||
+                          form.primary_default_color !== editingPattern.primaryDefaultColor ||
+                          form.secondary_default_color !== editingPattern.secondaryDefaultColor ||
+                          form.accent_default_color !== editingPattern.accentDefaultColor ||
+                          form.ch_primary !== editingPattern.customizableChannels.primary ||
+                          form.ch_secondary !== editingPattern.customizableChannels.secondary ||
+                          form.ch_accent !== editingPattern.customizableChannels.accent ||
+                          form.sort_order !== editingPattern.sortOrder ||
+                          form.is_active !== editingPattern.isActive ||
+                          form.preview_image !== null ||
+                          form.mask_image !== null
+                        : form.name !== '' ||
+                          form.code !== '' ||
+                          form.description !== '' ||
+                          form.renderer_type !== 'procedural' ||
+                          form.preview_image !== null ||
+                          form.mask_image !== null)
+                }
+                isSubmitting={submitting}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Saving...' : editingPattern ? 'Save Pattern' : 'Create Pattern'}
+                            type="submit"
+                            form="design-pattern-drawer-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
             >
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form id="design-pattern-drawer-form" onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-2 gap-3">
                         <TextInput
                             label="Pattern Name"
@@ -714,16 +751,6 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
                             />
                         </div>
                     </div>
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <Button label="Cancel" variant="secondary" onClick={() => setDrawerOpen(false)} />
-                        <Button
-                            label={editingPattern ? 'Save Pattern' : 'Create Pattern'}
-                            type="submit"
-                            variant="primary"
-                            isLoading={submitting}
-                        />
-                    </div>
                 </form>
             </RightDrawer>
 
@@ -733,8 +760,14 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
                 onClose={() => setCompatPattern(null)}
                 title={`Compatible Boats: ${compatPattern?.name ?? ''}`}
                 subtitle="UV texture patterns validate that the target boat GLB asset includes UV mapping (TEXCOORD_0)."
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button label="Save Compatibility" type="submit" form="design-pattern-compat-form" variant="primary" />
+                    </>
+                )}
             >
-                <form onSubmit={handleSaveCompatibility} className="space-y-4">
+                <form id="design-pattern-compat-form" onSubmit={handleSaveCompatibility} className="space-y-4">
                     {errors.compatibility && (
                         <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{errors.compatibility}</p>
                     )}
@@ -762,11 +795,6 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
                                 </label>
                             );
                         })}
-                    </div>
-
-                    <div className="flex justify-end gap-2">
-                        <Button label="Cancel" variant="secondary" onClick={() => setCompatPattern(null)} />
-                        <Button label="Save Compatibility" type="submit" variant="primary" />
                     </div>
                 </form>
             </RightDrawer>

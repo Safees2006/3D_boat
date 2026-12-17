@@ -371,8 +371,20 @@ Mounted under both `/api/*` and `/api/v1/*`:
 
 ---
 
-## Planned API v1 Modules (Future Phases)
+## Mobile Integration & OpenAPI / Postman Package *(Phase 09 Complete)*
 
-| Phase | Endpoint Group | Purpose |
+Full mobile request/response payloads, JS WebView bridge specifications, and client architecture are documented in:
+- [docs/MOBILE_API_DOCUMENTATION.md](MOBILE_API_DOCUMENTATION.md)
+- [docs/MOBILE_INTEGRATION.md](MOBILE_INTEGRATION.md)
+- [docs/openapi/boatcraft-mobile-v1.openapi.yaml](openapi/boatcraft-mobile-v1.openapi.yaml)
+- [docs/postman/BoatCraft-Mobile-API.postman_collection.json](postman/BoatCraft-Mobile-API.postman_collection.json)
+
+### Added Phase 09 `/api/v1/*` Endpoints
+
+| Endpoint Group | Endpoints | Notes |
 | --- | --- | --- |
-| Mobile Client Auth | `/api/v1/auth/*` | Customer mobile login, registration, logout, token revocation, profile |
+| Mobile Auth (`/api/v1/auth/*`, `throttle:mobile-auth` 10/min) | `POST /register`, `POST /login`, `POST /forgot-password`, `POST /reset-password`, `GET /me`, `PATCH /me`, `PUT /password`, `POST /logout`, `POST /logout-all` | Customer role only (blocks `admin` `403` and inactive accounts `403`), Sanctum Bearer token with `mobile_token_expiration_days` (`30`) |
+| Mobile WebView Launcher | `POST /api/v1/mobile/webview-session` | Authenticated customer requests a single-use 60s launch URL (`/mobile/webview-launch?code=...`) for `/mobile/boats/{slug}/customize` |
+| Draft & PDF Parity | `GET /api/v1/customization-drafts`, `PATCH /api/v1/customization-drafts/{draft}`, `GET /api/v1/customization-requests/{reference}/pdf` | Paginated owner drafts + `application/pdf` stream (Sanctum owner or `X-Guest-Token` / `?token=`) |
+| Status Filtering Parity | `GET /api/v1/quotations?status=...`, `GET /api/v1/orders?status=...` | Validated status filtering; customer quotations exclude `Draft` |
+| Customer Notifications | `GET /api/v1/notifications`, `PATCH /api/v1/notifications/{id}/read`, `POST /api/v1/notifications/read-all` | Customer-scoped DB notifications excluding internal admin notes |

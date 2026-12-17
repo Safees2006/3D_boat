@@ -67,6 +67,8 @@
 - Built `/admin/pricing-rules`, full-page quotation creation from approved requests (`/admin/quotations/create/{reference}`), quotation listing/management (`/admin/quotations`, `/admin/quotations/{id}`), immutable numbered revisions, `QuotationPdfService` PDF export, customer quotation portal (`/quotations/{reference}`), atomic order conversion, manufacturing order tracking (`/admin/orders`, `/admin/orders/{id}`, `/orders/{reference}`), Admin notifications, Sales dashboard KPIs/charts, `/saved-designs` quotation & order integration, and full `/api/admin/*` + `/api/quotations/*` + `/api/orders/*` REST parity.
 - Documented workflows in `docs/QUOTATION_AND_ORDER_WORKFLOW.md` and verified via Pest feature/API tests (`AdminBoatPricingRuleTest`, `AdminQuotationAndOrderTest`, `SalesQuotationAndOrderApiTest`).
 
-## Phase 09: Flutter Mobile App Integration
-- Add Sanctum mobile token auth endpoints (`/api/v1/auth/login`, `/register`, `/logout`, `/me`) and validate complete REST API v1 contract against Flutter mobile client requirements.
-- End-to-end API contract verification, scheduled pruning of expired temporary assets/drafts, load checks, and release documentation.
+## Phase 09: Flutter Mobile App Integration & API Finalization *(Backend, WebView & Handover Complete)*
+- Added Sanctum mobile customer auth (`/api/v1/auth/register`, `/login`, `/logout`, `/logout-all`, `/me`, `/password`, `/forgot-password`, `/reset-password`) enforcing customer-only mobile tokens and `throttle:mobile-auth` (`10/min`).
+- Added mobile parity endpoints: `GET /api/v1/customization-drafts`, `PATCH /api/v1/customization-drafts/{draft}`, `GET /api/v1/customization-requests/{reference}/pdf`, validated `?status=` filtering on quotations/orders, and `GET/PATCH/POST /api/v1/notifications*`.
+- Added scoped single-use WebView session exchange (`POST /api/v1/mobile/webview-session` -> `GET /mobile/webview-launch` -> `GET /mobile/boats/{slug}/customize`) and `window.BoatCraftMobileBridge` (`v1`) for headless 3D configurator embedding.
+- Scheduled daily cleanup (`boatcraft:prune-expired` at `02:30`) and delivered OpenAPI 3.0.3 spec, Postman collection/environments, `docs/MOBILE_INTEGRATION.md`, and `docs/MOBILE_API_DOCUMENTATION.md`. *(Native Flutter implementation remains in the external mobile repo using the handover package.)*

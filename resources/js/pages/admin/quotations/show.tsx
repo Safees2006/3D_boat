@@ -798,8 +798,25 @@ export default function AdminQuotationShow({ quotation, currencies, optionalRule
                 onClose={() => setConvertDrawerOpen(false)}
                 title="Convert Accepted Quotation to Order"
                 subtitle="Creates an immutable confirmed order preserving exact accepted pricing, items, and 3D configuration."
+                isDirty={
+                    convertDrawerOpen &&
+                    (convertDates.estimated_production_start_date !== '' || convertDates.estimated_completion_date !== '')
+                }
+                isSubmitting={processing}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" type="button" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Creating Order...' : 'Confirm & Create Order'}
+                            type="submit"
+                            form="convert-quotation-order-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
             >
-                <form onSubmit={handleConvertSubmit} className="space-y-4">
+                <form id="convert-quotation-order-form" onSubmit={handleConvertSubmit} className="space-y-4">
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-900">
                         <div>
                             Quotation: <strong>{quotation.quotationNumber}</strong> (Rev #{quotation.currentRevisionNumber})
@@ -827,11 +844,6 @@ export default function AdminQuotationShow({ quotation, currencies, optionalRule
                         onChange={(val) => setConvertDates((p) => ({ ...p, estimated_completion_date: val ?? '' }))}
                         width="100%"
                     />
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <Button label="Cancel" type="button" variant="secondary" onClick={() => setConvertDrawerOpen(false)} />
-                        <Button label="Confirm & Create Order" type="submit" variant="primary" isLoading={processing} />
-                    </div>
                 </form>
             </RightDrawer>
         </AdminLayout>

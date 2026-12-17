@@ -12,6 +12,7 @@ use App\Http\Controllers\Customer\CustomerQuotationController;
 use App\Http\Controllers\Customer\CustomizationAssetAccessController;
 use App\Http\Controllers\Customer\CustomizationRequestConfirmationController;
 use App\Http\Controllers\Customer\HomeController;
+use App\Http\Controllers\Customer\MobileBoatCustomizationController;
 use App\Http\Controllers\Customer\SavedDesignsController;
 use Illuminate\Support\Facades\Route;
 
@@ -94,3 +95,11 @@ Route::prefix('web')->name('web.')->group(function () {
 
 Route::get('/boat-configurator', BoatConfiguratorController::class)
     ->name('boat-configurator');
+
+// Mobile WebView 3D Configurator & Scoped Session Launch
+Route::prefix('mobile')->name('mobile.')->group(function () {
+    Route::get('/webview-launch', [MobileBoatCustomizationController::class, 'launch'])
+        ->name('webview-launch');
+    Route::get('/boats/{slug}/customize', [MobileBoatCustomizationController::class, 'show'])
+        ->name('boats.customize');
+});

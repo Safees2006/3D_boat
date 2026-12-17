@@ -487,8 +487,36 @@ export default function AdminBoatCategoriesIndex({ categories, filters }: AdminB
                 onClose={() => setDrawerOpen(false)}
                 title={editingCategory ? 'Edit Boat Category' : 'Add New Boat Category'}
                 subtitle="Categories group Sri Lankan FRP fishing boats in the catalogue and mobile API. Inactive categories are hidden from customers."
+                isDirty={
+                    drawerOpen &&
+                    (editingCategory
+                        ? data.name !== editingCategory.name ||
+                          data.description !== (editingCategory.description ?? '') ||
+                          data.sort_order !== editingCategory.sortOrder ||
+                          data.is_active !== editingCategory.isActive ||
+                          data.image !== null ||
+                          data.remove_image
+                        : data.name !== '' ||
+                          data.description !== '' ||
+                          data.sort_order !== 0 ||
+                          !data.is_active ||
+                          data.image !== null)
+                }
+                isSubmitting={processing}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Saving...' : editingCategory ? 'Save Changes' : 'Create Category'}
+                            type="submit"
+                            form="boat-category-drawer-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
             >
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form id="boat-category-drawer-form" onSubmit={handleSubmit} className="space-y-4">
                     <div className="space-y-1.5">
                         <TextInput
                             label="Category Name"
@@ -570,16 +598,6 @@ export default function AdminBoatCategoriesIndex({ categories, filters }: AdminB
                             />
                         </div>
                     </div>
-
-                    <div className="flex justify-end gap-2 pt-3">
-                        <Button label="Cancel" variant="secondary" onClick={() => setDrawerOpen(false)} />
-                        <Button
-                            label={editingCategory ? 'Save Changes' : 'Create Category'}
-                            type="submit"
-                            variant="primary"
-                            isLoading={processing}
-                        />
-                    </div>
                 </form>
             </RightDrawer>
 
@@ -589,6 +607,8 @@ export default function AdminBoatCategoriesIndex({ categories, filters }: AdminB
                 onClose={() => setViewingCategory(null)}
                 title={viewingCategory?.name ?? 'Category Details'}
                 subtitle="Inspect category metadata, visibility, and linked boat models."
+                isDirty={false}
+                footer={({ requestClose }) => <Button label="Close" variant="secondary" onClick={requestClose} />}
             >
                 {viewingCategory && (
                     <div className="space-y-5">

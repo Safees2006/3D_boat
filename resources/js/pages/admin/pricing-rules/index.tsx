@@ -433,8 +433,46 @@ export default function AdminPricingRulesIndex({
                 onClose={() => setDrawerOpen(false)}
                 title={editingRule ? 'Edit Pricing Rule' : 'Add Pricing Rule'}
                 subtitle="Define pricing rates cleanly. Mark explicitly free items as Free, or leave amount blank to require manual quotation entry."
+                isDirty={
+                    drawerOpen &&
+                    (editingRule
+                        ? (form.boat_model_id !== '' ? Number(form.boat_model_id) : null) !== editingRule.boatModelId ||
+                          form.category !== editingRule.category ||
+                          form.name !== editingRule.name ||
+                          form.description !== (editingRule.description ?? '') ||
+                          form.charge_type !== editingRule.chargeType ||
+                          form.currency !== editingRule.currency ||
+                          form.unit_price !== (editingRule.unitPrice ?? '') ||
+                          form.is_free !== editingRule.isFree ||
+                          form.is_optional !== editingRule.isOptional ||
+                          form.pattern_code !== (editingRule.conditionMeta?.pattern_code ?? '') ||
+                          form.sort_order !== editingRule.sortOrder ||
+                          form.is_active !== editingRule.isActive
+                        : form.boat_model_id !== '' ||
+                          form.category !== 'base_boat' ||
+                          form.name !== '' ||
+                          form.description !== '' ||
+                          form.charge_type !== 'fixed' ||
+                          form.unit_price !== '' ||
+                          form.is_free ||
+                          form.pattern_code !== '' ||
+                          form.free_zones_limit !== '')
+                }
+                isSubmitting={saving}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" type="button" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Saving...' : editingRule ? 'Update Rule' : 'Save Rule'}
+                            type="submit"
+                            form="pricing-rule-drawer-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
             >
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form id="pricing-rule-drawer-form" onSubmit={handleSubmit} className="space-y-4">
                     <Selector
                         label="Applies To Boat Model"
                         value={form.boat_model_id || '__global__'}
@@ -562,11 +600,6 @@ export default function AdminPricingRulesIndex({
                                 onChange={(checked) => setForm((p) => ({ ...p, is_active: checked }))}
                             />
                         </div>
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <Button label="Cancel" type="button" variant="secondary" onClick={() => setDrawerOpen(false)} />
-                        <Button label={editingRule ? 'Update Rule' : 'Save Rule'} type="submit" variant="primary" isLoading={saving} />
                     </div>
                 </form>
             </RightDrawer>

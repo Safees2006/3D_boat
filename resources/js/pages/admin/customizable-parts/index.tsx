@@ -550,8 +550,37 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                 onClose={() => setDrawerOpen(false)}
                 title={editingPart ? `Edit Part: ${editingPart.displayName}` : 'Add Customizable Part Mapping'}
                 subtitle="Group one or more GLB meshes under a stable customization identifier."
+                isDirty={
+                    drawerOpen &&
+                    (editingPart
+                        ? form.part_key !== editingPart.partKey ||
+                          form.display_name !== editingPart.displayName ||
+                          form.default_color !== editingPart.defaultColor ||
+                          form.allow_custom_hex !== editingPart.allowCustomHex ||
+                          form.is_customizable !== editingPart.isCustomizable ||
+                          form.sort_order !== editingPart.sortOrder ||
+                          form.is_active !== editingPart.isActive ||
+                          JSON.stringify(form.mesh_names) !== JSON.stringify(editingPart.meshNames)
+                        : form.part_key !== '' ||
+                          form.display_name !== '' ||
+                          form.mesh_names.length > 0 ||
+                          form.default_color !== '#2563EB')
+                }
+                isSubmitting={submitting}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Saving...' : editingPart ? 'Save Part Mapping' : 'Create Part Mapping'}
+                            type="submit"
+                            form="boat-part-drawer-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
             >
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form id="boat-part-drawer-form" onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-2 gap-3">
                         <TextInput
                             label="Part Identifier"
@@ -657,16 +686,6 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                             size="sm"
                             value={form.is_active}
                             onChange={(checked) => setForm((p) => ({ ...p, is_active: checked }))}
-                        />
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <Button label="Cancel" variant="secondary" onClick={() => setDrawerOpen(false)} />
-                        <Button
-                            label={editingPart ? 'Save Part Mapping' : 'Create Part Mapping'}
-                            type="submit"
-                            variant="primary"
-                            isLoading={submitting}
                         />
                     </div>
                 </form>

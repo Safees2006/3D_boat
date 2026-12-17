@@ -471,8 +471,32 @@ export default function AdminOrderShow({ order, trackingUrl }: AdminOrderShowPro
                 onClose={() => setStatusDrawerOpen(false)}
                 title="Update Production & Delivery Status"
                 subtitle="Transitions follow explicit manufacturing milestones. Delivered and Cancelled orders cannot be reopened."
+                isDirty={
+                    statusDrawerOpen &&
+                    (statusForm.status !== (order.allowedTransitions[0]?.status ?? order.status) ||
+                        statusForm.estimated_production_start_date !== (order.estimatedProductionStartDate ?? '') ||
+                        statusForm.actual_production_start_date !== (order.actualProductionStartDate ?? '') ||
+                        statusForm.estimated_completion_date !== (order.estimatedCompletionDate ?? '') ||
+                        statusForm.actual_completion_date !== (order.actualCompletionDate ?? '') ||
+                        statusForm.delivery_date !== (order.deliveryDate ?? '') ||
+                        statusForm.remarks !== '' ||
+                        !statusForm.customer_visible)
+                }
+                isSubmitting={savingStatus}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" type="button" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Saving...' : 'Save Status Update'}
+                            type="submit"
+                            form="order-status-drawer-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
             >
-                <form onSubmit={handleStatusSubmit} className="space-y-4">
+                <form id="order-status-drawer-form" onSubmit={handleStatusSubmit} className="space-y-4">
                     <Selector
                         label="Next Status"
                         isRequired
@@ -545,11 +569,6 @@ export default function AdminOrderShow({ order, trackingUrl }: AdminOrderShowPro
                         value={statusForm.customer_visible}
                         onChange={(checked) => setStatusForm((p) => ({ ...p, customer_visible: checked }))}
                     />
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <Button label="Cancel" type="button" variant="secondary" onClick={() => setStatusDrawerOpen(false)} />
-                        <Button label="Save Status Update" type="submit" variant="primary" isLoading={savingStatus} />
-                    </div>
                 </form>
             </RightDrawer>
         </AdminLayout>

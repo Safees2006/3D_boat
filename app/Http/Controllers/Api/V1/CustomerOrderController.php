@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\OrderStatus;
 use App\Http\Resources\Api\V1\CustomerOrderResource;
 use App\Models\Order;
 use App\Services\CustomerOrderService;
@@ -24,15 +25,22 @@ class CustomerOrderController extends ApiController
             return $this->error('Authentication required.', 401);
         }
 
+        $statusFilter = $request->query('status');
+        if (is_string($statusFilter) && $statusFilter !== '' && OrderStatus::tryFrom($statusFilter) === null) {
+            return $this->error('Invalid order status filter.', 422);
+        }
+
         $orders = Order::query()
             ->with(['quotation:id,quotation_number'])
             ->where(function (Builder $query) use ($user) {
                 $query->where('user_id', $user->id)
                     ->orWhereHas('customer', fn (Builder $cq) => $cq->where('user_id', $user->id));
             })
+            ->when(is_string($statusFilter) && $statusFilter !== '', fn (Builder $q) => $q->where('status', $statusFilter))
             ->orderByDesc('order_date')
             ->orderByDesc('id')
-            ->paginate($this->resolvePerPage($request));
+            ->paginate($this->resolvePerPage($request))
+            ->withQueryString();
 
         return $this->paginated(
             CustomerOrderResource::collection($orders),

@@ -10,6 +10,7 @@ use App\Models\CustomizationRequestActivityLog;
 use App\Models\CustomizationRequestNote;
 use App\Models\CustomizationRequestStatusHistory;
 use App\Models\User;
+use App\Notifications\CustomerRequestStatusNotification;
 use App\Support\BoatPresenter;
 use App\Support\PublicAssetUrl;
 use Carbon\Carbon;
@@ -125,7 +126,7 @@ class AdminCustomizationRequestService
             ]);
         }
 
-        return DB::transaction(function () use ($record, $nextStatus, $actor, $trimmedReason, $expectedCurrentStatus): CustomizationRequest {
+        $updated = DB::transaction(function () use ($record, $nextStatus, $actor, $trimmedReason, $expectedCurrentStatus): CustomizationRequest {
             /** @var CustomizationRequest $locked */
             $locked = CustomizationRequest::query()
                 ->whereKey($record->id)
@@ -198,7 +199,8 @@ class AdminCustomizationRequestService
             ]);
 
             return $locked->fresh([
-                'customer',
+                'user',
+                'customer.user',
                 'boatModel.category',
                 'boatModelAsset',
                 'assignedReviewer',
@@ -212,6 +214,13 @@ class AdminCustomizationRequestService
                 'activityLogs.actor',
             ]);
         });
+
+        $customerUser = $updated->user ?? $updated->customer?->user;
+        if ($customerUser !== null && ! $customerUser->isAdmin() && $customerUser->is_active) {
+            $customerUser->notify(new CustomerRequestStatusNotification($updated, $nextStatus, $trimmedReason !== '' ? $trimmedReason : null));
+        }
+
+        return $updated;
     }
 
     public function assignReviewer(

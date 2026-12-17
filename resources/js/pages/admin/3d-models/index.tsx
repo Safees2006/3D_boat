@@ -390,8 +390,33 @@ export default function AdminThreeDModelsIndex({ assets, boatModels, maxGlbSizeK
                 onClose={() => setUploadOpen(false)}
                 title="Upload New 3D GLB Version"
                 subtitle="Uploads create a new versioned asset record and run server-side glTF 2.0 binary & mesh inspection."
+                isDirty={
+                    uploadOpen &&
+                    (form.boat_model_id !== (boatModels[0] ? String(boatModels[0].id) : '') ||
+                        form.asset_version !== '' ||
+                        form.glb_file !== null ||
+                        form.notes !== '' ||
+                        form.rotation_x !== '0' ||
+                        form.rotation_y !== '0' ||
+                        form.rotation_z !== '0' ||
+                        form.scale !== '1' ||
+                        !form.activate_immediately)
+                }
+                isSubmitting={uploading}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Uploading...' : 'Upload & Inspect GLB'}
+                            type="submit"
+                            form="upload-glb-asset-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
             >
-                <form onSubmit={handleUploadSubmit} className="space-y-4">
+                <form id="upload-glb-asset-form" onSubmit={handleUploadSubmit} className="space-y-4">
                     <Selector
                         label="Target Boat Model"
                         isRequired
@@ -499,16 +524,6 @@ export default function AdminThreeDModelsIndex({ assets, boatModels, maxGlbSizeK
                         onChange={(checked) => setForm((p) => ({ ...p, activate_immediately: checked }))}
                         size="sm"
                     />
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <Button label="Cancel" variant="secondary" onClick={() => setUploadOpen(false)} />
-                        <Button
-                            label={uploading ? 'Uploading...' : 'Upload & Inspect GLB'}
-                            type="submit"
-                            variant="primary"
-                            isLoading={uploading}
-                        />
-                    </div>
                 </form>
             </RightDrawer>
 

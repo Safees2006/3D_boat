@@ -25,7 +25,8 @@ app/
 ├── Actions/                    # Focused single-purpose domain business operations
 ├── Console/
 │   └── Commands/
-│       └── CreateAdminCommand.php     # `boatcraft:create-admin` interactive Admin initializer
+│       ├── CreateAdminCommand.php            # `boatcraft:create-admin` interactive Admin initializer
+│       └── PruneExpiredCustomizationData.php # `boatcraft:prune-expired` daily cleanup of expired drafts & temp uploads
 ├── Enums/
 │   ├── CustomizationAssetType.php     # custom_logo, preview_image
 │   ├── CustomizationRequestStatus.php # submitted, under_review, changes_requested, approved, rejected, cancelled + state machine
@@ -61,12 +62,15 @@ app/
 │   │   │       ├── ApiController.php               # Base API v1 controller (pagination & response helpers)
 │   │   │       ├── BoatCategoryController.php      # GET /api/boat-categories & /api/v1/boat-categories
 │   │   │       ├── BoatModelController.php         # GET /api/boat-models, /{slug}, /customization-options, /default-configuration, /design-patterns, /stickers
+│   │   │       ├── CustomerAuthController.php      # Customer Sanctum mobile auth (/api/v1/auth/*)
+│   │   │       ├── CustomerNotificationController.php # Customer DB notifications (/api/v1/notifications/*)
 │   │   │       ├── CustomerOrderController.php     # Customer GET /api/orders, /{reference}, /{reference}/history
 │   │   │       ├── CustomerQuotationController.php # Customer GET /api/quotations, /{ref}, /{ref}/pdf & accept/decline/changes
 │   │   │       ├── CustomizationAssetController.php # POST /api/customization-assets & /web/customization-assets
 │   │   │       ├── CustomizationDraftController.php # CRUD /api/customization-drafts & /web/customization-drafts
-│   │   │       ├── CustomizationRequestController.php # POST/GET /api/customization-requests & /web/customization-requests
-│   │   │       └── HealthController.php            # GET /api/v1/health readiness endpoint
+│   │   │       ├── CustomizationRequestController.php # POST/GET /api/customization-requests, /{ref}/pdf & /web/customization-requests
+│   │   │       ├── HealthController.php            # GET /api/v1/health readiness endpoint
+│   │   │       └── MobileWebViewSessionController.php # POST /api/v1/mobile/webview-session single-use launcher
 │   │   ├── Auth/               # Starter authentication controllers (preserved + role-aware admin redirect)
 │   │   ├── Customer/           # Inertia controllers for Customer-facing pages & configurator
 │   │   │   ├── BoatCatalogueController.php                # GET /boats & /boats/{slug}
@@ -78,6 +82,7 @@ app/
 │   │   │   ├── CustomizationAssetAccessController.php     # Private & signed GET /customization-assets/{uuid}
 │   │   │   ├── CustomizationRequestConfirmationController.php # GET /customization-requests/{ref}/confirmation & /pdf
 │   │   │   ├── HomeController.php                         # GET /
+│   │   │   ├── MobileBoatCustomizationController.php        # GET /mobile/webview-launch & /mobile/boats/{slug}/customize
 │   │   │   └── SavedDesignsController.php                 # GET /saved-designs
 │   │   ├── Settings/           # User profile, password, appearance controllers (preserved)
 │   │   └── Controller.php      # Base Laravel controller (includes AuthorizesRequests)
@@ -122,6 +127,9 @@ app/
 │   │   ├── Sticker.php
 │   │   └── User.php                # Authenticatable user model with Sanctum HasApiTokens & single-role Admin helpers
 ├── Notifications/
+│   ├── CustomerOrderNotification.php         # DB notification sent to customers on customer-visible order status updates
+│   ├── CustomerQuotationNotification.php     # DB notification sent to customers when quotations are sent/revised/cancelled
+│   ├── CustomerRequestStatusNotification.php # DB notification sent to customers on request status transitions
 │   ├── NewCustomizationRequestNotification.php # DB notification sent to active admins on new submission
 │   ├── OrderCreatedNotification.php
 │   ├── OrderStatusUpdatedNotification.php
@@ -191,15 +199,17 @@ config/
 routes/
 ├── api/
 │   ├── admin.php               # Admin REST API routes (/api/admin/* & /api/v1/admin/*)
+│   ├── auth.php                # Mobile customer Sanctum auth & /api/v1/mobile/webview-session routes
 │   ├── catalogue.php           # Public rate-limited boat catalogue & customization-options API routes
 │   ├── customization.php       # Customization asset upload, draft CRUD & request submission API routes
+│   ├── notifications.php       # Customer DB notifications API routes (/api/v1/notifications/*)
 │   ├── sales.php               # Customer quotation & order tracking API routes (/api/quotations/*, /api/orders/*)
 │   └── v1.php                  # Versioned REST API routes (/api/v1/*, named api.v1.*)
 ├── admin.php                   # Admin Inertia routes (/admin/*, named admin.*)
-├── api.php                     # API entry point (loads api/v1.php, api/catalogue.php, api/customization.php, api/admin.php)
+├── api.php                     # API entry point (loads api/v1.php, api/auth.php, api/catalogue.php, api/customization.php, api/sales.php, api/notifications.php, api/admin.php)
 ├── auth.php                    # Authentication routes (login, register, verification, reset)
-├── console.php                 # Artisan console commands
-├── customer.php                # Customer Inertia routes, /web/customization-* handlers & private asset routes
+├── console.php                 # Artisan console commands & daily `boatcraft:prune-expired` schedule (02:30)
+├── customer.php                # Customer Inertia routes, /mobile/* WebView launcher/configurator & private asset routes
 ├── settings.php                # Profile, password, appearance routes
 └── web.php                     # Web entry point (home, dashboard, requires modular route files)
 ```
@@ -236,6 +246,7 @@ resources/js/
 │   ├── common/                 # Shared BoatCraft domain components (future)
 │   ├── configurator/           # Interactive 3D viewer & personalization components
 │   │   ├── BoatCanvasViewer.tsx
+│   │   ├── BoatConfiguratorWorkspace.tsx # Shared customer web & mobile WebView 3D configurator workspace
 │   │   ├── BoatNameSection.tsx
 │   │   ├── CameraRig.tsx
 │   │   ├── ColorCustomizationPanel.tsx
@@ -265,6 +276,7 @@ resources/js/
 ├── lib/
 │   ├── customization-client.ts   # Draft/request/asset fetch helpers, sessionStorage transfer & pending logo cache
 │   ├── hull-graphics-renderer.ts # Curved hull UV projection, normal-offset overlays & CanvasTexture generators
+│   ├── mobile-webview-bridge.ts  # Bidirectional postMessage & Flutter bridge v1 for `/mobile/boats/{slug}/customize`
 │   └── utils.ts                # Tailwind class merging & utilities
 ├── pages/
 │   ├── admin/                  # Admin Portal Inertia pages
@@ -318,6 +330,8 @@ resources/js/
 │   │   ├── order-show.tsx                       # Customer manufacturing order tracking & 3D spec (/orders/{ref})
 │   │   ├── quotation-show.tsx                   # Customer quotation inspection, PDF & accept/decline/changes portal (/quotations/{ref})
 │   │   └── saved-designs.tsx                    # Saved drafts, submitted requests, quotations & orders (/saved-designs)
+│   ├── mobile/                 # Mobile WebView Inertia pages
+│   │   └── boat-configurator.tsx                # Headless mobile 3D configurator (/mobile/boats/{slug}/customize)
 │   ├── settings/               # Profile, password, appearance pages
 │   ├── dashboard.tsx           # Authenticated starter dashboard
 │   └── welcome.tsx             # Unused starter landing page
@@ -346,7 +360,7 @@ resources/js/
 ## Test Structure (`tests/`)
 
 - `tests/Feature/Admin/` — Admin auth, workflow, boat categories, boat models, 3D assets, parts, colours, design patterns, stickers, default configurations, publishing integration, pricing rules & quotations/orders (`AdminDashboardAndWorkflowTest.php`, `AdminBoatCategoryTest.php`, `AdminBoatModelTest.php`, `AdminBoatModelAssetTest.php`, `AdminBoatPartTest.php`, `AdminColorTest.php`, `AdminDesignPatternTest.php`, `AdminStickerTest.php`, `AdminDefaultConfigurationTest.php`, `AdminPublishingAndIntegrationTest.php`, `AdminBoatPricingRuleTest.php`, `AdminQuotationAndOrderTest.php`)
-- `tests/Feature/Api/V1/` — REST API tests (`ApiFoundationTest.php`, `BoatCatalogueApiTest.php`, `CustomizationWorkflowApiTest.php`, `AdminPortalApiTest.php`, `SalesQuotationAndOrderApiTest.php`)
+- `tests/Feature/Api/V1/` — REST API tests (`ApiFoundationTest.php`, `BoatCatalogueApiTest.php`, `CustomizationWorkflowApiTest.php`, `AdminPortalApiTest.php`, `SalesQuotationAndOrderApiTest.php`, `MobileIntegrationApiTest.php`)
 - `tests/Feature/Auth/` — Existing authentication feature tests
 - `tests/Feature/Customer/` — Customer web & configurator tests (`BoatConfiguratorTest.php`, `CustomerWebsiteTest.php`, `CustomizationWorkflowTest.php`, `DynamicGlbCustomizationTest.php`)
 - `tests/Feature/Settings/` — Existing settings feature tests

@@ -1,0 +1,590 @@
+openapi: 3.0.3
+info:
+  title: BoatCraft Customer Mobile API v1
+  version: 1.0.0
+  description: >
+    Centralized Laravel 12 + Sanctum REST API v1 for the BoatCraft 3D FRP Fishing Boat
+    Customization mobile application (Android & iOS). Admin REST APIs (/api/v1/admin/*)
+    are excluded from mobile consumer distribution.
+servers:
+  - url: http://127.0.0.1:8000/api/v1
+    description: Local Development Server
+  - url: https://api.boatcraft.example.com/api/v1
+    description: Production Example Server
+components:
+  securitySchemes:
+    sanctumBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: SanctumToken
+    guestToken:
+      type: apiKey
+      in: header
+      name: X-Guest-Token
+  schemas:
+    ErrorEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+        errors:
+          nullable: true
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    ConfigurationSchemaV2:
+      type: object
+      required: [schemaVersion, colors]
+      properties:
+        schemaVersion:
+          type: integer
+          example: 2
+        boatModelSlug:
+          type: string
+        modelVersion:
+          type: string
+        colors:
+          type: object
+          additionalProperties:
+            type: string
+            pattern: '^#[0-9A-Fa-f]{6}$'
+        designPattern:
+          type: object
+          properties:
+            patternId:
+              type: string
+            primaryColor:
+              type: string
+            secondaryColor:
+              type: string
+            accentColor:
+              type: string
+        boatName:
+          type: object
+          properties:
+            text:
+              type: string
+            fontFamily:
+              type: string
+            fontSize:
+              type: integer
+            fontWeight:
+              type: string
+            color:
+              type: string
+            outlineColor:
+              type: string
+            positionX:
+              type: number
+            positionY:
+              type: number
+            rotation:
+              type: number
+            side:
+              type: string
+              enum: [left, right, both]
+        stickers:
+          type: array
+          items:
+            type: object
+        customLogo:
+          nullable: true
+          type: object
+        updatedAt:
+          type: string
+          format: date-time
+paths:
+  /health:
+    get:
+      summary: API health check
+      responses:
+        '200':
+          description: Operational metadata
+  /auth/register:
+    post:
+      summary: Register a new customer account (customer role only)
+      responses:
+        '201':
+          description: Customer created and Sanctum token returned
+        '422':
+          description: Validation error
+  /auth/login:
+    post:
+      summary: Customer login (blocks Admin and inactive accounts)
+      responses:
+        '200':
+          description: Authenticated token and customer profile
+        '403':
+          description: Admin or inactive account rejected
+        '422':
+          description: Invalid credentials
+  /auth/me:
+    get:
+      summary: Get authenticated customer profile
+      security:
+        - sanctumBearer: []
+      responses:
+        '200':
+          description: Current customer profile
+        '401':
+          description: Unauthenticated
+    patch:
+      summary: Update authenticated customer profile
+      security:
+        - sanctumBearer: []
+      responses:
+        '200':
+          description: Updated customer profile
+  /auth/logout:
+    post:
+      summary: Revoke current Sanctum access token
+      security:
+        - sanctumBearer: []
+      responses:
+        '200':
+          description: Signed out
+  /auth/logout-all:
+    post:
+      summary: Revoke all Sanctum access tokens for current customer
+      security:
+        - sanctumBearer: []
+      responses:
+        '200':
+          description: Signed out on all devices
+  /auth/forgot-password:
+    post:
+      summary: Request customer password reset link
+      responses:
+        '200':
+          description: Generic success acknowledgement
+  /auth/reset-password:
+    post:
+      summary: Complete password reset and revoke old tokens
+      responses:
+        '200':
+          description: Password reset
+  /boat-categories:
+    get:
+      summary: Paginated active boat categories
+      responses:
+        '200':
+          description: Category list
+  /boat-models:
+    get:
+      summary: Paginated active and published boat models
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: category
+          schema:
+            type: string
+        - in: query
+          name: size
+          schema:
+            type: string
+            enum: [small, medium, large]
+        - in: query
+          name: featured
+          schema:
+            type: boolean
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Paginated boat models
+  /boat-models/{slug}:
+    get:
+      summary: Published boat model details and gallery
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Boat details
+        '404':
+          description: Not found or unpublished
+  /boat-models/{slug}/customization-options:
+    get:
+      summary: Dynamic parts, colours, patterns, stickers, defaults, and GLB URL
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Configurator options payload
+  /boat-models/{slug}/default-configuration:
+    get:
+      summary: Active GLB default camera view and default configuration
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Default configuration
+  /boat-models/{slug}/design-patterns:
+    get:
+      summary: Compatible active design patterns for boat model
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Design pattern list
+  /boat-models/{slug}/stickers:
+    get:
+      summary: Compatible active stickers for boat model
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Sticker list
+  /mobile/webview-session:
+    post:
+      summary: Issue short-lived single-use opaque launch URL for WebView 3D configurator
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      responses:
+        '201':
+          description: Launch URL created
+  /customization-assets:
+    post:
+      summary: Upload custom logo or 3D preview image
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      responses:
+        '201':
+          description: Uploaded asset UUID and signed URL
+  /customization-drafts:
+    get:
+      summary: List authenticated customer saved customization drafts
+      security:
+        - sanctumBearer: []
+      responses:
+        '200':
+          description: Paginated drafts
+    post:
+      summary: Save customization draft
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      responses:
+        '201':
+          description: Draft saved
+  /customization-drafts/{draft}:
+    get:
+      summary: Restore saved draft
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      parameters:
+        - in: path
+          name: draft
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Draft and restore payload
+    put:
+      summary: Update saved draft
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      parameters:
+        - in: path
+          name: draft
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Draft updated
+    patch:
+      summary: Update saved draft
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      parameters:
+        - in: path
+          name: draft
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Draft updated
+    delete:
+      summary: Delete saved draft
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      parameters:
+        - in: path
+          name: draft
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Draft deleted
+  /customization-requests:
+    get:
+      summary: List authenticated customer customization requests
+      security:
+        - sanctumBearer: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated requests
+    post:
+      summary: Submit customization request idempotently
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      responses:
+        '201':
+          description: Request created
+        '200':
+          description: Idempotent replay returned existing request
+  /customization-requests/{reference}:
+    get:
+      summary: Get customization request details
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      parameters:
+        - in: path
+          name: reference
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request snapshot and history
+  /customization-requests/{reference}/pdf:
+    get:
+      summary: Download customization request summary PDF
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      parameters:
+        - in: path
+          name: reference
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: PDF document stream
+  /quotations:
+    get:
+      summary: List authenticated customer quotations
+      security:
+        - sanctumBearer: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated quotations
+  /quotations/{reference}:
+    get:
+      summary: View issued quotation details
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      parameters:
+        - in: path
+          name: reference
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quotation details without private admin notes
+  /quotations/{reference}/pdf:
+    get:
+      summary: Download quotation PDF
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      parameters:
+        - in: path
+          name: reference
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: PDF document stream
+  /quotations/{reference}/accept:
+    post:
+      summary: Accept current issued quotation revision
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      parameters:
+        - in: path
+          name: reference
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quotation accepted
+  /quotations/{reference}/decline:
+    post:
+      summary: Decline quotation
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      parameters:
+        - in: path
+          name: reference
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quotation declined
+  /quotations/{reference}/request-changes:
+    post:
+      summary: Request quotation revision
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      parameters:
+        - in: path
+          name: reference
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Change request recorded
+  /orders:
+    get:
+      summary: List authenticated customer confirmed orders
+      security:
+        - sanctumBearer: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated orders
+  /orders/{reference}:
+    get:
+      summary: Get customer order details
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      parameters:
+        - in: path
+          name: reference
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Order details
+  /orders/{reference}/history:
+    get:
+      summary: Get customer-visible manufacturing order timeline
+      security:
+        - sanctumBearer: []
+        - guestToken: []
+      parameters:
+        - in: path
+          name: reference
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Order tracking timeline
+  /notifications:
+    get:
+      summary: List customer-visible notifications
+      security:
+        - sanctumBearer: []
+      parameters:
+        - in: query
+          name: unread
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Paginated notifications
+  /notifications/unread-count:
+    get:
+      summary: Unread customer notification count
+      security:
+        - sanctumBearer: []
+      responses:
+        '200':
+          description: Unread count
+  /notifications/{notification}/read:
+    post:
+      summary: Mark single notification read
+      security:
+        - sanctumBearer: []
+      parameters:
+        - in: path
+          name: notification
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Updated read timestamp
+  /notifications/read-all:
+    post:
+      summary: Mark all customer notifications read
+      security:
+        - sanctumBearer: []
+      responses:
+        '200':
+          description: Cleared unread count

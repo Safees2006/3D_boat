@@ -33,7 +33,7 @@
 | Automated Testing | Pest PHP | `^3.8` (`pestphp/pest-plugin-laravel ^3.2`, SQLite `:memory:`) |
 | Formatting / Linting | Pint, ESLint, Prettier | Installed and configured |
 | 3D Rendering Stack | Three.js, R3F, Drei | `three ^0.187.0`, `@react-three/fiber ^9.8.2`, `@react-three/drei ^10.7.9`, `@types/three ^0.187.0` |
-| Future Mobile App | Flutter | Consumes `/api/v1/*` via Sanctum Bearer tokens |
+| Mobile App Integration | Laravel Sanctum + Mobile WebView | `/api/v1/*`, `/mobile/boats/{slug}/customize`, `window.BoatCraftMobileBridge`, OpenAPI 3.0.3 & Postman handover (`docs/MOBILE_INTEGRATION.md`) |
 
 ## 4. Core Architectural Principles
 

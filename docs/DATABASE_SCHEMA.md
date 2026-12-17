@@ -228,9 +228,9 @@ Verified from `database/migrations/`:
 
 ---
 
-## 2. Planned Domain Schema (Future Phases)
+## 2. Phase 09 Mobile & Notifications Usage
 
-- Mobile client token preferences and offline sync metadata if required for Flutter mobile integration.
+- No new database tables were added in Phase 09. Mobile customer authentication reuses `users` + `personal_access_tokens` (30-day token expiry via `config('boatcraft.mobile_token_expiration_days')`), customer notifications reuse Laravel's `notifications` table (`CustomerRequestStatusNotification`, `CustomerQuotationNotification`, `CustomerOrderNotification`), and single-use mobile WebView launch codes use Laravel `cache` with a 60-second TTL (`config('boatcraft.mobile_webview_code_ttl_seconds')`).
 
 ## Schema Conventions
 

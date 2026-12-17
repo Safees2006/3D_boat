@@ -119,6 +119,23 @@ export default function AdminUsersIndex({ users, filters }: AdminUsersIndexProps
         );
     };
 
+    const hasUnsavedUserChanges =
+        drawerMode === 'create'
+            ? form.data.name !== '' ||
+              form.data.email !== '' ||
+              form.data.phone_number !== '' ||
+              form.data.password !== '' ||
+              form.data.password_confirmation !== '' ||
+              !form.data.is_active
+            : drawerMode === 'edit' && editingUser !== null
+              ? form.data.name !== editingUser.name ||
+                form.data.email !== editingUser.email ||
+                form.data.phone_number !== (editingUser.phoneNumber ?? '') ||
+                form.data.password !== '' ||
+                form.data.password_confirmation !== '' ||
+                form.data.is_active !== editingUser.isActive
+              : false;
+
     return (
         <AdminLayout
             title="System Users"
@@ -290,8 +307,22 @@ export default function AdminUsersIndex({ users, filters }: AdminUsersIndexProps
                         ? 'Create an active Admin account with full administration access.'
                         : 'Leave password blank to keep the existing credentials unchanged.'
                 }
+                isDirty={hasUnsavedUserChanges}
+                isSubmitting={form.processing}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Saving...' : drawerMode === 'create' ? 'Create Admin User' : 'Save Changes'}
+                            type="submit"
+                            form="admin-user-drawer-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
             >
-                <form onSubmit={handleSubmitUser} className="space-y-4">
+                <form id="admin-user-drawer-form" onSubmit={handleSubmitUser} className="space-y-4">
                     <TextInput
                         label="Full Name"
                         isRequired
@@ -350,16 +381,6 @@ export default function AdminUsersIndex({ users, filters }: AdminUsersIndexProps
                             value={form.data.is_active}
                             onChange={(checked) => form.setData('is_active', checked)}
                             status={form.errors.is_active ? { type: 'error', message: form.errors.is_active } : undefined}
-                        />
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-3">
-                        <Button label="Cancel" variant="secondary" isDisabled={form.processing} onClick={() => setDrawerMode(null)} />
-                        <Button
-                            label={form.processing ? 'Saving...' : drawerMode === 'create' ? 'Create Admin User' : 'Save Changes'}
-                            type="submit"
-                            variant="primary"
-                            isLoading={form.processing}
                         />
                     </div>
                 </form>

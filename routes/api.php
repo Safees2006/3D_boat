@@ -9,9 +9,11 @@ Route::prefix('v1')
 
 Route::name('api.')
     ->group(function () {
+        require base_path('routes/api/auth.php');
         require base_path('routes/api/catalogue.php');
         require base_path('routes/api/customization.php');
         require base_path('routes/api/sales.php');
+        require base_path('routes/api/notifications.php');
         require base_path('routes/api/admin.php');
     });
 

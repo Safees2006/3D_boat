@@ -47,6 +47,9 @@ interface BoatCanvasViewerProps {
     readOnly?: boolean;
     onSelectPart?: (partKey: BoatPartKey) => void;
     onRegisterCaptureApi?: (api: PreviewCaptureApi) => void;
+    onModelLoaded?: () => void;
+    onViewerError?: (message: string) => void;
+    externalCameraPreset?: { preset: CameraViewPreset; nonce: number } | null;
 }
 
 interface OrbitControlsLike {
@@ -212,6 +215,9 @@ export function BoatCanvasViewer({
     readOnly = false,
     onSelectPart,
     onRegisterCaptureApi,
+    onModelLoaded,
+    onViewerError,
+    externalCameraPreset,
 }: BoatCanvasViewerProps) {
     const [activePreset, setActivePreset] = useState<CameraViewPreset>(initialPreset);
     const [cameraCommand, setCameraCommand] = useState<CameraCommand | null>(null);
@@ -270,11 +276,26 @@ export function BoatCanvasViewer({
         try {
             const canvas = document.createElement('canvas');
             const gl = canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-            setWebGLSupported(Boolean(gl));
+            const supported = Boolean(gl);
+            setWebGLSupported(supported);
+            if (!supported) {
+                onViewerError?.('WebGL is unavailable on this device.');
+            }
         } catch {
             setWebGLSupported(false);
+            onViewerError?.('WebGL initialization failed.');
         }
-    }, []);
+    }, [onViewerError]);
+
+    useEffect(() => {
+        if (!externalCameraPreset) return;
+        setActivePreset(externalCameraPreset.preset);
+        setCameraCommand({
+            type: 'view',
+            preset: externalCameraPreset.preset,
+            nonce: externalCameraPreset.nonce,
+        });
+    }, [externalCameraPreset]);
 
     const handleRegisterCapture = useCallback(
         (api: PreviewCaptureApi) => {
@@ -312,7 +333,8 @@ export function BoatCanvasViewer({
 
     const handleModelReady = useCallback(() => {
         setIsModelReady(true);
-    }, []);
+        onModelLoaded?.();
+    }, [onModelLoaded]);
 
     const handleRetry = () => {
         useGLTF.clear(modelUrl);

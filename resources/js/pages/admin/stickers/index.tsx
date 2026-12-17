@@ -646,8 +646,35 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                 onClose={() => setDrawerOpen(false)}
                 title={editingSticker ? `Edit Sticker: ${editingSticker.name}` : 'Upload Sticker'}
                 subtitle="Supports transparent PNG and WebP graphics for curved hull placement."
+                isDirty={
+                    drawerOpen &&
+                    (editingSticker
+                        ? form.name !== editingSticker.name ||
+                          form.code !== editingSticker.code ||
+                          form.category !== editingSticker.category ||
+                          form.default_scale !== String(editingSticker.defaultScale) ||
+                          form.default_rotation !== String(editingSticker.defaultRotation) ||
+                          form.supports_color_customization !== editingSticker.supportsColorCustomization ||
+                          form.sort_order !== editingSticker.sortOrder ||
+                          form.is_active !== editingSticker.isActive ||
+                          form.image !== null
+                        : form.name !== '' || form.code !== '' || form.image !== null)
+                }
+                isSubmitting={submitting}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Saving...' : editingSticker ? 'Save Sticker' : 'Upload Sticker'}
+                            type="submit"
+                            form="sticker-drawer-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
             >
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form id="sticker-drawer-form" onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-2 gap-3">
                         <TextInput
                             label="Sticker Name"
@@ -733,16 +760,6 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                             onChange={(checked) => setForm((p) => ({ ...p, is_active: checked }))}
                         />
                     </div>
-
-                    <div className="flex justify-end gap-2 pt-2">
-                        <Button label="Cancel" variant="secondary" onClick={() => setDrawerOpen(false)} />
-                        <Button
-                            label={editingSticker ? 'Save Sticker' : 'Upload Sticker'}
-                            type="submit"
-                            variant="primary"
-                            isLoading={submitting}
-                        />
-                    </div>
                 </form>
             </RightDrawer>
 
@@ -752,8 +769,14 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                 onClose={() => setCompatSticker(null)}
                 title={`Compatible Boats: ${compatSticker?.name ?? ''}`}
                 subtitle="Select which boat models support this marine decal."
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button label="Save Compatibility" type="submit" form="sticker-compat-form" variant="primary" />
+                    </>
+                )}
             >
-                <form onSubmit={handleSaveCompatibility} className="space-y-4">
+                <form id="sticker-compat-form" onSubmit={handleSaveCompatibility} className="space-y-4">
                     <div className="space-y-2">
                         {boatModels.map((boat) => {
                             const checked = compatBoatIds.includes(boat.id);
@@ -776,10 +799,6 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                                 </label>
                             );
                         })}
-                    </div>
-                    <div className="flex justify-end gap-2">
-                        <Button label="Cancel" variant="secondary" onClick={() => setCompatSticker(null)} />
-                        <Button label="Save Compatibility" type="submit" variant="primary" />
                     </div>
                 </form>
             </RightDrawer>

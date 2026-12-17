@@ -12,6 +12,7 @@ use App\Models\QuotationAcceptance;
 use App\Models\QuotationRevision;
 use App\Models\QuotationStatusHistory;
 use App\Models\User;
+use App\Notifications\CustomerOrderNotification;
 use App\Notifications\OrderCreatedNotification;
 use App\Notifications\OrderStatusUpdatedNotification;
 use App\Services\RequestReferenceGenerator;
@@ -227,6 +228,12 @@ class AdminOrderService
             Notification::send($admins, new OrderCreatedNotification($result['order']));
         }
 
+        $confirmedOrder = $result['order']->loadMissing(['user', 'customer.user']);
+        $customerUser = $confirmedOrder->user ?? $confirmedOrder->customer?->user;
+        if ($customerUser !== null && ! $customerUser->isAdmin() && $customerUser->is_active) {
+            $customerUser->notify(new CustomerOrderNotification($confirmedOrder, 'confirmed'));
+        }
+
         return $result;
     }
 
@@ -315,6 +322,23 @@ class AdminOrderService
         $admins = User::query()->activeAdmins()->get();
         if ($admins->isNotEmpty()) {
             Notification::send($admins, new OrderStatusUpdatedNotification($updatedOrder, $previousLabel, $nextStatus->label()));
+        }
+
+        $isCustomerVisible = (bool) ($data['customer_visible'] ?? true);
+        if ($isCustomerVisible) {
+            $updatedOrder->loadMissing(['user', 'customer.user']);
+            $customerUser = $updatedOrder->user ?? $updatedOrder->customer?->user;
+            if ($customerUser !== null && ! $customerUser->isAdmin() && $customerUser->is_active) {
+                $remarksText = isset($data['remarks']) && trim((string) $data['remarks']) !== ''
+                    ? trim((string) $data['remarks'])
+                    : null;
+                $customerUser->notify(new CustomerOrderNotification(
+                    order: $updatedOrder,
+                    event: 'status_updated',
+                    previousStatusLabel: $previousLabel,
+                    customerVisibleRemarks: $remarksText,
+                ));
+            }
         }
 
         return $updatedOrder;

@@ -24,11 +24,13 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Draft & Temporary Asset Expiration
+    | Draft, Temporary Asset & Mobile Session Expiration
     |--------------------------------------------------------------------------
     */
     'draft_expiration_days' => (int) env('BOATCRAFT_DRAFT_EXPIRATION_DAYS', 30),
     'temp_asset_expiration_hours' => (int) env('BOATCRAFT_TEMP_ASSET_EXPIRATION_HOURS', 24),
+    'mobile_token_expiration_days' => (int) env('BOATCRAFT_MOBILE_TOKEN_EXPIRATION_DAYS', 30),
+    'mobile_webview_code_ttl_seconds' => (int) env('BOATCRAFT_MOBILE_WEBVIEW_CODE_TTL_SECONDS', 60),
 
     /*
     |--------------------------------------------------------------------------

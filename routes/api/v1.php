@@ -18,9 +18,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class)->name('health');
 
+require __DIR__.'/auth.php';
 require __DIR__.'/catalogue.php';
 require __DIR__.'/customization.php';
 require __DIR__.'/sales.php';
+require __DIR__.'/notifications.php';
 require __DIR__.'/admin.php';
 
 Route::middleware('auth:sanctum')->group(function () {
