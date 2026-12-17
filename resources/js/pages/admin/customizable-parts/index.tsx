@@ -14,7 +14,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import AdminLayout from '@/layouts/admin-layout';
 import { AdminBoatPartAssetOption, AdminBoatPartRow, AdminBoatPartSelectedAsset, PaginatedPayload } from '@/types/admin';
 import { Head, router } from '@inertiajs/react';
-import { Layers, Loader2, Paintbrush, Pencil, Plus, Power, Sparkles, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Layers, Loader2, Paintbrush, Pencil, Plus, Power, Sparkles, Trash2 } from 'lucide-react';
 import { FormEvent, lazy, Suspense, useMemo, useState } from 'react';
 
 const LazyAdminGlbViewer = lazy(() => import('@/components/admin/AdminGlbViewer').then((mod) => ({ default: mod.AdminGlbViewer })));
@@ -32,6 +32,7 @@ interface AdminBoatPartsIndexProps {
 
 export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset, filters }: AdminBoatPartsIndexProps) {
     const [selectedPartId, setSelectedPartId] = useState<number | null>(null);
+    const [expandedPartIds, setExpandedPartIds] = useState<number[]>([]);
     const [testColors, setTestColors] = useState<Record<string, string>>({});
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [editingPart, setEditingPart] = useState<AdminBoatPartRow | null>(null);
@@ -87,6 +88,10 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
 
         return map;
     }, [parts.data, testColors, drawerOpen, form.mesh_names, form.default_color]);
+
+    const toggleExpandedPart = (partId: number) => {
+        setExpandedPartIds((prev) => (prev.includes(partId) ? prev.filter((id) => id !== partId) : [...prev, partId]));
+    };
 
     const switchAsset = (assetId: string) => {
         setSelectedPartId(null);
@@ -234,7 +239,7 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                 />
 
                 {/* Asset Version Selector */}
-                <Card padding={4} elevation="low">
+                <Card width="100%" padding={4} elevation="low">
                     <Selector
                         label="Target 3D Boat Asset Version"
                         hasSearch
@@ -250,13 +255,13 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                 </Card>
 
                 {selectedAsset ? (
-                    <div className="grid gap-6 lg:grid-cols-12">
-                        {/* 3D Highlight & Colour Sandbox */}
-                        <div className="space-y-4 lg:col-span-6">
+                    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                        {/* 3D Highlight & Colour Sandbox (~60% desktop width) */}
+                        <div className="min-w-0 w-full space-y-4 lg:sticky lg:top-0">
                             {selectedAsset.glbUrl && (
                                 <Suspense
                                     fallback={
-                                        <div className="flex h-[430px] items-center justify-center rounded-xl bg-slate-900 text-white">
+                                        <div className="flex h-[360px] items-center justify-center rounded-xl bg-slate-900 text-white sm:h-[440px] lg:h-[520px]">
                                             <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
                                         </div>
                                     }
@@ -268,6 +273,7 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                                         scale={selectedAsset.scale}
                                         highlightedMeshes={highlightedMeshes}
                                         meshColorOverrides={meshColorOverrides}
+                                        heightClassName="h-[360px] sm:h-[440px] lg:h-[520px]"
                                         onSelectMesh={(meshName) => {
                                             if (drawerOpen) {
                                                 toggleMeshSelection(meshName);
@@ -279,11 +285,11 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
 
                             {/* Live Test Color Sandbox */}
                             {selectedPart && (
-                                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                                    <div className="flex items-center gap-2.5">
-                                        <Paintbrush className="h-4 w-4 text-[#0891B2]" />
-                                        <div>
-                                            <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                                <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                                        <Paintbrush className="h-4 w-4 shrink-0 text-[#0891B2]" />
+                                        <div className="min-w-0">
+                                            <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
                                                 Testing: {selectedPart.displayName} ({selectedPart.partKey})
                                             </p>
                                             <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -291,7 +297,7 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex shrink-0 items-center gap-2">
                                         <input
                                             type="color"
                                             value={testColors[selectedPart.partKey] ?? selectedPart.defaultColor}
@@ -321,107 +327,213 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                             )}
                         </div>
 
-                        {/* Mapped Parts List */}
-                        <Card padding={0} elevation="low">
-                            {parts.data.length === 0 ? (
-                                <EmptyState
-                                    icon={Layers}
-                                    title="No Parts Mapped Yet"
-                                    description="Use Auto-Detect Prototype Groups or Add Part Mapping to link GLB meshes to customization groups."
-                                    action={
-                                        <Button
-                                            label="Auto-Detect Prototype Groups"
-                                            size="sm"
-                                            variant="primary"
-                                            icon={<Sparkles className="h-3.5 w-3.5" />}
-                                            onClick={handleAutoDetect}
-                                        />
-                                    }
-                                />
-                            ) : (
-                                <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                                    {parts.data.map((part) => {
-                                        const isSelected = selectedPartId === part.id;
-                                        return (
-                                            <div
-                                                key={part.id}
-                                                onClick={() => setSelectedPartId(isSelected ? null : part.id)}
-                                                className={`cursor-pointer p-4 transition ${
-                                                    isSelected
-                                                        ? 'bg-[#0891B2]/10 dark:bg-sky-950/40'
-                                                        : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
-                                                }`}
-                                            >
-                                                <div className="flex items-start justify-between gap-3">
-                                                    <div className="flex items-center gap-3">
-                                                        <span
-                                                            className="h-7 w-7 shrink-0 rounded-lg border border-slate-300 shadow-2xs dark:border-slate-700"
-                                                            style={{ backgroundColor: testColors[part.partKey] ?? part.defaultColor }}
-                                                        />
-                                                        <div>
-                                                            <div className="flex items-center gap-2">
-                                                                <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                                                                    {part.displayName}
-                                                                </p>
-                                                                <Badge variant="neutral" label={part.partKey} />
-                                                                {!part.isActive && <Badge variant="neutral" label="Inactive" />}
+                        {/* Mapped Parts List (~40% desktop width) */}
+                        <div className="min-w-0 w-full">
+                            <Card width="100%" padding={0} elevation="low">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5 dark:border-slate-800">
+                                    <div className="min-w-0">
+                                        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                                            Mapped Parts ({parts.total})
+                                        </h2>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            Select a part to highlight meshes and preview colours on the 3D boat.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {parts.data.length === 0 ? (
+                                    <EmptyState
+                                        icon={Layers}
+                                        title="No Parts Mapped Yet"
+                                        description="Use Auto-Detect Prototype Groups or Add Part Mapping to link GLB meshes to customization groups."
+                                        action={
+                                            <Button
+                                                label="Auto-Detect Prototype Groups"
+                                                size="sm"
+                                                variant="primary"
+                                                icon={<Sparkles className="h-3.5 w-3.5" />}
+                                                onClick={handleAutoDetect}
+                                            />
+                                        }
+                                    />
+                                ) : (
+                                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                                        {parts.data.map((part) => {
+                                            const isSelected = selectedPartId === part.id;
+                                            const isExpanded = expandedPartIds.includes(part.id);
+                                            const previewHex = testColors[part.partKey] ?? part.defaultColor;
+                                            const hasLongMappings = part.meshNames.length > 3 || part.materialNames.length > 2;
+                                            const visibleMeshes = isExpanded ? part.meshNames : part.meshNames.slice(0, 3);
+                                            const visibleMaterials = isExpanded ? part.materialNames : part.materialNames.slice(0, 2);
+
+                                            return (
+                                                <div
+                                                    key={part.id}
+                                                    onClick={() => setSelectedPartId(isSelected ? null : part.id)}
+                                                    className={`cursor-pointer p-4 transition ${
+                                                        isSelected
+                                                            ? 'bg-[#0891B2]/10 dark:bg-sky-950/40'
+                                                            : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
+                                                    }`}
+                                                >
+                                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                                                            <span
+                                                                className="mt-0.5 h-8 w-8 shrink-0 rounded-lg border border-slate-300 shadow-2xs dark:border-slate-700"
+                                                                style={{ backgroundColor: previewHex }}
+                                                                title={`Preview colour: ${previewHex.toUpperCase()}`}
+                                                            />
+                                                            <div className="min-w-0 flex-1">
+                                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                                    <p className="text-sm font-semibold break-words text-slate-900 dark:text-white">
+                                                                        {part.displayName}
+                                                                    </p>
+                                                                    <Badge variant="neutral" label={part.partKey} />
+                                                                    <Badge
+                                                                        variant={part.isActive ? 'success' : 'neutral'}
+                                                                        label={part.isActive ? 'Active' : 'Inactive'}
+                                                                    />
+                                                                </div>
+
+                                                                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                                                    <span>
+                                                                        Default:{' '}
+                                                                        <span className="font-mono font-medium uppercase text-slate-700 dark:text-slate-300">
+                                                                            {part.defaultColor}
+                                                                        </span>
+                                                                    </span>
+                                                                    <span>{part.isCustomizable ? 'Customizable' : 'Locked'}</span>
+                                                                    <span>{part.allowCustomHex ? 'Custom HEX' : 'Swatches Only'}</span>
+                                                                    <span>Order #{part.sortOrder}</span>
+                                                                </div>
                                                             </div>
-                                                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                                                                Meshes: <span className="font-mono">{part.meshNames.join(', ')}</span>
-                                                            </p>
+                                                        </div>
+
+                                                        <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                                            <Button
+                                                                label="Edit Part"
+                                                                tooltip="Edit Part"
+                                                                size="sm"
+                                                                variant="secondary"
+                                                                isIconOnly
+                                                                icon={<Pencil className="h-3.5 w-3.5" />}
+                                                                onClick={() => openEditDrawer(part)}
+                                                            />
+                                                            <Button
+                                                                label={part.isActive ? 'Deactivate Part' : 'Activate Part'}
+                                                                tooltip={part.isActive ? 'Deactivate Part' : 'Activate Part'}
+                                                                size="sm"
+                                                                variant="secondary"
+                                                                isIconOnly
+                                                                icon={<Power className="h-3.5 w-3.5" />}
+                                                                onClick={() =>
+                                                                    router.patch(
+                                                                        `/admin/customizable-parts/${part.id}/status`,
+                                                                        { is_active: !part.isActive },
+                                                                        { preserveScroll: true },
+                                                                    )
+                                                                }
+                                                            />
+                                                            <Button
+                                                                label="Delete Part"
+                                                                tooltip="Delete Part"
+                                                                size="sm"
+                                                                variant="destructive"
+                                                                isIconOnly
+                                                                icon={<Trash2 className="h-3.5 w-3.5" />}
+                                                                onClick={() => setDeletingPart(part)}
+                                                            />
                                                         </div>
                                                     </div>
 
-                                                    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                                                        <Button
-                                                            label="Edit Part"
-                                                            tooltip="Edit Part"
-                                                            size="sm"
-                                                            variant="secondary"
-                                                            isIconOnly
-                                                            icon={<Pencil className="h-3.5 w-3.5" />}
-                                                            onClick={() => openEditDrawer(part)}
-                                                        />
-                                                        <Button
-                                                            label={part.isActive ? 'Deactivate Part' : 'Activate Part'}
-                                                            tooltip={part.isActive ? 'Deactivate Part' : 'Activate Part'}
-                                                            size="sm"
-                                                            variant="secondary"
-                                                            isIconOnly
-                                                            icon={<Power className="h-3.5 w-3.5" />}
-                                                            onClick={() =>
-                                                                router.patch(
-                                                                    `/admin/customizable-parts/${part.id}/status`,
-                                                                    { is_active: !part.isActive },
-                                                                    { preserveScroll: true },
-                                                                )
-                                                            }
-                                                        />
-                                                        <Button
-                                                            label="Delete Part"
-                                                            tooltip="Delete Part"
-                                                            size="sm"
-                                                            variant="destructive"
-                                                            isIconOnly
-                                                            icon={<Trash2 className="h-3.5 w-3.5" />}
-                                                            onClick={() => setDeletingPart(part)}
-                                                        />
+                                                    {/* Wrapped Mesh & Material Mappings */}
+                                                    <div className="mt-3 space-y-2 sm:pl-11">
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                                                Meshes ({part.meshNames.length}):
+                                                            </span>
+                                                            {visibleMeshes.length > 0 ? (
+                                                                visibleMeshes.map((meshName) => (
+                                                                    <span
+                                                                        key={meshName}
+                                                                        title={meshName}
+                                                                        className="inline-block max-w-full rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] break-all text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200"
+                                                                    >
+                                                                        {meshName}
+                                                                    </span>
+                                                                ))
+                                                            ) : (
+                                                                <span className="text-[11px] text-slate-400">None</span>
+                                                            )}
+                                                            {!isExpanded && part.meshNames.length > 3 && (
+                                                                <span className="text-[11px] font-medium text-[#126B9A] dark:text-sky-400">
+                                                                    +{part.meshNames.length - 3} more
+                                                                </span>
+                                                            )}
+                                                        </div>
+
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                                                Materials ({part.materialNames.length}):
+                                                            </span>
+                                                            {visibleMaterials.length > 0 ? (
+                                                                visibleMaterials.map((matName) => (
+                                                                    <span
+                                                                        key={matName}
+                                                                        title={matName}
+                                                                        className="inline-block max-w-full rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] break-all text-slate-600 dark:bg-slate-800/60 dark:text-slate-300"
+                                                                    >
+                                                                        {matName}
+                                                                    </span>
+                                                                ))
+                                                            ) : (
+                                                                <span className="text-[11px] text-slate-400">Inherited from mesh</span>
+                                                            )}
+                                                            {!isExpanded && part.materialNames.length > 2 && (
+                                                                <span className="text-[11px] font-medium text-[#126B9A] dark:text-sky-400">
+                                                                    +{part.materialNames.length - 2} more
+                                                                </span>
+                                                            )}
+                                                        </div>
+
+                                                        {hasLongMappings && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    toggleExpandedPart(part.id);
+                                                                }}
+                                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#126B9A] hover:text-[#092D40] dark:text-sky-400 dark:hover:text-sky-200"
+                                                            >
+                                                                {isExpanded ? (
+                                                                    <>
+                                                                        <ChevronUp className="h-3.5 w-3.5" />
+                                                                        Show fewer mappings
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <ChevronDown className="h-3.5 w-3.5" />
+                                                                        Show all {part.meshNames.length} meshes &amp; {part.materialNames.length} materials
+                                                                    </>
+                                                                )}
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            )}
-                            <AdminPagination
-                                currentPage={parts.current_page}
-                                lastPage={parts.last_page}
-                                total={parts.total}
-                                from={parts.from}
-                                to={parts.to}
-                                links={parts.links}
-                            />
-                        </Card>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                                <AdminPagination
+                                    currentPage={parts.current_page}
+                                    lastPage={parts.last_page}
+                                    total={parts.total}
+                                    from={parts.from}
+                                    to={parts.to}
+                                    links={parts.links}
+                                />
+                            </Card>
+                        </div>
                     </div>
                 ) : (
                     <EmptyState
@@ -473,15 +585,17 @@ export default function AdminBoatPartsIndex({ parts, assetOptions, selectedAsset
                                 return (
                                     <label
                                         key={mesh.index}
-                                        className={`flex cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-xs ${
+                                        className={`flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs ${
                                             checked ? 'bg-[#0891B2]/15 font-semibold text-[#092D40] dark:text-sky-200' : ''
                                         }`}
                                     >
-                                        <span className="flex items-center gap-2">
-                                            <input type="checkbox" checked={checked} onChange={() => toggleMeshSelection(mesh.name)} />
-                                            <span className="font-mono">{mesh.name}</span>
+                                        <span className="flex min-w-0 flex-1 items-center gap-2">
+                                            <input type="checkbox" className="shrink-0" checked={checked} onChange={() => toggleMeshSelection(mesh.name)} />
+                                            <span className="truncate font-mono" title={mesh.name}>{mesh.name}</span>
                                         </span>
-                                        <span className="text-[11px] text-slate-400">{mesh.materials.join(', ')}</span>
+                                        <span className="max-w-[40%] shrink-0 truncate text-[11px] text-slate-400" title={mesh.materials.join(', ')}>
+                                            {mesh.materials.join(', ')}
+                                        </span>
                                     </label>
                                 );
                             })}

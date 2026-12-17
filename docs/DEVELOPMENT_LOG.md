@@ -281,3 +281,24 @@
 4. **Documentation & Verification**
    - Created `docs/QUOTATION_AND_ORDER_WORKFLOW.md` and updated `AGENTS.md`, `docs/DATABASE_SCHEMA.md`, `docs/API_DOCUMENTATION.md`, `docs/PROJECT_CONTEXT.md`, `docs/PROJECT_STRUCTURE.md`, and `docs/DEVELOPMENT_ROADMAP.md`.
    - Added automated feature and REST API tests (`AdminBoatPricingRuleTest`, `AdminQuotationAndOrderTest`, `SalesQuotationAndOrderApiTest`) verifying monetary precision, reference sequencing, guest/user authorization, expiry & revision locks, atomic conversion, historical 3D preservation, private note exclusion, and deletion guards.
+
+---
+
+## System Stabilization & 3D Customization Bug Fixes (2026-12-17)
+
+### Completed Tasks
+
+1. **Dynamic Multi-Version 3D Asset & Boat-Space UV/Overlay Repair**
+   - Updated `hull-graphics-renderer.ts`, `FishingBoatModel.tsx`, and `BoatCanvasViewer.tsx` so parts resolve dynamically from DB `parts` (`mesh_names` + `material_names`) instead of hardcoded prototype `v1.0.0` names, while preserving prototype fallbacks only when DB parts are absent.
+   - Updated `applyCurvedHullUVs` and `createCurvedOverlayGeometry` to accept `meshToRootMatrix` and `outwardZSign`, computing boat-space curved UVs and `+0.015m` outward overlay geometry independent of `-90°` X-axis glTF node matrices or flipped Port/Starboard Z-signs (`v1.1.0` Port at `-Z`, Starboard at `+Z`), copying `mesh` transforms onto `overlayMesh`, tracking non-side `Hull_Main` materials (`Transom_Blue`) in `hullMainSolidMaterials`, and restoring `originalMap` when switching back to `plain`/`classic_stripe`.
+   - Fixed `assetOrientation` schema compatibility (`rotationX/Y/Z` and `x/y/z`), `isModelReady` reset on `modelUrl` switches, webfont loading (`document.fonts.load`) for English/Tamil/Sinhala text, resilient sticker loading (`Promise.allSettled`), logo restore history (`replacePresentWithoutHistory`), and `SwatchColorControl` Astryx `TextInput` `onBlurCapture`.
+
+2. **Backend Part Auto-Detection, Validation & Viewer Wiring**
+   - Expanded `AdminBoatPartService::seedDetectedGroups()` to auto-detect both prototype (`Hull_Main*`, `Design_01*`) and `v1.1.0` (`Main_Hull*`, `Lower_Hull*`, `Foredeck*`, `Transom_*`, `White_Topside*`, `Black_Perimeter_Rub_Rail`, `Stern_Motor_Mount_Plate`, `Accent_*`) mesh families and synced live MySQL `boat_parts` for active `boat_model_asset_id = 2` (`v1.1.0`).
+   - Updated `BoatCustomizationService` to allow `Design_01..03` design colour slots whenever `design_patterns` is enabled, scoped initial `boat-configurator.tsx` colours to active mapped parts, and wired `parts`, `designPatterns`, `assetScale`, and `assetOrientation` across all 8 secondary 3D viewer pages (`customer/customization-review`, `customer/quotation-show`, `customer/order-show`, `admin/customization-requests/show`, `admin/quotations/{create,show}`, `admin/orders/show`, `admin/design-patterns`, `admin/stickers`, `admin/default-configurations/show`).
+
+3. **Regression Tests & Documentation**
+   - Added `tests/Feature/Customer/DynamicGlbCustomizationTest.php` and documented full root causes, modified files, and remaining limitations in `docs/BUG_FIX_REPORT.md`, `AGENTS.md`, `docs/3D_MODEL_GUIDELINES.md`, and `docs/PROJECT_STRUCTURE.md`.
+
+4. **Customizable Parts Responsive Layout & Multi-Column Grid Alignment (2026-12-17)**
+   - Resolved right-panel clipping and unused empty space on `/admin/customizable-parts`: the right-hand Astryx `<Card>` sat directly in a 12-column grid without a column span wrapper (`1/12` track width + Astryx `Card` `minWidth: 0; overflow: clip`). Replaced with a 60% / 40% desktop CSS Grid (`lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]`, stacking cleanly on tablet/mobile), wrapped `<Card width="100%">` inside a `min-w-0` container, added sticky top alignment for the 3D viewer, surfaced customization settings and material lists, added wrapped mesh/material pills with an expandable details toggle for dense mappings, and hardened `min-w-0` / `min-h-0` resize tracking across `AdminGlbViewer`, `BoatCanvasViewer`, and sibling Boat Management pages (`3d-models/show`, `boat-models/show`, `colours`, `default-configurations/show`, `stickers`).

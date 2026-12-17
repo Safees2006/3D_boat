@@ -395,6 +395,9 @@ export default function AdminDesignPatternsIndex({ patterns, boatModels, filters
                                         stickers={[]}
                                         customLogo={null}
                                         customLogoImage={null}
+                                        parts={previewBoat.parts}
+                                        assetScale={previewBoat.assetScale}
+                                        assetOrientation={previewBoat.assetOrientation}
                                         activePart="Hull_Main"
                                         readOnly
                                     />

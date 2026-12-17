@@ -329,6 +329,10 @@ export default function AdminQuotationCreate({
                                             stickers={viewerState.stickers}
                                             customLogo={viewerState.customLogo}
                                             customLogoImage={logoImage}
+                                            parts={reqData.configuratorModel.parts}
+                                            designPatterns={reqData.configuratorModel.designPatterns}
+                                            assetScale={reqData.configuratorModel.assetScale}
+                                            assetOrientation={reqData.configuratorModel.assetOrientation}
                                             activePart="Hull_Main"
                                             readOnly={true}
                                         />

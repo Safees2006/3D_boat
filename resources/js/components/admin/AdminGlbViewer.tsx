@@ -210,14 +210,14 @@ export function AdminGlbViewer({
     return (
         <div
             ref={containerRef}
-            className={`relative flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-b from-[#092D40] via-[#0e4260] to-[#081d2c] shadow-sm dark:border-slate-800 ${
+            className={`relative flex w-full min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-b from-[#092D40] via-[#0e4260] to-[#081d2c] shadow-sm dark:border-slate-800 ${
                 isFullscreen ? 'fixed inset-0 z-50 h-screen rounded-none' : heightClassName
             }`}
         >
             {/* Top Viewer Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-slate-950/35 px-3 py-2 text-white">
-                <div className="flex items-center gap-2 text-xs font-medium">
-                    <Compass className="h-4 w-4 text-[#0891B2]" />
+                <div className="flex min-w-0 items-center gap-2 text-xs font-medium">
+                    <Compass className="h-4 w-4 shrink-0 text-[#0891B2]" />
                     <span className="truncate">{modelName}</span>
                 </div>
 
@@ -238,7 +238,7 @@ export function AdminGlbViewer({
             </div>
 
             {/* 3D Canvas */}
-            <div className="relative flex-1">
+            <div className="relative min-h-0 min-w-0 flex-1">
                 <ViewerErrorBoundary>
                     <ViewerLoaderOverlay />
                     <Canvas

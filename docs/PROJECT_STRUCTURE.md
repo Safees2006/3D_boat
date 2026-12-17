@@ -348,6 +348,6 @@ resources/js/
 - `tests/Feature/Admin/` — Admin auth, workflow, boat categories, boat models, 3D assets, parts, colours, design patterns, stickers, default configurations, publishing integration, pricing rules & quotations/orders (`AdminDashboardAndWorkflowTest.php`, `AdminBoatCategoryTest.php`, `AdminBoatModelTest.php`, `AdminBoatModelAssetTest.php`, `AdminBoatPartTest.php`, `AdminColorTest.php`, `AdminDesignPatternTest.php`, `AdminStickerTest.php`, `AdminDefaultConfigurationTest.php`, `AdminPublishingAndIntegrationTest.php`, `AdminBoatPricingRuleTest.php`, `AdminQuotationAndOrderTest.php`)
 - `tests/Feature/Api/V1/` — REST API tests (`ApiFoundationTest.php`, `BoatCatalogueApiTest.php`, `CustomizationWorkflowApiTest.php`, `AdminPortalApiTest.php`, `SalesQuotationAndOrderApiTest.php`)
 - `tests/Feature/Auth/` — Existing authentication feature tests
-- `tests/Feature/Customer/` — Customer web & configurator tests (`BoatConfiguratorTest.php`, `CustomerWebsiteTest.php`, `CustomizationWorkflowTest.php`)
+- `tests/Feature/Customer/` — Customer web & configurator tests (`BoatConfiguratorTest.php`, `CustomerWebsiteTest.php`, `CustomizationWorkflowTest.php`, `DynamicGlbCustomizationTest.php`)
 - `tests/Feature/Settings/` — Existing settings feature tests
 - `tests/Unit/` — Framework-independent unit tests

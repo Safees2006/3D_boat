@@ -55,14 +55,30 @@ export default function BoatConfiguratorPage({ boatModel, restoredDraft = null, 
 }
 
 function BoatConfiguratorWorkspace({ boatModel, restoredDraft = null, draftError = null }: BoatConfiguratorPageProps) {
-    const initialColors = useMemo<BoatPartColors>(
-        () => ({
+    const initialColors = useMemo<BoatPartColors>(() => {
+        if (boatModel.parts && boatModel.parts.length > 0) {
+            const scoped: Record<string, string> = {};
+            for (const part of boatModel.parts) {
+                scoped[part.key] = part.defaultColor;
+            }
+            if (boatModel.features?.design_patterns !== false) {
+                scoped.Design_01 = scoped.Design_01 ?? DEFAULT_FISHING_BOAT_COLORS.Design_01;
+                scoped.Design_02 = scoped.Design_02 ?? DEFAULT_FISHING_BOAT_COLORS.Design_02;
+                scoped.Design_03 = scoped.Design_03 ?? DEFAULT_FISHING_BOAT_COLORS.Design_03;
+            }
+            return {
+                ...scoped,
+                ...boatModel.defaultColors,
+                ...(boatModel.defaultConfiguration?.colors ?? {}),
+            } as BoatPartColors;
+        }
+
+        return {
             ...DEFAULT_FISHING_BOAT_COLORS,
             ...boatModel.defaultColors,
             ...(boatModel.defaultConfiguration?.colors ?? {}),
-        }),
-        [boatModel.defaultColors, boatModel.defaultConfiguration],
-    );
+        };
+    }, [boatModel.defaultColors, boatModel.defaultConfiguration, boatModel.features?.design_patterns, boatModel.parts]);
 
     const initialPatternId: DesignPatternId = useMemo(() => {
         const defaultPattern = boatModel.defaultConfiguration?.designPattern?.patternId;
@@ -89,7 +105,16 @@ function BoatConfiguratorWorkspace({ boatModel, restoredDraft = null, draftError
         [boatModel.defaultConfiguration],
     );
 
-    const sessionWorking = useMemo(() => (restoredDraft ? null : loadWorkingConfigFromSession(boatModel.slug)), [boatModel.slug, restoredDraft]);
+    const sessionWorking = useMemo(() => {
+        if (restoredDraft) {
+            return null;
+        }
+        const cached = loadWorkingConfigFromSession(boatModel.slug);
+        if (!cached || cached.configuration?.modelVersion !== boatModel.modelVersion) {
+            return null;
+        }
+        return cached;
+    }, [boatModel.modelVersion, boatModel.slug, restoredDraft]);
 
     const initialState = useMemo<BoatCustomizationState>(() => {
         if (restoredDraft) {
@@ -109,11 +134,14 @@ function BoatConfiguratorWorkspace({ boatModel, restoredDraft = null, draftError
         };
     }, [initialBoatName, initialColors, initialPatternId, initialStickers, restoredDraft, sessionWorking]);
 
-    const { state, canUndo, canRedo, applyUpdate, undo, redo } = useCustomizationHistory<BoatCustomizationState>(initialState);
+    const { state, canUndo, canRedo, applyUpdate, replacePresentWithoutHistory, undo, redo } = useCustomizationHistory<BoatCustomizationState>(initialState);
+
+    const defaultActivePart: BoatPartKey =
+        boatModel.parts?.find((part) => part.category === 'structure' && part.isCustomizable !== false)?.key ?? 'Hull_Main';
 
     const [draftId, setDraftId] = useState<number | null>(restoredDraft?.id ?? sessionWorking?.draftId ?? null);
     const [activeSection, setActiveSection] = useState<ConfiguratorSectionId>('colours');
-    const [activePart, setActivePart] = useState<BoatPartKey>('Hull_Main');
+    const [activePart, setActivePart] = useState<BoatPartKey>(defaultActivePart);
     const [updatedAt, setUpdatedAt] = useState<string>(() => new Date().toISOString());
     const [isSavingDesign, setIsSavingDesign] = useState(false);
     const [isNavigatingToReview, setIsNavigatingToReview] = useState(false);
@@ -147,7 +175,7 @@ function BoatConfiguratorWorkspace({ boatModel, restoredDraft = null, draftError
                 }
                 const asset = createTransientLogoPreview(restoredLogoPreviewUrl, img);
                 logoPreviewsRef.current.set(asset.previewKey, asset);
-                applyUpdate((prev) => ({
+                replacePresentWithoutHistory((prev) => ({
                     ...prev,
                     logoPreviewKey: asset.previewKey,
                 }));
@@ -160,7 +188,7 @@ function BoatConfiguratorWorkspace({ boatModel, restoredDraft = null, draftError
         return () => {
             cancelled = true;
         };
-    }, [applyUpdate, restoredLogoPreviewUrl, state.logoPreviewKey]);
+    }, [replacePresentWithoutHistory, restoredLogoPreviewUrl, state.logoPreviewKey]);
 
     useEffect(() => {
         const previews = logoPreviewsRef.current;
@@ -714,6 +742,8 @@ function BoatConfiguratorWorkspace({ boatModel, restoredDraft = null, draftError
                                 stickers={state.stickers}
                                 customLogo={state.customLogo}
                                 customLogoImage={activeLogoPreview?.image ?? null}
+                                parts={boatModel.parts}
+                                designPatterns={boatModel.designPatterns}
                                 activePart={activePart}
                                 initialPreset={boatModel.defaultCameraView}
                                 assetScale={boatModel.assetScale}

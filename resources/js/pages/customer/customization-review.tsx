@@ -432,7 +432,12 @@ export default function CustomizationReviewPage({ boatModel, boatDetails, restor
                                     stickers={customizationState.stickers}
                                     customLogo={customizationState.customLogo}
                                     customLogoImage={logoImage}
+                                    parts={boatModel.parts}
+                                    designPatterns={boatModel.designPatterns}
                                     activePart="Hull_Main"
+                                    initialPreset={boatModel.defaultCameraView}
+                                    assetScale={boatModel.assetScale}
+                                    assetOrientation={boatModel.assetOrientation}
                                     readOnly
                                     onRegisterCaptureApi={handleRegisterCaptureApi}
                                 />

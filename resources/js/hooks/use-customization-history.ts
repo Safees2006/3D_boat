@@ -87,11 +87,25 @@ export function useCustomizationHistory<T>(initialState: T) {
         });
     }, []);
 
+    const replacePresentWithoutHistory = useCallback((updater: (prev: T) => T) => {
+        setHistory((curr) => {
+            const next = updater(curr.present);
+            if (Object.is(next, curr.present)) {
+                return curr;
+            }
+            return {
+                ...curr,
+                present: next,
+            };
+        });
+    }, []);
+
     return {
         state: history.present,
         canUndo: history.past.length > 0,
         canRedo: history.future.length > 0,
         applyUpdate,
+        replacePresentWithoutHistory,
         undo,
         redo,
     };

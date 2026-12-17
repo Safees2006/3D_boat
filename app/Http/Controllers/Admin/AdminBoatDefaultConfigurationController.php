@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\StoreAdminBoatDefaultConfigurationRequest;
 use App\Models\BoatDefaultConfiguration;
 use App\Models\BoatModelAsset;
 use App\Services\Admin\AdminBoatDefaultConfigurationService;
+use App\Services\BoatConfiguratorOptionsService;
 use App\Support\PublicAssetUrl;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -16,6 +17,7 @@ class AdminBoatDefaultConfigurationController extends Controller
 {
     public function __construct(
         private AdminBoatDefaultConfigurationService $defaultConfigService,
+        private BoatConfiguratorOptionsService $optionsService,
     ) {}
 
     public function show(?int $assetId = null): Response
@@ -51,7 +53,15 @@ class AdminBoatDefaultConfigurationController extends Controller
                 'boatModelNumber' => $selectedAsset->boatModel?->model_number ?? '',
                 'assetVersion' => $selectedAsset->asset_version,
                 'glbUrl' => PublicAssetUrl::web($selectedAsset->glb_path),
-                'parts' => $selectedAsset->customization_schema['parts'] ?? [],
+                'assetScale' => $selectedAsset->scale ?? 1.0,
+                'assetOrientation' => $selectedAsset->orientation ?? ['rotationX' => 0, 'rotationY' => 0, 'rotationZ' => 0],
+                'parts' => $this->optionsService->resolveParts($selectedAsset),
+                'designPatterns' => $selectedAsset->boatModel
+                    ? $this->optionsService->resolveDesignPatterns($selectedAsset->boatModel, $selectedAsset, false)
+                    : [],
+                'stickers' => $selectedAsset->boatModel
+                    ? $this->optionsService->resolveStickers($selectedAsset->boatModel, $selectedAsset, false)
+                    : [],
             ] : null,
             'defaultConfig' => $resolved,
         ]);

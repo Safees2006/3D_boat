@@ -182,31 +182,87 @@ class AdminBoatPartService
 
         DB::transaction(function () use ($asset, $detectedMeshes, &$createdCount) {
             $presets = [
-                ['key' => 'Hull_Main', 'name' => 'Main Body', 'color' => '#2563EB', 'matches' => ['Hull_Main', 'HullMain']],
-                ['key' => 'Hull_Bottom', 'name' => 'Bottom Hull', 'color' => '#172554', 'matches' => ['Hull_Bottom', 'HullBottom']],
-                ['key' => 'Interior', 'name' => 'Interior', 'color' => '#4EACE5', 'matches' => ['Interior']],
-                ['key' => 'Bow', 'name' => 'Bow', 'color' => '#FFFFFF', 'matches' => ['Bow']],
-                ['key' => 'Stern', 'name' => 'Stern', 'color' => '#2563EB', 'matches' => ['Stern']],
-                ['key' => 'Gunwale', 'name' => 'Gunwale', 'color' => '#FFFFFF', 'matches' => ['Gunwale']],
-                ['key' => 'Rubber_Beading', 'name' => 'Rubber Beading', 'color' => '#181C21', 'matches' => ['Rubber_Beading', 'RubberBeading']],
-                ['key' => 'Design_01', 'name' => 'Primary Design', 'color' => '#06B6D4', 'matches' => ['Design_01', 'Design01']],
-                ['key' => 'Design_02', 'name' => 'Secondary Design', 'color' => '#FFFFFF', 'matches' => ['Design_02', 'Design02']],
-                ['key' => 'Design_03', 'name' => 'Additional Design', 'color' => '#DC2626', 'matches' => ['Design_03', 'Design03']],
+                [
+                    'key' => 'Hull_Main',
+                    'name' => 'Main Body',
+                    'color' => '#2563EB',
+                    'matches' => ['Hull_Main', 'HullMain', 'Main_Hull', 'Transom_Blue', 'Body_Main'],
+                ],
+                [
+                    'key' => 'Hull_Bottom',
+                    'name' => 'Bottom Hull',
+                    'color' => '#172554',
+                    'matches' => ['Hull_Bottom', 'HullBottom', 'Lower_Hull', 'Transom_Lower', 'Keel'],
+                ],
+                [
+                    'key' => 'Interior',
+                    'name' => 'Interior',
+                    'color' => '#4EACE5',
+                    'matches' => ['Interior', 'Transom_Interior', 'Deck'],
+                ],
+                [
+                    'key' => 'Bow',
+                    'name' => 'Bow',
+                    'color' => '#FFFFFF',
+                    'matches' => ['Foredeck', 'Bow_Port', 'Bow_Starboard', 'Bow_Deck'],
+                    'sort_order' => 4,
+                ],
+                [
+                    'key' => 'Gunwale',
+                    'name' => 'Gunwale',
+                    'color' => '#FFFFFF',
+                    'matches' => ['Gunwale', 'White_Topside'],
+                    'sort_order' => 6,
+                ],
+                [
+                    'key' => 'Rubber_Beading',
+                    'name' => 'Rubber Beading',
+                    'color' => '#181C21',
+                    'matches' => ['Rubber_Beading', 'RubberBeading', 'Black_Perimeter_Rub_Rail', 'Rub_Rail', 'Stern_Motor_Mount_Plate', 'Fender'],
+                    'sort_order' => 7,
+                ],
+                [
+                    'key' => 'Stern',
+                    'name' => 'Stern',
+                    'color' => '#2563EB',
+                    'matches' => ['Transom_White', 'Transom_Top', 'Stern_Port', 'Stern_Starboard', 'Stern'],
+                    'sort_order' => 5,
+                ],
+                [
+                    'key' => 'Design_01',
+                    'name' => 'Primary Design',
+                    'color' => '#06B6D4',
+                    'matches' => ['Design_01', 'Design01', 'Accent_Cyan'],
+                ],
+                [
+                    'key' => 'Design_02',
+                    'name' => 'Secondary Design',
+                    'color' => '#FFFFFF',
+                    'matches' => ['Design_02', 'Design02', 'Accent_White'],
+                ],
+                [
+                    'key' => 'Design_03',
+                    'name' => 'Additional Design',
+                    'color' => '#DC2626',
+                    'matches' => ['Design_03', 'Design03', 'Accent_Red'],
+                ],
             ];
 
+            $claimedMeshes = [];
             foreach ($presets as $idx => $preset) {
                 $matchedMeshes = [];
                 $matchedMaterials = [];
 
                 foreach ($detectedMeshes as $mesh) {
                     $name = (string) ($mesh['name'] ?? $mesh['meshName'] ?? '');
-                    if ($name === '') {
+                    if ($name === '' || isset($claimedMeshes[$name])) {
                         continue;
                     }
                     $lower = strtolower($name);
                     foreach ($preset['matches'] as $prefix) {
                         if (str_starts_with($lower, strtolower($prefix))) {
                             $matchedMeshes[] = $name;
+                            $claimedMeshes[$name] = true;
                             foreach (($mesh['materials'] ?? []) as $matName) {
                                 $matchedMaterials[] = (string) $matName;
                             }
@@ -240,7 +296,7 @@ class AdminBoatPartService
                     'default_color' => $preset['color'],
                     'allow_custom_hex' => true,
                     'is_customizable' => true,
-                    'sort_order' => $idx + 1,
+                    'sort_order' => (int) ($preset['sort_order'] ?? ($idx + 1)),
                     'is_active' => true,
                 ]);
 

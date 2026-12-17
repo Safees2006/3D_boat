@@ -186,8 +186,8 @@ export default function AdminBoatModelShow({ boat, publishChecklist }: AdminBoat
 
                 <div className="grid gap-6 lg:grid-cols-12">
                     {/* Specifications & Overview */}
-                    <div className="space-y-6 lg:col-span-5">
-                        <Card padding={5} elevation="low">
+                    <div className="min-w-0 space-y-6 lg:col-span-5">
+                        <Card width="100%" padding={5} elevation="low">
                             <div className="mb-4 flex items-center justify-between">
                                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Vessel Specifications</h3>
                                 <div className="flex gap-1.5">
@@ -372,8 +372,8 @@ export default function AdminBoatModelShow({ boat, publishChecklist }: AdminBoat
                     </div>
 
                     {/* Multi-Image Gallery Management */}
-                    <div className="space-y-6 lg:col-span-7">
-                        <Card padding={5} elevation="low">
+                    <div className="min-w-0 space-y-6 lg:col-span-7">
+                        <Card width="100%" padding={5} elevation="low">
                             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Boat Gallery Images ({boat.images.length})</h3>
                             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                                 Upload multiple photos, set the primary gallery image, adjust display order, or remove unused images.

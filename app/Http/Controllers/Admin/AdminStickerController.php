@@ -11,6 +11,7 @@ use App\Http\Requests\Admin\UpdateAdminStickerStatusRequest;
 use App\Models\BoatModel;
 use App\Models\Sticker;
 use App\Services\Admin\AdminStickerService;
+use App\Services\BoatConfiguratorOptionsService;
 use App\Support\PublicAssetUrl;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -20,6 +21,7 @@ class AdminStickerController extends Controller
 {
     public function __construct(
         private AdminStickerService $stickerService,
+        private BoatConfiguratorOptionsService $optionsService,
     ) {}
 
     public function index(IndexAdminStickerRequest $request): Response
@@ -46,15 +48,22 @@ class AdminStickerController extends Controller
         ]);
 
         $boatModels = BoatModel::query()
-            ->with('activeAsset')
+            ->with('activeAsset.parts.colors')
             ->ordered()
             ->get()
-            ->map(fn (BoatModel $boat) => [
-                'id' => $boat->id,
-                'name' => $boat->name,
-                'modelNumber' => $boat->model_number,
-                'glbUrl' => PublicAssetUrl::web($boat->activeAsset?->glb_path),
-            ])
+            ->map(function (BoatModel $boat) {
+                $asset = $boat->activeAsset;
+
+                return [
+                    'id' => $boat->id,
+                    'name' => $boat->name,
+                    'modelNumber' => $boat->model_number,
+                    'glbUrl' => PublicAssetUrl::web($asset?->glb_path),
+                    'assetScale' => $asset?->scale ?? 1.0,
+                    'assetOrientation' => $asset?->orientation ?? ['rotationX' => 0, 'rotationY' => 0, 'rotationZ' => 0],
+                    'parts' => $asset ? $this->optionsService->resolveParts($asset) : [],
+                ];
+            })
             ->values()
             ->all();
 

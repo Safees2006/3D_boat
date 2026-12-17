@@ -647,6 +647,10 @@ export default function AdminQuotationShow({ quotation, currencies, optionalRule
                                             stickers={viewerState.stickers}
                                             customLogo={viewerState.customLogo}
                                             customLogoImage={logoImage}
+                                            parts={quotation.configuratorModel.parts}
+                                            designPatterns={quotation.configuratorModel.designPatterns}
+                                            assetScale={quotation.configuratorModel.assetScale}
+                                            assetOrientation={quotation.configuratorModel.assetOrientation}
                                             activePart="Hull_Main"
                                             readOnly={true}
                                         />

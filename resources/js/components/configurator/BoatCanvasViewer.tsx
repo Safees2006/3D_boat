@@ -11,6 +11,8 @@ import {
     type CameraViewPreset,
     type CustomLogoConfig,
     type DesignPatternId,
+    type DynamicBoatPartOption,
+    type DynamicDesignPatternOption,
     type PlacedStickerConfig,
     type PreviewCaptureApi,
 } from '@/types/configurator';
@@ -29,6 +31,8 @@ interface BoatCanvasViewerProps {
     stickers: readonly PlacedStickerConfig[];
     customLogo: CustomLogoConfig | null;
     customLogoImage: HTMLImageElement | null;
+    parts?: readonly DynamicBoatPartOption[];
+    designPatterns?: readonly DynamicDesignPatternOption[];
     activePart: BoatPartKey;
     initialPreset?: CameraViewPreset;
     assetScale?: number;
@@ -36,6 +40,9 @@ interface BoatCanvasViewerProps {
         x?: number;
         y?: number;
         z?: number;
+        rotationX?: number;
+        rotationY?: number;
+        rotationZ?: number;
     };
     readOnly?: boolean;
     onSelectPart?: (partKey: BoatPartKey) => void;
@@ -196,6 +203,8 @@ export function BoatCanvasViewer({
     stickers,
     customLogo,
     customLogoImage,
+    parts,
+    designPatterns,
     activePart,
     initialPreset = 'perspective',
     assetScale = 1,
@@ -208,6 +217,10 @@ export function BoatCanvasViewer({
     const [cameraCommand, setCameraCommand] = useState<CameraCommand | null>(null);
     const [viewerKey, setViewerKey] = useState(0);
     const [isModelReady, setIsModelReady] = useState(false);
+
+    useEffect(() => {
+        setIsModelReady(false);
+    }, [modelUrl]);
     const [webGLSupported, setWebGLSupported] = useState<boolean>(true);
     const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
     const [captureError, setCaptureError] = useState<string | null>(null);
@@ -329,11 +342,18 @@ export function BoatCanvasViewer({
     };
 
     const activePartMeta = FISHING_BOAT_PARTS.find((part) => part.key === activePart);
+    const dynamicActivePart = parts?.find((part) => part.key === activePart);
+    const activePartLabel = dynamicActivePart?.label ?? activePartMeta?.label;
+    const activePartHex = colors[activePart] ?? dynamicActivePart?.defaultColor ?? activePartMeta?.defaultColor ?? '#FFFFFF';
+
+    const rotXDeg = assetOrientation?.rotationX ?? assetOrientation?.x ?? 0;
+    const rotYDeg = assetOrientation?.rotationY ?? assetOrientation?.y ?? 0;
+    const rotZDeg = assetOrientation?.rotationZ ?? assetOrientation?.z ?? 0;
 
     return (
         <div
             ref={containerRef}
-            className={`relative flex h-full w-full flex-col overflow-hidden border border-slate-800/80 bg-[radial-gradient(ellipse_at_top,_#0f2942_0%,_#091728_55%,_#040c17_100%)] shadow-2xl ${
+            className={`relative flex h-full w-full min-w-0 flex-col overflow-hidden border border-slate-800/80 bg-[radial-gradient(ellipse_at_top,_#0f2942_0%,_#091728_55%,_#040c17_100%)] shadow-2xl ${
                 isFullscreen ? 'fixed inset-0 z-50 rounded-none' : 'rounded-2xl'
             }`}
         >
@@ -342,17 +362,17 @@ export function BoatCanvasViewer({
                 <div className="pointer-events-auto inline-flex items-center gap-2 rounded-xl border border-white/10 bg-slate-950/75 px-3 py-1.5 text-xs text-slate-200 backdrop-blur-md">
                     <Compass className="size-3.5 text-cyan-400" />
                     <span className="font-medium text-white">{modelName}</span>
-                    {!readOnly && activePartMeta && (
+                    {!readOnly && activePartLabel && (
                         <>
                             <span className="text-slate-500">•</span>
                             <span className="inline-flex items-center gap-1.5 text-cyan-300">
                                 <span
                                     className="size-2.5 rounded-full border border-white/40"
                                     style={{
-                                        backgroundColor: colors[activePart],
+                                        backgroundColor: activePartHex,
                                     }}
                                 />
-                                {activePartMeta.label}
+                                {activePartLabel}
                             </span>
                         </>
                     )}
@@ -452,7 +472,7 @@ export function BoatCanvasViewer({
             )}
 
             {/* 3D Canvas Viewport */}
-            <div className="relative flex-1 touch-none">
+            <div className="relative min-h-0 min-w-0 flex-1 touch-none">
                 {!webGLSupported ? (
                     <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center text-slate-200">
                         <Maximize2 className="size-8 text-cyan-400" />
@@ -518,9 +538,9 @@ export function BoatCanvasViewer({
                                 <group
                                     scale={assetScale > 0 ? assetScale : 1}
                                     rotation={[
-                                        THREE.MathUtils.degToRad(assetOrientation?.x ?? 0),
-                                        THREE.MathUtils.degToRad(assetOrientation?.y ?? 0),
-                                        THREE.MathUtils.degToRad(assetOrientation?.z ?? 0),
+                                        THREE.MathUtils.degToRad(rotXDeg),
+                                        THREE.MathUtils.degToRad(rotYDeg),
+                                        THREE.MathUtils.degToRad(rotZDeg),
                                     ]}
                                 >
                                     <FishingBoatModel
@@ -531,6 +551,8 @@ export function BoatCanvasViewer({
                                         stickers={stickers}
                                         customLogo={customLogo}
                                         customLogoImage={customLogoImage}
+                                        parts={parts}
+                                        designPatterns={designPatterns}
                                         onSelectPart={readOnly ? undefined : onSelectPart}
                                         onModelReady={handleModelReady}
                                     />

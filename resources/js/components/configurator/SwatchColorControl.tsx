@@ -102,13 +102,12 @@ export function SwatchColorControl({ label, value, onChange, swatches, allowCust
                                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                             />
                         </label>
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1" onBlurCapture={handleBlur}>
                             <TextInput
                                 label={`${label} custom HEX code`}
                                 isLabelHidden
                                 value={hexInput}
                                 onChange={(nextVal) => handleTextChange(nextVal.slice(0, 7))}
-                                onBlur={handleBlur}
                                 placeholder="#2563EB"
                                 size="sm"
                                 status={hexError ? { type: 'error', message: hexError } : undefined}

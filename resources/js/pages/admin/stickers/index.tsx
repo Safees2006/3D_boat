@@ -340,7 +340,7 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                         </div>
 
                         <div className="grid gap-5 lg:grid-cols-12">
-                            <div className="h-[360px] overflow-hidden rounded-xl border border-slate-200 lg:col-span-8 dark:border-slate-800">
+                            <div className="h-[360px] w-full min-w-0 overflow-hidden rounded-xl border border-slate-200 lg:col-span-8 dark:border-slate-800">
                                 {testBoat?.glbUrl ? (
                                     <Suspense
                                         fallback={
@@ -370,6 +370,9 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                                             ]}
                                             customLogo={null}
                                             customLogoImage={null}
+                                            parts={testBoat.parts}
+                                            assetScale={testBoat.assetScale}
+                                            assetOrientation={testBoat.assetOrientation}
                                             activePart="Hull_Main"
                                             readOnly
                                         />
@@ -381,7 +384,7 @@ export default function AdminStickersIndex({ stickers, categories, boatModels, f
                                 )}
                             </div>
 
-                            <div className="space-y-3 text-xs lg:col-span-4">
+                            <div className="min-w-0 space-y-3 text-xs lg:col-span-4">
                                 <Selector
                                     label="Boat Model"
                                     size="sm"

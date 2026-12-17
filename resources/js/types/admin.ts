@@ -1,4 +1,8 @@
-import { BoatConfigurationPayload, BoatModelMetadata } from '@/types/configurator';
+import {
+    BoatConfigurationPayload,
+    BoatModelMetadata,
+    DynamicBoatPartOption,
+} from '@/types/configurator';
 
 export type RequestStatusValue = 'submitted' | 'under_review' | 'changes_requested' | 'approved' | 'rejected' | 'cancelled';
 
@@ -589,6 +593,9 @@ export interface AdminDesignPatternBoatOption {
     activeAssetId: number | null;
     glbUrl: string | null;
     hasUvMap: boolean;
+    assetScale?: number;
+    assetOrientation?: AssetOrientation;
+    parts?: DynamicBoatPartOption[];
 }
 
 export interface AdminDesignPatternRow {
@@ -618,6 +625,9 @@ export interface AdminStickerBoatOption {
     name: string;
     modelNumber: string;
     glbUrl: string | null;
+    assetScale?: number;
+    assetOrientation?: AssetOrientation;
+    parts?: DynamicBoatPartOption[];
 }
 
 export interface AdminStickerRow {

@@ -167,7 +167,7 @@ export default function AdminColoursIndex({ colors, activePalette, boatParts, fi
 
                 <div className="grid gap-6 lg:grid-cols-12">
                     {/* Global Colour Palette Table */}
-                    <div className="space-y-4 lg:col-span-7">
+                    <div className="min-w-0 space-y-4 lg:col-span-7">
                         <Card padding={4} elevation="low">
                             <form
                                 onSubmit={(e) => {
@@ -349,8 +349,8 @@ export default function AdminColoursIndex({ colors, activePalette, boatParts, fi
                     </div>
 
                     {/* Part Colour Assignment Panel */}
-                    <div className="lg:col-span-5">
-                        <Card padding={5} elevation="low">
+                    <div className="min-w-0 lg:col-span-5">
+                        <Card width="100%" padding={5} elevation="low">
                             <form onSubmit={handleSavePartAssignment} className="space-y-4">
                             <div>
                                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Assign Colours to Boat Part</h3>

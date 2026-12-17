@@ -125,11 +125,17 @@ class BoatCustomizationService
         }
 
         $normalizedColors = [];
+        $designPatternColorsEnabled = ($schema['features']['design_patterns'] ?? true) !== false;
         foreach ($submittedColors as $partKey => $hex) {
             if (! in_array($partKey, $allowedPartKeys, true)) {
-                throw ValidationException::withMessages([
-                    "configuration.colors.{$partKey}" => ["Part '{$partKey}' is not supported by this boat model."],
-                ]);
+                $isUnmappedPatternChannel = $designPatternColorsEnabled
+                    && in_array($partKey, ['Design_01', 'Design_02', 'Design_03'], true);
+
+                if (! $isUnmappedPatternChannel) {
+                    throw ValidationException::withMessages([
+                        "configuration.colors.{$partKey}" => ["Part '{$partKey}' is not supported by this boat model."],
+                    ]);
+                }
             }
 
             $normalizedHex = $this->normalizeHex($hex, "configuration.colors.{$partKey}");

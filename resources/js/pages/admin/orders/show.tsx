@@ -265,6 +265,10 @@ export default function AdminOrderShow({ order, trackingUrl }: AdminOrderShowPro
                                             stickers={viewerState.stickers}
                                             customLogo={viewerState.customLogo}
                                             customLogoImage={logoImage}
+                                            parts={order.configuratorModel.parts}
+                                            designPatterns={order.configuratorModel.designPatterns}
+                                            assetScale={order.configuratorModel.assetScale}
+                                            assetOrientation={order.configuratorModel.assetOrientation}
                                             activePart="Hull_Main"
                                             readOnly={true}
                                         />

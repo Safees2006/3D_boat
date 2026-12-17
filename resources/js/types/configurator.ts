@@ -174,6 +174,9 @@ export interface BoatModelMetadata {
         x?: number;
         y?: number;
         z?: number;
+        rotationX?: number;
+        rotationY?: number;
+        rotationZ?: number;
     };
     dimensions: {
         lengthMeters: number;

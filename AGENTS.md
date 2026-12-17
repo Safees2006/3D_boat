@@ -13,6 +13,7 @@ Before starting any task, read only the relevant documentation in `docs/` rather
 - [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) — Current migrations and planned domain schema
 - [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Meta Astryx integration, `boatcraftTheme` tokens, CSS layers, and theme mode rules
 - [docs/QUOTATION_AND_ORDER_WORKFLOW.md](docs/QUOTATION_AND_ORDER_WORKFLOW.md) — Pricing rules, integer-cent calculations, quotation revisions, customer acceptance, and order lifecycle
+- [docs/BUG_FIX_REPORT.md](docs/BUG_FIX_REPORT.md) — Confirmed 3D/dynamic mapping/stabilization fixes, root causes, and limitations
 - [docs/3D_MODEL_GUIDELINES.md](docs/3D_MODEL_GUIDELINES.md) — Blender/GLB naming, PBR, scale, and storage rules
 - [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) — Incremental phase plan
 

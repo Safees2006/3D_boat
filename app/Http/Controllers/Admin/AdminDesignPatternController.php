@@ -11,6 +11,7 @@ use App\Http\Requests\Admin\UpdateAdminDesignPatternStatusRequest;
 use App\Models\BoatModel;
 use App\Models\DesignPattern;
 use App\Services\Admin\AdminDesignPatternService;
+use App\Services\BoatConfiguratorOptionsService;
 use App\Support\PublicAssetUrl;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -20,6 +21,7 @@ class AdminDesignPatternController extends Controller
 {
     public function __construct(
         private AdminDesignPatternService $patternService,
+        private BoatConfiguratorOptionsService $optionsService,
     ) {}
 
     public function index(IndexAdminDesignPatternRequest $request): Response
@@ -49,17 +51,24 @@ class AdminDesignPatternController extends Controller
         ]);
 
         $boatModels = BoatModel::query()
-            ->with('activeAsset')
+            ->with('activeAsset.parts.colors')
             ->ordered()
             ->get()
-            ->map(fn (BoatModel $boat) => [
-                'id' => $boat->id,
-                'name' => $boat->name,
-                'modelNumber' => $boat->model_number,
-                'activeAssetId' => $boat->activeAsset?->id,
-                'glbUrl' => PublicAssetUrl::web($boat->activeAsset?->glb_path),
-                'hasUvMap' => (bool) ($boat->activeAsset?->inspection_metadata['has_uv_map'] ?? false),
-            ])
+            ->map(function (BoatModel $boat) {
+                $asset = $boat->activeAsset;
+
+                return [
+                    'id' => $boat->id,
+                    'name' => $boat->name,
+                    'modelNumber' => $boat->model_number,
+                    'activeAssetId' => $asset?->id,
+                    'glbUrl' => PublicAssetUrl::web($asset?->glb_path),
+                    'hasUvMap' => (bool) ($asset?->inspection_metadata['has_uv_map'] ?? false),
+                    'assetScale' => $asset?->scale ?? 1.0,
+                    'assetOrientation' => $asset?->orientation ?? ['rotationX' => 0, 'rotationY' => 0, 'rotationZ' => 0],
+                    'parts' => $asset ? $this->optionsService->resolveParts($asset) : [],
+                ];
+            })
             ->values()
             ->all();
 

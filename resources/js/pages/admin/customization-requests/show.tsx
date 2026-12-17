@@ -319,6 +319,10 @@ export default function AdminCustomizationRequestShow({ requestDetail, reviewers
                                             stickers={viewerState.stickers}
                                             customLogo={viewerState.customLogo}
                                             customLogoImage={logoImage}
+                                            parts={requestDetail.configuratorModel.parts}
+                                            designPatterns={requestDetail.configuratorModel.designPatterns}
+                                            assetScale={requestDetail.configuratorModel.assetScale}
+                                            assetOrientation={requestDetail.configuratorModel.assetOrientation}
                                             activePart="Hull_Main"
                                             readOnly={true}
                                         />

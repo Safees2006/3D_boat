@@ -73,6 +73,9 @@ Configured in [resources/css/app.css](file:///c:/xampp/htdocs/BoatCraft/resource
 - [resources/js/components/admin/RightDrawer.tsx](file:///c:/xampp/htdocs/BoatCraft/resources/js/components/admin/RightDrawer.tsx) wraps Astryx `<Drawer side="end" width={520} purpose="form" padding={0}>` with `<Layout header={<DrawerHeader hasDivider ... />} content={<LayoutContent padding={6}>...</LayoutContent>} />`.
 - `purpose="form"` disables accidental backdrop click dismissal while keeping Escape and header close-button dismissal intact.
 
+### Grid & Card Track Rules
+- Because Astryx `Card` enforces `minWidth: 0; overflow: 'clip'` and accepts `width` rather than Tailwind `col-span-*` classes, always place `<Card width="100%">` inside an explicit `min-w-0` column wrapper (`<div className="min-w-0 w-full ...">`) inside CSS Grid layouts, and use `minmax(0, ...)` tracks for split views such as Customizable Parts (`lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]`).
+
 ### 3D Canvas & Configurator Separation
 - Three.js / React Three Fiber / Drei (`BoatCanvasViewer`, `AdminGlbViewer`, `FishingBoatModel`, `CameraRig`, `hull-graphics-renderer.ts`) remain completely decoupled from Astryx UI primitives to preserve WebGL capture APIs, camera presets, orbit controls, fullscreen mode, and curved UV canvas projection.
 - Surrounding configurator panels (`ColorCustomizationPanel`, `BoatNameSection`, `RangeControl`, `SideSelectorControl`, `SwatchColorControl`, `CustomLogoSection`) use Astryx `TabList`, `Tab`, `Divider`, `Slider`, `Button`, `Badge`, `StatusDot`, `TextInput`, `Selector`, and `SegmentedControl`.

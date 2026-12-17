@@ -10,13 +10,16 @@ import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { DEFAULT_BOAT_NAME_CONFIG } from '@/config/design-patterns';
 import { DEFAULT_FISHING_BOAT_COLORS, FISHING_BOAT_PARTS } from '@/config/fishing-boat-config';
 import AdminLayout from '@/layouts/admin-layout';
-import { AdminBoatPartAssetOption } from '@/types/admin';
+import { AdminBoatPartAssetOption, type AssetOrientation } from '@/types/admin';
 import {
     type BoatNameConfig,
     type BoatPartColors,
     type BoatPartKey,
     type CameraViewPreset,
     type DesignPatternId,
+    type DynamicBoatPartOption,
+    type DynamicDesignPatternOption,
+    type DynamicStickerOption,
     type PlacedStickerConfig,
     type StickerCatalogItem,
 } from '@/types/configurator';
@@ -56,6 +59,11 @@ interface AdminDefaultConfigurationShowProps {
         boatModelNumber: string;
         assetVersion: string;
         glbUrl: string | null;
+        assetScale?: number;
+        assetOrientation?: AssetOrientation;
+        parts?: DynamicBoatPartOption[];
+        designPatterns?: DynamicDesignPatternOption[];
+        stickers?: DynamicStickerOption[];
     } | null;
     defaultConfig: DefaultConfigurationPayload | null;
 }
@@ -86,18 +94,19 @@ export default function AdminDefaultConfigurationShow({ assetOptions, selectedAs
         setColors((prev) => ({ ...prev, [partKey]: hex }));
     };
 
-    const handleAddSticker = (item: StickerCatalogItem): string => {
+    const handleAddSticker = (item: StickerCatalogItem & { imageUrl?: string | null; defaultScale?: number; defaultRotation?: number }): string => {
         const id = `default-st-${Date.now()}`;
         setStickers((prev) => [
             ...prev,
             {
                 id,
                 stickerId: item.id,
-                color: '#FFFFFF',
+                imageUrl: item.imageUrl ?? null,
+                color: item.defaultColor || '#FFFFFF',
                 positionX: 50,
                 positionY: 50,
-                size: 28,
-                rotation: 0,
+                size: Math.min(95, Math.max(15, Math.round(46 * (item.defaultScale ?? 1)))),
+                rotation: item.defaultRotation ?? 0,
                 side: 'both',
             },
         ]);
@@ -235,7 +244,7 @@ export default function AdminDefaultConfigurationShow({ assetOptions, selectedAs
                 {selectedAsset && (
                     <div className="grid gap-6 lg:grid-cols-12">
                         {/* Interactive 3D Preview */}
-                        <div className="h-[480px] overflow-hidden rounded-xl border border-slate-200 bg-slate-950 lg:col-span-7 dark:border-slate-800">
+                        <div className="h-[480px] w-full min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-950 lg:col-span-7 dark:border-slate-800">
                             {selectedAsset.glbUrl ? (
                                 <Suspense
                                     fallback={
@@ -253,6 +262,11 @@ export default function AdminDefaultConfigurationShow({ assetOptions, selectedAs
                                         stickers={stickers}
                                         customLogo={null}
                                         customLogoImage={null}
+                                        parts={selectedAsset.parts}
+                                        designPatterns={selectedAsset.designPatterns}
+                                        assetScale={selectedAsset.assetScale}
+                                        assetOrientation={selectedAsset.assetOrientation}
+                                        initialPreset={defaultCamera}
                                         activePart={activePart}
                                         onSelectPart={setActivePart}
                                     />
@@ -263,8 +277,8 @@ export default function AdminDefaultConfigurationShow({ assetOptions, selectedAs
                         </div>
 
                         {/* Configuration Controls */}
-                        <div className="lg:col-span-5">
-                            <Card padding={5} elevation="low">
+                        <div className="min-w-0 w-full lg:col-span-5">
+                            <Card width="100%" padding={5} elevation="low">
                                 <form onSubmit={handleSave} className="flex flex-col">
                                     <div className="mb-4">
                                         <TabList
@@ -283,7 +297,24 @@ export default function AdminDefaultConfigurationShow({ assetOptions, selectedAs
 
                             <div className="max-h-[360px] flex-1 space-y-4 overflow-y-auto pr-1">
                                 {activeTab === 'colours' &&
-                                    FISHING_BOAT_PARTS.filter((p) => p.category === 'structure').map((part) => (
+                                    (selectedAsset.parts && selectedAsset.parts.length > 0
+                                        ? selectedAsset.parts
+                                              .filter((p) => p.category === 'structure' && p.isCustomizable !== false)
+                                              .map((p) => ({
+                                                  key: p.key,
+                                                  label: p.label,
+                                                  swatches: p.allowedColors,
+                                                  allowCustomHex: p.allowCustomHex,
+                                                  defaultColor: p.defaultColor,
+                                              }))
+                                        : FISHING_BOAT_PARTS.filter((p) => p.category === 'structure').map((p) => ({
+                                              key: p.key,
+                                              label: p.label,
+                                              swatches: undefined,
+                                              allowCustomHex: true,
+                                              defaultColor: p.defaultColor,
+                                          }))
+                                    ).map((part) => (
                                         <div
                                             key={part.key}
                                             className={`rounded-lg border p-3 ${
@@ -292,7 +323,9 @@ export default function AdminDefaultConfigurationShow({ assetOptions, selectedAs
                                         >
                                             <SwatchColorControl
                                                 label={part.label}
-                                                value={colors[part.key]}
+                                                value={colors[part.key] ?? part.defaultColor}
+                                                swatches={part.swatches}
+                                                allowCustomHex={part.allowCustomHex}
                                                 onChange={(hex) => handleColorChange(part.key, hex)}
                                             />
                                         </div>
@@ -302,6 +335,8 @@ export default function AdminDefaultConfigurationShow({ assetOptions, selectedAs
                                     <DesignPatternSection
                                         patternId={patternId}
                                         colors={colors}
+                                        dynamicPatterns={selectedAsset.designPatterns}
+                                        dynamicParts={selectedAsset.parts}
                                         onSelectPattern={setPatternId}
                                         onChangePatternColor={handleColorChange}
                                     />
@@ -314,6 +349,7 @@ export default function AdminDefaultConfigurationShow({ assetOptions, selectedAs
                                 {activeTab === 'stickers' && (
                                     <StickersSection
                                         stickers={stickers}
+                                        dynamicStickers={selectedAsset.stickers}
                                         onAddSticker={handleAddSticker}
                                         onUpdateSticker={(id, updater) => setStickers((prev) => prev.map((s) => (s.id === id ? updater(s) : s)))}
                                         onRemoveSticker={(id) => setStickers((prev) => prev.filter((s) => s.id !== id))}

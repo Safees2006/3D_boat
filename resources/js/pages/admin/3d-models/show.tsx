@@ -114,7 +114,7 @@ export default function AdminThreeDModelShow({ asset, versions }: AdminThreeDMod
 
                 <div className="grid gap-6 lg:grid-cols-12">
                     {/* Interactive R3F 3D Preview */}
-                    <div className="space-y-5 lg:col-span-7">
+                    <div className="min-w-0 space-y-5 lg:col-span-7">
                         {asset.glbUrl ? (
                             <Suspense
                                 fallback={
@@ -139,7 +139,7 @@ export default function AdminThreeDModelShow({ asset, versions }: AdminThreeDMod
                         )}
 
                         {/* Server-Verified Meshes, Materials & UV Mapping Table */}
-                        <Card padding={5} elevation="low">
+                        <Card width="100%" padding={5} elevation="low">
                             <div className="mb-3 flex items-center justify-between gap-2">
                                 <div>
                                     <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -180,7 +180,7 @@ export default function AdminThreeDModelShow({ asset, versions }: AdminThreeDMod
                                                                 : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                                                         }`}
                                                     >
-                                                        <td className="px-3 py-2 font-mono font-semibold">{mesh.name}</td>
+                                                        <td className="px-3 py-2 font-mono font-semibold break-all">{mesh.name}</td>
                                                         <td className="px-3 py-2 text-slate-600 dark:text-slate-300">
                                                             {mesh.materials.length > 0 ? mesh.materials.join(', ') : 'Default'}
                                                         </td>
@@ -210,8 +210,8 @@ export default function AdminThreeDModelShow({ asset, versions }: AdminThreeDMod
                     </div>
 
                     {/* Right Column: Orientation/Scale + Version History */}
-                    <div className="space-y-5 lg:col-span-5">
-                        <Card padding={5} elevation="low">
+                    <div className="min-w-0 space-y-5 lg:col-span-5">
+                        <Card width="100%" padding={5} elevation="low">
                             <form onSubmit={handleSaveSettings} className="space-y-4">
                             <div className="flex items-center gap-2">
                                 <Box className="h-4 w-4 text-[#0891B2]" />

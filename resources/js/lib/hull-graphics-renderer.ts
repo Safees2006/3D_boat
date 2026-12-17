@@ -46,10 +46,16 @@ export function getCachedStickerImage(stickerId: string, color: string, customIm
 }
 
 /**
- * Computes sheerline-normalized planar/curved UVs on `Hull_Main_Port` and
- * `Hull_Main_Starboard`, which ship without TEXCOORD_0 in the prototype GLB.
+ * Computes sheerline-normalized curved UVs in boat root space, even when mesh
+ * nodes carry rotation/scale transforms or Port/Starboard use opposite Z signs.
+ *
+ * `outwardZSign`: +1 if the exterior face lies on +Z, -1 if it lies on -Z.
  */
-export function applyCurvedHullUVs(geometry: THREE.BufferGeometry, side: HullSide): void {
+export function applyCurvedHullUVs(
+    geometry: THREE.BufferGeometry,
+    meshToRootMatrix: THREE.Matrix4 = new THREE.Matrix4(),
+    outwardZSign = 1,
+): void {
     const position = geometry.getAttribute('position');
     if (!position) {
         return;
@@ -58,20 +64,25 @@ export function applyCurvedHullUVs(geometry: THREE.BufferGeometry, side: HullSid
     let minX = Infinity;
     let maxX = -Infinity;
     const slices = new Map<number, { minY: number; maxY: number }>();
+    const transformed = new Float32Array(position.count * 3);
+    const tmp = new THREE.Vector3();
 
     for (let i = 0; i < position.count; i += 1) {
-        const x = position.getX(i);
-        const y = position.getY(i);
-        minX = Math.min(minX, x);
-        maxX = Math.max(maxX, x);
+        tmp.fromBufferAttribute(position, i).applyMatrix4(meshToRootMatrix);
+        transformed[i * 3] = tmp.x;
+        transformed[i * 3 + 1] = tmp.y;
+        transformed[i * 3 + 2] = tmp.z;
 
-        const bucket = Math.round(x * 1000);
+        minX = Math.min(minX, tmp.x);
+        maxX = Math.max(maxX, tmp.x);
+
+        const bucket = Math.round(tmp.x * 1000);
         const existing = slices.get(bucket);
         if (existing) {
-            existing.minY = Math.min(existing.minY, y);
-            existing.maxY = Math.max(existing.maxY, y);
+            existing.minY = Math.min(existing.minY, tmp.y);
+            existing.maxY = Math.max(existing.maxY, tmp.y);
         } else {
-            slices.set(bucket, { minY: y, maxY: y });
+            slices.set(bucket, { minY: tmp.y, maxY: tmp.y });
         }
     }
 
@@ -79,18 +90,18 @@ export function applyCurvedHullUVs(geometry: THREE.BufferGeometry, side: HullSid
     const uvs = new Float32Array(position.count * 2);
 
     for (let i = 0; i < position.count; i += 1) {
-        const x = position.getX(i);
-        const y = position.getY(i);
-        const bucket = Math.round(x * 1000);
+        const bx = transformed[i * 3];
+        const by = transformed[i * 3 + 1];
+        const bucket = Math.round(bx * 1000);
         const slice = slices.get(bucket);
 
-        const uLinear = (x - minX) / spanX;
-        const u = side === 'left' ? uLinear : 1 - uLinear;
+        const uLinear = (bx - minX) / spanX;
+        const u = outwardZSign >= 0 ? uLinear : 1 - uLinear;
 
-        const minY = slice?.minY ?? y;
-        const maxY = slice?.maxY ?? y;
+        const minY = slice?.minY ?? by;
+        const maxY = slice?.maxY ?? by;
         const spanY = Math.max(maxY - minY, 0.001);
-        const v = THREE.MathUtils.clamp((y - minY) / spanY, 0, 1);
+        const v = THREE.MathUtils.clamp((by - minY) / spanY, 0, 1);
 
         uvs[i * 2] = u;
         uvs[i * 2 + 1] = v;
@@ -103,11 +114,16 @@ export function applyCurvedHullUVs(geometry: THREE.BufferGeometry, side: HullSid
 }
 
 /**
- * Clones a curved hull mesh geometry and displaces vertices outward along
- * smooth normals so boat names, stickers, and logos sit cleanly above hull and
- * stripe meshes with zero z-fighting.
+ * Clones a curved hull mesh geometry and displaces vertices strictly outward
+ * away from the boat centerline in boat root space, eliminating clipping and
+ * z-fighting even on transformed or mirrored-Z nodes.
  */
-export function createCurvedOverlayGeometry(sourceGeometry: THREE.BufferGeometry, side: HullSide, offsetMeters = 0.009): THREE.BufferGeometry {
+export function createCurvedOverlayGeometry(
+    sourceGeometry: THREE.BufferGeometry,
+    meshToRootMatrix: THREE.Matrix4 = new THREE.Matrix4(),
+    outwardZSign = 1,
+    offsetMeters = 0.009,
+): THREE.BufferGeometry {
     const overlayGeometry = sourceGeometry.clone();
     if (!overlayGeometry.getAttribute('normal')) {
         overlayGeometry.computeVertexNormals();
@@ -117,13 +133,15 @@ export function createCurvedOverlayGeometry(sourceGeometry: THREE.BufferGeometry
     const normal = overlayGeometry.getAttribute('normal');
 
     if (position && normal) {
+        const normalMatrix = new THREE.Matrix3().getNormalMatrix(meshToRootMatrix);
+        const tmpNormal = new THREE.Vector3();
         let normalZSum = 0;
         for (let i = 0; i < normal.count; i += 1) {
-            normalZSum += normal.getZ(i);
+            tmpNormal.fromBufferAttribute(normal, i).applyMatrix3(normalMatrix);
+            normalZSum += tmpNormal.z;
         }
 
-        const expectedSign = side === 'left' ? 1 : -1;
-        const direction = normalZSum * expectedSign >= 0 ? offsetMeters : -offsetMeters;
+        const direction = normalZSum * outwardZSign >= 0 ? offsetMeters : -offsetMeters;
 
         for (let i = 0; i < position.count; i += 1) {
             position.setXYZ(
@@ -150,6 +168,8 @@ export interface PatternTextureOptions {
     primaryColor: string;
     secondaryColor: string;
     accentColor: string;
+    isNegativeZSide?: boolean;
+    maskImage?: HTMLImageElement | null;
 }
 
 export function renderHullPatternTexture(options: PatternTextureOptions): THREE.CanvasTexture {
@@ -167,13 +187,28 @@ export function renderHullPatternTexture(options: PatternTextureOptions): THREE.
 
         if (options.patternId !== 'plain' && options.patternId !== 'classic_stripe') {
             ctx.save();
-            if (options.side === 'right') {
+            const flipHorizontally = options.isNegativeZSide ?? options.side === 'right';
+            if (flipHorizontally) {
                 // Canonical pattern coordinates: x=0 is Stern, x=w is Bow.
                 ctx.translate(w, 0);
                 ctx.scale(-1, 1);
             }
 
-            drawPatternArtwork(ctx, w, h, options);
+            if (options.maskImage && options.maskImage.naturalWidth > 0) {
+                const maskCanvas = document.createElement('canvas');
+                maskCanvas.width = w;
+                maskCanvas.height = h;
+                const maskCtx = maskCanvas.getContext('2d');
+                if (maskCtx) {
+                    maskCtx.drawImage(options.maskImage, 0, 0, w, h);
+                    maskCtx.globalCompositeOperation = 'source-in';
+                    maskCtx.fillStyle = options.primaryColor;
+                    maskCtx.fillRect(0, 0, w, h);
+                    ctx.drawImage(maskCanvas, 0, 0);
+                }
+            } else {
+                drawPatternArtwork(ctx, w, h, options);
+            }
             ctx.restore();
         }
     }
@@ -345,6 +380,7 @@ export interface HullGraphicsTextureOptions {
     stickerImages: ReadonlyMap<string, HTMLImageElement>;
     customLogo: CustomLogoConfig | null;
     customLogoImage: HTMLImageElement | null;
+    isNegativeZSide?: boolean;
 }
 
 export function renderHullGraphicsTexture(options: HullGraphicsTextureOptions): THREE.CanvasTexture {
@@ -358,9 +394,10 @@ export function renderHullGraphicsTexture(options: HullGraphicsTextureOptions): 
         const h = canvas.height;
         ctx.clearRect(0, 0, w, h);
 
+        const flipU = options.isNegativeZSide ?? options.side === 'right';
         const toCanvasX = (percentX: number): number => {
             const clamped = THREE.MathUtils.clamp(percentX, 0, 100);
-            const u = options.side === 'left' ? clamped / 100 : 1 - clamped / 100;
+            const u = flipU ? 1 - clamped / 100 : clamped / 100;
             return u * w;
         };
 
