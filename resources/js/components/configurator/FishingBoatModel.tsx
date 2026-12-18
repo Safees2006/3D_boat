@@ -35,7 +35,13 @@ interface FishingBoatModelProps {
     parts?: readonly DynamicBoatPartOption[];
     designPatterns?: readonly DynamicDesignPatternOption[];
     onSelectPart?: (partKey: BoatPartKey) => void;
-    onModelReady?: (mappedParts: BoatPartKey[]) => void;
+    onModelReady?: (
+        mappedParts: BoatPartKey[],
+        bounds?: {
+            size: [number, number, number];
+            center: [number, number, number];
+        },
+    ) => void;
 }
 
 const DESIGN_PART_KEYS: ReadonlySet<BoatPartKey> = new Set(['Design_01', 'Design_02', 'Design_03']);
@@ -222,6 +228,7 @@ export function FishingBoatModel({
         clonedHullGeometries,
         meshPartLookup,
         mappedParts,
+        modelBounds,
     } = useMemo(() => {
         const sceneClone = gltf.scene.clone(true);
         sceneClone.updateMatrixWorld(true);
@@ -278,6 +285,10 @@ export function FishingBoatModel({
 
         const boatBox = new THREE.Box3().setFromObject(sceneClone);
         const totalBoatSpanX = boatBox.max.x - boatBox.min.x;
+        const boxSize = new THREE.Vector3();
+        const boxCenter = new THREE.Vector3();
+        boatBox.getSize(boxSize);
+        boatBox.getCenter(boxCenter);
 
         const materialsByPart = new Map<BoatPartKey, THREE.MeshStandardMaterial[]>();
         const meshesByPart = new Map<BoatPartKey, THREE.Mesh[]>();
@@ -416,13 +427,25 @@ export function FishingBoatModel({
             clonedHullGeometries: hullGeos,
             meshPartLookup: lookup,
             mappedParts: Array.from(materialsByPart.keys()),
+            modelBounds: {
+                size: [
+                    Number(boxSize.x.toFixed(3)),
+                    Number(boxSize.y.toFixed(3)),
+                    Number(boxSize.z.toFixed(3)),
+                ] as [number, number, number],
+                center: [
+                    Number(boxCenter.x.toFixed(3)),
+                    Number(boxCenter.y.toFixed(3)),
+                    Number(boxCenter.z.toFixed(3)),
+                ] as [number, number, number],
+            },
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [gltf.scene, partsSignature]);
 
     useEffect(() => {
-        onModelReady?.(mappedParts);
-    }, [mappedParts, onModelReady]);
+        onModelReady?.(mappedParts, modelBounds);
+    }, [mappedParts, modelBounds, onModelReady]);
 
     // Update colours, pattern visibility, and pattern textures on Hull_Main
     useEffect(() => {

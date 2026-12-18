@@ -11,8 +11,10 @@ use App\Models\BoatPart;
 use App\Models\Customer;
 use App\Models\CustomizationRequest;
 use App\Models\CustomizationRequestAsset;
+use App\Models\DesignPattern;
 use App\Models\Order;
 use App\Models\Quotation;
+use App\Models\Sticker;
 use App\Models\User;
 use App\Services\Admin\AdminCustomizationRequestService;
 use App\Services\Admin\AdminOrderService;
@@ -453,4 +455,106 @@ test('prune expired command deletes expired drafts and unattached temporary uplo
 
     Storage::disk('local')->assertMissing('customizations/temp/old-logo.png');
     Storage::disk('local')->assertExists('customizations/requests/kept-logo.png');
+});
+
+test('mobile webview routes bypass loopback vite hot file and serve compiled build assets cleanly', function () {
+    [$boat] = createPublishedBoatWithActiveAsset();
+    $manifestPath = public_path('build/manifest.json');
+    $hotPath = public_path('hot');
+
+    $createdManifest = false;
+    if (! file_exists($manifestPath)) {
+        @mkdir(dirname($manifestPath), 0777, true);
+        file_put_contents($manifestPath, json_encode([
+            'resources/js/app.tsx' => [
+                'file' => 'assets/app-test.js',
+                'src' => 'resources/js/app.tsx',
+                'isEntry' => true,
+            ],
+            'resources/js/pages/mobile/boat-configurator.tsx' => [
+                'file' => 'assets/mobile-config-test.js',
+                'src' => 'resources/js/pages/mobile/boat-configurator.tsx',
+                'isDynamicEntry' => true,
+            ],
+            'resources/js/pages/customer/boat-configurator.tsx' => [
+                'file' => 'assets/web-config-test.js',
+                'src' => 'resources/js/pages/customer/boat-configurator.tsx',
+                'isDynamicEntry' => true,
+            ],
+        ]));
+        $createdManifest = true;
+    }
+
+    $previousHot = file_exists($hotPath) ? file_get_contents($hotPath) : null;
+    file_put_contents($hotPath, "http://[::1]:5173\n");
+
+    try {
+        // Mobile route via emulator host must use compiled manifest assets, never [::1]:5173/@react-refresh
+        $mobileResponse = $this->get("http://10.0.2.2:8000/mobile/boats/{$boat->slug}/customize");
+        $mobileResponse->assertOk();
+        $mobileHtml = $mobileResponse->getContent();
+        expect($mobileHtml)
+            ->not->toContain('[::1]:5173')
+            ->not->toContain('@react-refresh')
+            ->toContain('/build/assets/');
+
+        // Standard web route from Android WebView/non-loopback host also bypasses loopback hot server
+        $emulatorWebResponse = $this->get("http://10.0.2.2:8000/boats/{$boat->slug}/customize");
+        $emulatorWebResponse->assertOk();
+        expect($emulatorWebResponse->getContent())
+            ->not->toContain('[::1]:5173')
+            ->not->toContain('@react-refresh')
+            ->toContain('/build/assets/');
+
+        // Desktop localhost continues to use Vite HMR when hot file is active
+        $desktopResponse = $this->get("http://localhost:8000/boats/{$boat->slug}/customize");
+        $desktopResponse->assertOk();
+        expect($desktopResponse->getContent())->toContain('http://[::1]:5173/@react-refresh');
+    } finally {
+        if ($previousHot !== null) {
+            file_put_contents($hotPath, $previousHot);
+        } elseif (file_exists($hotPath)) {
+            @unlink($hotPath);
+        }
+
+        if ($createdManifest && file_exists($manifestPath)) {
+            @unlink($manifestPath);
+        }
+    }
+});
+
+test('mobile catalogue customization options resolve pattern and sticker image urls safely for api consumers', function () {
+    [$boat, $asset] = createPublishedBoatWithActiveAsset();
+
+    DesignPattern::query()->create([
+        'name' => 'Coastline Wave',
+        'code' => 'wave_custom',
+        'description' => 'Coastal wave',
+        'preview_image_path' => 'storage/patterns/wave-preview.png',
+        'renderer_type' => 'procedural',
+        'primary_default_color' => '#0891B2',
+        'secondary_default_color' => '#FFFFFF',
+        'accent_default_color' => '#F59E0B',
+        'customizable_channels' => ['primary', 'secondary', 'accent'],
+        'sort_order' => 1,
+        'is_active' => true,
+    ]);
+
+    Sticker::query()->create([
+        'name' => 'Marlin Emblem',
+        'code' => 'marlin_emblem',
+        'category' => 'fish',
+        'image_path' => 'storage/stickers/marlin.svg',
+        'default_scale' => 1.0,
+        'default_rotation' => 0,
+        'supports_color_customization' => true,
+        'sort_order' => 1,
+        'is_active' => true,
+    ]);
+
+    $response = $this->getJson("http://10.0.2.2:8000/api/v1/boat-models/{$boat->slug}/customization-options");
+    $response->assertOk()
+        ->assertJsonPath('data.asset.glb_url', 'http://10.0.2.2:8000/models/boats/fishing_boat_prototype.glb')
+        ->assertJsonPath('data.design_patterns.0.preview_image_url', 'http://10.0.2.2:8000/storage/patterns/wave-preview.png')
+        ->assertJsonPath('data.stickers.0.image_url', 'http://10.0.2.2:8000/storage/stickers/marlin.svg');
 });

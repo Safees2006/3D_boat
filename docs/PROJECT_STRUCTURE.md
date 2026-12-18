@@ -88,7 +88,8 @@ app/
 │   │   └── Controller.php      # Base Laravel controller (includes AuthorizesRequests)
 │   ├── Middleware/
 │   │   ├── EnsureActiveAdmin.php      # Blocks customers & deactivated admin accounts on /admin/* and /api/admin/*
-│   │   └── HandleInertiaRequests.php  # Shares auth, admin context/notifications, and flash banners
+│   │   ├── HandleInertiaRequests.php  # Shares auth, admin context/notifications, and flash banners
+│   │   └── ResolveMobileViteAssets.php # Forces compiled /build assets on /mobile/* & non-loopback/mobile WebView requests
 │   ├── Requests/
 │   │   ├── Admin/              # AdminLoginRequest & Index/Store/Update/Transition/Assign/Note/Profile validators
 │   │   ├── Api/V1/             # BoatCategoryIndexRequest, BoatModelIndexRequest, IndexCustomizationRequestRequest

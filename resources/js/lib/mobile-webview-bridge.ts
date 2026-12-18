@@ -5,6 +5,7 @@ export const MOBILE_BRIDGE_VERSION = 1;
 export type MobileBridgeOutboundEventType =
     | 'configurator:ready'
     | 'boat:loaded'
+    | 'boat:progress'
     | 'configuration:changed'
     | 'draft:saved'
     | 'draft:restored'

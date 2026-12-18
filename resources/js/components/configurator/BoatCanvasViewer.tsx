@@ -47,7 +47,14 @@ interface BoatCanvasViewerProps {
     readOnly?: boolean;
     onSelectPart?: (partKey: BoatPartKey) => void;
     onRegisterCaptureApi?: (api: PreviewCaptureApi) => void;
-    onModelLoaded?: () => void;
+    onModelLoaded?: (diagnostics?: {
+        mappedPartsCount: number;
+        boundingBox?: {
+            size: [number, number, number];
+            center: [number, number, number];
+        };
+    }) => void;
+    onLoadingProgress?: (progress: number) => void;
     onViewerError?: (message: string) => void;
     externalCameraPreset?: { preset: CameraViewPreset; nonce: number } | null;
 }
@@ -168,14 +175,23 @@ function CanvasSnapshotBridge({ onRegisterCaptureApi }: { onRegisterCaptureApi?:
 
 const VIEW_PRESET_ORDER: readonly CameraViewPreset[] = ['perspective', 'front', 'back', 'left', 'right', 'top'];
 
-function LoadingOverlay({ isReady }: { isReady: boolean }) {
+function LoadingOverlay({
+    isReady,
+    onLoadingProgress,
+}: {
+    isReady: boolean;
+    onLoadingProgress?: (progress: number) => void;
+}) {
     const { active, progress } = useProgress();
+    const roundedProgress = Math.min(100, Math.round(progress));
+
+    useEffect(() => {
+        onLoadingProgress?.(isReady && !active ? 100 : roundedProgress);
+    }, [active, isReady, onLoadingProgress, roundedProgress]);
 
     if (isReady && !active) {
         return null;
     }
-
-    const roundedProgress = Math.min(100, Math.round(progress));
 
     return (
         <div
@@ -216,6 +232,7 @@ export function BoatCanvasViewer({
     onSelectPart,
     onRegisterCaptureApi,
     onModelLoaded,
+    onLoadingProgress,
     onViewerError,
     externalCameraPreset,
 }: BoatCanvasViewerProps) {
@@ -331,10 +348,31 @@ export function BoatCanvasViewer({
         });
     };
 
-    const handleModelReady = useCallback(() => {
-        setIsModelReady(true);
-        onModelLoaded?.();
-    }, [onModelLoaded]);
+    const handleModelReady = useCallback(
+        (
+            mappedParts: BoatPartKey[],
+            bounds?: {
+                size: [number, number, number];
+                center: [number, number, number];
+            },
+        ) => {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    setIsModelReady(true);
+                    console.info('[BoatCanvas] Model ready', {
+                        modelUrl,
+                        mappedPartsCount: mappedParts.length,
+                        boundingBox: bounds,
+                    });
+                    onModelLoaded?.({
+                        mappedPartsCount: mappedParts.length,
+                        boundingBox: bounds,
+                    });
+                });
+            });
+        },
+        [modelUrl, onModelLoaded],
+    );
 
     const handleRetry = () => {
         useGLTF.clear(modelUrl);
@@ -504,21 +542,38 @@ export function BoatCanvasViewer({
                         </p>
                     </div>
                 ) : (
-                    <ViewerErrorBoundary key={viewerKey} onRetry={handleRetry}>
-                        <LoadingOverlay isReady={isModelReady} />
+                    <ViewerErrorBoundary key={viewerKey} onRetry={handleRetry} onError={onViewerError}>
+                        <LoadingOverlay isReady={isModelReady} onLoadingProgress={onLoadingProgress} />
                         <Canvas
                             shadows={{ type: THREE.PCFShadowMap }}
-                            dpr={[1, 2]}
+                            dpr={[1, 1.5]}
                             camera={{
                                 position: CAMERA_VIEW_PRESETS[initialPreset].position,
                                 fov: 40,
-                                near: 0.1,
-                                far: 100,
+                                near: 0.05,
+                                far: 150,
                             }}
                             gl={{
                                 antialias: true,
+                                powerPreference: 'high-performance',
                                 toneMapping: THREE.ACESFilmicToneMapping,
                                 toneMappingExposure: 1.05,
+                            }}
+                            onCreated={({ gl }) => {
+                                console.info('[BoatCanvas] WebGL renderer initialized', {
+                                    width: gl.domElement.width,
+                                    height: gl.domElement.height,
+                                    pixelRatio: gl.getPixelRatio(),
+                                });
+                                gl.domElement.addEventListener(
+                                    'webglcontextlost',
+                                    (event) => {
+                                        event.preventDefault();
+                                        console.error('[BoatCanvas] WebGL context lost');
+                                        onViewerError?.('WebGL rendering context was lost. Please retry.');
+                                    },
+                                    false,
+                                );
                             }}
                         >
                             {/* Marine Sky & Studio Lighting */}
@@ -528,7 +583,7 @@ export function BoatCanvasViewer({
                                 position={[6, 9, 5]}
                                 intensity={2.15}
                                 castShadow
-                                shadow-mapSize={[2048, 2048]}
+                                shadow-mapSize={[1024, 1024]}
                                 shadow-bias={-0.0004}
                                 shadow-camera-near={1}
                                 shadow-camera-far={22}

@@ -111,6 +111,9 @@ Do **not** import Astryx React components into Flutter. Mirror the verified Boat
    - Allow navigations ONLY to your trusted `WEB_ORIGIN` (`/mobile/*`, `/customization-assets/*`, `boat-models` GLB/image assets).
    - Block untrusted third-party URLs or open external links outside WebView.
    - Never inject admin tokens or disable TLS certificate checks (`onReceivedSslError` must reject invalid certificates in production).
+5. **Vite Production Bundle & Flutter Error Layout Safety**:
+   - Always run `npm run build` and ensure no stale `public/hot` file remains in production; Laravel's `ResolveMobileViteAssets` middleware automatically bypasses loopback Vite HMR servers (`[::1]` / `127.0.0.1` / `localhost`) for `/mobile/*` routes and non-loopback/mobile clients so the WebView always receives compiled `/build/assets/*` JS/CSS bundles.
+   - Native Flutter WebView error overlays and loading placeholders must wrap column content inside `LayoutBuilder` + `SingleChildScrollView` (or `Expanded`/`Flexible`) rather than rigid fixed-height `Column`s so small Android devices never trigger `RenderFlex overflow` (`BOTTOM OVERFLOWED BY ... PIXELS`) and always keep Retry buttons visible.
 
 ### B. Outbound WebView Events (`window.BoatCraftFlutterBridge.postMessage` & iOS `window.webkit.messageHandlers.BoatCraftBridge.postMessage`)
 

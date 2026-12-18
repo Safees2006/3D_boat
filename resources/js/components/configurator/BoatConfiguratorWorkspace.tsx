@@ -767,15 +767,38 @@ export function BoatConfiguratorWorkspace({
         undo,
     ]);
 
-    const handleModelLoaded = useCallback(() => {
-        if (isMobileWebView) {
-            emitMobileBridgeEvent('boat:loaded', {
-                boatModelSlug: boatModel.slug,
-                modelVersion: boatModel.modelVersion,
-                partsCount: boatModel.parts?.length ?? 0,
-            });
-        }
-    }, [boatModel.modelVersion, boatModel.parts?.length, boatModel.slug, isMobileWebView]);
+    const handleModelLoaded = useCallback(
+        (diagnostics?: {
+            mappedPartsCount: number;
+            boundingBox?: {
+                size: [number, number, number];
+                center: [number, number, number];
+            };
+        }) => {
+            if (isMobileWebView) {
+                emitMobileBridgeEvent('boat:loaded', {
+                    boatModelSlug: boatModel.slug,
+                    modelVersion: boatModel.modelVersion,
+                    modelUrl: boatModel.modelUrl,
+                    partsCount: diagnostics?.mappedPartsCount ?? boatModel.parts?.length ?? 0,
+                    boundingBox: diagnostics?.boundingBox ?? null,
+                });
+            }
+        },
+        [boatModel.modelUrl, boatModel.modelVersion, boatModel.parts?.length, boatModel.slug, isMobileWebView],
+    );
+
+    const handleLoadingProgress = useCallback(
+        (progress: number) => {
+            if (isMobileWebView) {
+                emitMobileBridgeEvent('boat:progress', {
+                    boatModelSlug: boatModel.slug,
+                    progress,
+                });
+            }
+        },
+        [boatModel.slug, isMobileWebView],
+    );
 
     const handleViewerError = useCallback(
         (message: string) => {
@@ -901,13 +924,13 @@ export function BoatConfiguratorWorkspace({
             )}
 
             {!is3dAssetAvailable ? (
-                <main className="mx-auto flex w-full max-w-2xl flex-1 items-center justify-center p-6">
-                    <div className="w-full space-y-4 rounded-2xl border border-amber-200 bg-white p-8 text-center shadow-sm dark:border-amber-900/60 dark:bg-slate-900">
-                        <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-amber-100 text-amber-700">
-                            <AlertTriangle className="size-7" />
+                <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 items-center justify-center overflow-y-auto p-4 sm:p-6">
+                    <div className="w-full space-y-3 rounded-2xl border border-amber-200 bg-white p-5 text-center shadow-sm sm:space-y-4 sm:p-8 dark:border-amber-900/60 dark:bg-slate-900">
+                        <div className="mx-auto flex size-12 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 sm:size-14">
+                            <AlertTriangle className="size-6 sm:size-7" />
                         </div>
-                        <h1 className="text-marine-navy text-xl font-bold dark:text-white">3D Model Asset Unavailable</h1>
-                        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                        <h1 className="text-marine-navy text-lg font-bold sm:text-xl dark:text-white">3D Model Asset Unavailable</h1>
+                        <p className="break-words text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
                             <strong>{boatModel.name}</strong>
                             {boatModel.modelNumber ? ` (${boatModel.modelNumber})` : ''} does not currently have an active 3D GLB model attached.
                         </p>
@@ -972,6 +995,7 @@ export function BoatConfiguratorWorkspace({
                                 onSelectPart={handleSelectPartFromViewer}
                                 onRegisterCaptureApi={handleRegisterCaptureApi}
                                 onModelLoaded={handleModelLoaded}
+                                onLoadingProgress={handleLoadingProgress}
                                 onViewerError={handleViewerError}
                             />
                         </Suspense>
