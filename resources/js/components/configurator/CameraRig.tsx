@@ -11,14 +11,49 @@ interface CameraRigProps {
 }
 
 const MIN_DISTANCE = 2.8;
-const MAX_DISTANCE = 12;
+const MAX_DISTANCE = 18;
+
+function getResponsivePresetPose(presetKey: CameraViewPreset, width: number, height: number) {
+    const preset = CAMERA_VIEW_PRESETS[presetKey];
+    const target = new THREE.Vector3(...preset.target);
+    const offset = new THREE.Vector3(...preset.position).sub(target);
+    const aspect = height > 0 ? width / height : 1.5;
+    const fitScale = aspect < 1.38 ? THREE.MathUtils.clamp(1.38 / Math.max(aspect, 0.52), 1.0, 2.25) : 1.0;
+    offset.multiplyScalar(fitScale);
+    return {
+        position: target.clone().add(offset),
+        target,
+    };
+}
 
 export function CameraRig({ command, initialPreset = 'perspective' }: CameraRigProps) {
     const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
-    const { camera } = useThree();
+    const { camera, size } = useThree();
 
     const goalPositionRef = useRef<THREE.Vector3 | null>(null);
     const goalTargetRef = useRef<THREE.Vector3 | null>(null);
+    const activePresetRef = useRef<CameraViewPreset>(initialPreset);
+    const hasUserInteractedRef = useRef(false);
+
+    useEffect(() => {
+        if (hasUserInteractedRef.current || !controlsRef.current || goalPositionRef.current) {
+            return;
+        }
+        const pose = getResponsivePresetPose(activePresetRef.current, size.width, size.height);
+        console.info(
+            '[CameraRig] Init/Resize pose ' +
+                JSON.stringify({
+                    preset: activePresetRef.current,
+                    w: Math.round(size.width),
+                    h: Math.round(size.height),
+                    aspect: Number((size.height > 0 ? size.width / size.height : 0).toFixed(2)),
+                    pos: pose.position.toArray().map((n) => Number(n.toFixed(2))),
+                }),
+        );
+        camera.position.copy(pose.position);
+        controlsRef.current.target.copy(pose.target);
+        controlsRef.current.update();
+    }, [camera, size.height, size.width]);
 
     useEffect(() => {
         if (!command || !controlsRef.current) {
@@ -26,13 +61,16 @@ export function CameraRig({ command, initialPreset = 'perspective' }: CameraRigP
         }
 
         if (command.type === 'view') {
-            const preset = CAMERA_VIEW_PRESETS[command.preset];
-            goalPositionRef.current = new THREE.Vector3(...preset.position);
-            goalTargetRef.current = new THREE.Vector3(...preset.target);
+            activePresetRef.current = command.preset;
+            hasUserInteractedRef.current = false;
+            const pose = getResponsivePresetPose(command.preset, size.width, size.height);
+            goalPositionRef.current = pose.position;
+            goalTargetRef.current = pose.target;
             return;
         }
 
         if (command.type === 'zoom') {
+            hasUserInteractedRef.current = true;
             const currentTarget = controlsRef.current.target.clone();
             const offset = camera.position.clone().sub(currentTarget);
             const currentDistance = offset.length();
@@ -45,7 +83,7 @@ export function CameraRig({ command, initialPreset = 'perspective' }: CameraRigP
             goalPositionRef.current = currentTarget.clone().add(offset);
             goalTargetRef.current = currentTarget;
         }
-    }, [camera, command]);
+    }, [camera, command, size.height, size.width]);
 
     useFrame((_, delta) => {
         if (!controlsRef.current || !goalPositionRef.current || !goalTargetRef.current) {
@@ -70,6 +108,7 @@ export function CameraRig({ command, initialPreset = 'perspective' }: CameraRigP
     });
 
     const cancelTransition = () => {
+        hasUserInteractedRef.current = true;
         goalPositionRef.current = null;
         goalTargetRef.current = null;
     };

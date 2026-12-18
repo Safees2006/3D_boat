@@ -956,7 +956,7 @@ export function BoatConfiguratorWorkspace({
                 <main
                     className={
                         isMobileWebView
-                            ? 'flex w-full min-w-0 flex-1 flex-col gap-3 p-2.5 sm:p-3'
+                            ? 'flex h-dvh w-full min-w-0 flex-1 flex-col gap-0 p-0'
                             : 'mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 p-3 sm:p-4 lg:grid lg:h-[calc(100vh-3.5rem)] lg:grid-cols-[minmax(0,1fr)_430px] lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_460px]'
                     }
                 >
@@ -964,7 +964,7 @@ export function BoatConfiguratorWorkspace({
                         aria-label="Interactive 3D fishing boat viewer"
                         className={
                             isMobileWebView
-                                ? 'h-[43dvh] min-h-[270px] w-full min-w-0 shrink-0'
+                                ? 'min-h-0 w-full min-w-0 flex-1'
                                 : 'h-[50vh] min-h-[320px] sm:h-[54vh] lg:h-full lg:min-h-0'
                         }
                     >
@@ -991,6 +991,7 @@ export function BoatConfiguratorWorkspace({
                                 initialPreset={boatModel.defaultCameraView}
                                 assetScale={boatModel.assetScale}
                                 assetOrientation={boatModel.assetOrientation}
+                                embeddedMobile={isMobileWebView}
                                 externalCameraPreset={externalCameraPreset}
                                 onSelectPart={handleSelectPartFromViewer}
                                 onRegisterCaptureApi={handleRegisterCaptureApi}
@@ -1001,9 +1002,10 @@ export function BoatConfiguratorWorkspace({
                         </Suspense>
                     </section>
 
+                    {!isMobileWebView && (
                     <section
                         aria-label="Boat customization controls"
-                        className={isMobileWebView ? 'w-full min-w-0 flex-1' : 'lg:h-full lg:min-h-0'}
+                        className="lg:h-full lg:min-h-0"
                     >
                         <ColorCustomizationPanel
                             boatModel={boatModel}
@@ -1037,6 +1039,7 @@ export function BoatConfiguratorWorkspace({
                             onOpenReview={handleOpenReview}
                         />
                     </section>
+                    )}
                 </main>
             )}
         </div>

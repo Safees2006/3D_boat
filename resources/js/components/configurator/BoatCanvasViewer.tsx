@@ -45,6 +45,7 @@ interface BoatCanvasViewerProps {
         rotationZ?: number;
     };
     readOnly?: boolean;
+    embeddedMobile?: boolean;
     onSelectPart?: (partKey: BoatPartKey) => void;
     onRegisterCaptureApi?: (api: PreviewCaptureApi) => void;
     onModelLoaded?: (diagnostics?: {
@@ -229,6 +230,7 @@ export function BoatCanvasViewer({
     assetScale = 1,
     assetOrientation,
     readOnly = false,
+    embeddedMobile = false,
     onSelectPart,
     onRegisterCaptureApi,
     onModelLoaded,
@@ -413,11 +415,16 @@ export function BoatCanvasViewer({
     return (
         <div
             ref={containerRef}
-            className={`relative flex h-full w-full min-w-0 flex-col overflow-hidden border border-slate-800/80 bg-[radial-gradient(ellipse_at_top,_#0f2942_0%,_#091728_55%,_#040c17_100%)] shadow-2xl ${
-                isFullscreen ? 'fixed inset-0 z-50 rounded-none' : 'rounded-2xl'
+            className={`relative flex h-full w-full min-w-0 flex-col overflow-hidden bg-[radial-gradient(ellipse_at_top,_#0f2942_0%,_#091728_55%,_#040c17_100%)] ${
+                embeddedMobile
+                    ? 'rounded-none border-0'
+                    : isFullscreen
+                      ? 'fixed inset-0 z-50 rounded-none border border-slate-800/80 shadow-2xl'
+                      : 'rounded-2xl border border-slate-800/80 shadow-2xl'
             }`}
         >
             {/* Top Viewer HUD */}
+            {!embeddedMobile && (
             <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-4">
                 <div className="pointer-events-auto inline-flex items-center gap-2 rounded-xl border border-white/10 bg-slate-950/75 px-3 py-1.5 text-xs text-slate-200 backdrop-blur-md">
                     <Compass className="size-3.5 text-cyan-400" />
@@ -521,6 +528,7 @@ export function BoatCanvasViewer({
                     )}
                 </div>
             </div>
+            )}
 
             {captureError && (
                 <div
@@ -560,11 +568,19 @@ export function BoatCanvasViewer({
                                 toneMappingExposure: 1.05,
                             }}
                             onCreated={({ gl }) => {
-                                console.info('[BoatCanvas] WebGL renderer initialized', {
-                                    width: gl.domElement.width,
-                                    height: gl.domElement.height,
-                                    pixelRatio: gl.getPixelRatio(),
-                                });
+                                const rect = gl.domElement.getBoundingClientRect();
+                                console.info(
+                                    '[BoatCanvas] WebGL renderer initialized ' +
+                                        JSON.stringify({
+                                            bufW: gl.domElement.width,
+                                            bufH: gl.domElement.height,
+                                            cssW: Math.round(rect.width),
+                                            cssH: Math.round(rect.height),
+                                            innerW: window.innerWidth,
+                                            innerH: window.innerHeight,
+                                            dpr: gl.getPixelRatio(),
+                                        }),
+                                );
                                 gl.domElement.addEventListener(
                                     'webglcontextlost',
                                     (event) => {
@@ -647,6 +663,7 @@ export function BoatCanvasViewer({
             </div>
 
             {/* Bottom Camera Presets & Interaction Hint */}
+            {!embeddedMobile && (
             <div className="z-10 flex flex-col gap-2 border-t border-white/10 bg-slate-950/85 px-3 py-2.5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:px-4">
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0" role="group" aria-label="Camera angle presets">
                     {VIEW_PRESET_ORDER.map((presetKey) => {
@@ -676,6 +693,7 @@ export function BoatCanvasViewer({
                     {!readOnly && ' • Click a boat part to customize'}
                 </p>
             </div>
+            )}
         </div>
     );
 }
