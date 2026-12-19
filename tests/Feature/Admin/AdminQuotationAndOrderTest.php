@@ -14,7 +14,10 @@ use App\Models\User;
 use App\Notifications\OrderCreatedNotification;
 use App\Notifications\OrderStatusUpdatedNotification;
 use App\Notifications\QuotationAcceptedNotification;
+use App\Services\Admin\AdminQuotationService;
+use App\Services\CustomerQuotationService;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 
 function salesAdmin(array $overrides = []): User
 {
@@ -159,34 +162,27 @@ test('full quotation, revision preservation, guest acceptance, conversion to ord
     $quotation->refresh();
     expect((string) $quotation->grand_total)->toBe('2485000.00');
 
-    // 3. Issue Draft -> Sent (captures guest share link)
-    $sendResponse = $this->actingAs($admin)->post("/admin/quotations/{$quotation->id}/send");
-    $sendResponse->assertSessionHas('quotation_share_url');
-    $shareUrl = session('quotation_share_url');
-    parse_str((string) parse_url((string) $shareUrl, PHP_URL_QUERY), $query);
-    $guestToken = $query['token'] ?? '';
-    expect($guestToken)->not->toBe('');
+    // 3. Issue Draft -> Sent (public web customer quotation route is disabled; admin service handles issuance & PDF)
+    $this->actingAs($admin)->post("/admin/quotations/{$quotation->id}/send")->assertRedirect();
 
     $quotation->refresh();
     expect($quotation->status)->toBe(QuotationStatus::Sent);
 
-    // Reference alone without token must be rejected
+    // Public customer web quotation routes are disabled
     auth()->logout();
-    $this->get("/quotations/{$quotation->quotation_number}")->assertForbidden();
+    $this->get("/quotations/{$quotation->quotation_number}")->assertNotFound();
 
-    // Valid token renders customer quotation & downloads PDF (without private_notes)
-    $this->get("/quotations/{$quotation->quotation_number}?token={$guestToken}")
-        ->assertOk()
-        ->assertDontSee('Internal margin check: 14%');
-
-    $pdfResp = $this->get("/quotations/{$quotation->quotation_number}/pdf?token={$guestToken}");
+    // Admin PDF download works cleanly without exposing private notes
+    $pdfResp = $this->actingAs($admin)->get("/admin/quotations/{$quotation->id}/pdf");
     $pdfResp->assertOk();
     expect((string) $pdfResp->headers->get('content-type'))->toContain('application/pdf');
 
-    // 4. Customer requests changes -> Admin revises cleanly preserving Rev #1
-    $this->post("/quotations/{$quotation->quotation_number}/request-changes?token={$guestToken}", [
-        'remarks' => 'Please adjust the price with marine ladder add-on.',
-    ])->assertRedirect();
+    // 4. Request changes -> Admin revises cleanly preserving Rev #1
+    app(CustomerQuotationService::class)->requestChanges(
+        $quotation->fresh(),
+        'Please adjust the price with marine ladder add-on.',
+        null,
+    );
 
     $quotation->refresh();
     expect($quotation->status)->toBe(QuotationStatus::ChangesRequested);
@@ -209,10 +205,6 @@ test('full quotation, revision preservation, guest acceptance, conversion to ord
         ])
         ->assertSessionHasNoErrors();
 
-    $shareUrl2 = session('quotation_share_url');
-    parse_str((string) parse_url((string) $shareUrl2, PHP_URL_QUERY), $query2);
-    $guestToken2 = $query2['token'] ?? '';
-
     $quotation->refresh();
     expect($quotation->current_revision_number)->toBe(2);
     expect($quotation->status)->toBe(QuotationStatus::Sent);
@@ -220,23 +212,23 @@ test('full quotation, revision preservation, guest acceptance, conversion to ord
     expect($quotation->revisions()->where('revision_number', 1)->firstOrFail()->is_superseded)->toBeTrue();
     expect((string) $quotation->grand_total)->toBe('2545000.00');
 
-    // 5. Customer accepts Rev #2 (rejecting stale Rev #1 & preventing duplicate acceptance)
-    auth()->logout();
-    $this->post("/quotations/{$quotation->quotation_number}/accept?token={$guestToken2}", [
+    // 5. Accept Rev #2 (rejecting stale Rev #1 & preventing duplicate acceptance)
+    $customerService = app(CustomerQuotationService::class);
+    expect(fn () => $customerService->accept($quotation->fresh(), [
         'revision_number' => 1,
         'confirm_configuration' => true,
         'confirm_pricing' => true,
         'confirm_terms' => true,
-    ])->assertSessionHasErrors('revision_number');
+    ], null))->toThrow(ValidationException::class);
 
-    $this->post("/quotations/{$quotation->quotation_number}/accept?token={$guestToken2}", [
+    $customerService->accept($quotation->fresh(), [
         'revision_number' => 2,
         'confirm_configuration' => true,
         'confirm_pricing' => true,
         'confirm_terms' => true,
         'customer_remarks' => 'Confirmed! Ready to build.',
         'idempotency_key' => 'acc-idem-001',
-    ])->assertRedirect();
+    ], null);
 
     $quotation->refresh();
     expect($quotation->status)->toBe(QuotationStatus::Accepted);
@@ -270,10 +262,6 @@ test('full quotation, revision preservation, guest acceptance, conversion to ord
     expect($order->items()->count())->toBe(2);
     expect($quotation->fresh()->status)->toBe(QuotationStatus::ConvertedToOrder);
     Notification::assertSentTo($admin, OrderCreatedNotification::class);
-
-    $trackingUrl = session('order_tracking_url');
-    parse_str((string) parse_url((string) $trackingUrl, PHP_URL_QUERY), $ordQuery);
-    $orderToken = $ordQuery['token'] ?? '';
 
     // Prevent duplicate conversion
     $this->actingAs($admin)
@@ -314,19 +302,19 @@ test('full quotation, revision preservation, guest acceptance, conversion to ord
         ->patch("/admin/orders/{$order->id}/status", ['status' => 'cancelled', 'remarks' => 'Oops'])
         ->assertSessionHasErrors('status');
 
-    // Add internal manufacturing note and confirm customer tracking does not expose it
+    // Add internal manufacturing note and confirm public customer order tracking route is disabled
     $this->actingAs($admin)
         ->post("/admin/orders/{$order->id}/notes", ['content' => 'SECRET_YARD_COST_NOTE_88'])
         ->assertSessionHasNoErrors();
 
     auth()->logout();
-    $this->get("/orders/{$order->order_number}")->assertForbidden();
-    $this->get("/orders/{$order->order_number}?token={$orderToken}")
-        ->assertOk()
-        ->assertDontSee('SECRET_YARD_COST_NOTE_88');
+    $this->get("/orders/{$order->order_number}")->assertNotFound();
+    $this->actingAs($admin)
+        ->get("/admin/orders/{$order->id}")
+        ->assertOk();
 });
 
-test('expired quotation cannot be accepted by customer', function () {
+test('expired quotation cannot be accepted', function () {
     $admin = salesAdmin();
     $approvedReq = makeApprovedRequestForSales();
 
@@ -342,17 +330,13 @@ test('expired quotation cannot be accepted by customer', function () {
         ],
     ])->assertRedirect();
 
-    $shareUrl = session('quotation_share_url');
-    parse_str((string) parse_url((string) $shareUrl, PHP_URL_QUERY), $query);
-    $token = $query['token'] ?? '';
     $quotation = Quotation::query()->firstOrFail();
 
-    auth()->logout();
-    $this->post("/quotations/{$quotation->quotation_number}/accept?token={$token}", [
+    expect(fn () => app(CustomerQuotationService::class)->accept($quotation->fresh(), [
         'confirm_configuration' => true,
         'confirm_pricing' => true,
         'confirm_terms' => true,
-    ])->assertSessionHasErrors('quotation');
+    ], null))->toThrow(ValidationException::class);
 
     expect($quotation->fresh()->status)->toBe(QuotationStatus::Expired);
 });

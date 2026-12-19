@@ -230,7 +230,35 @@ Verified from `database/migrations/`:
 
 ## 2. Phase 09 Mobile & Notifications Usage
 
-- No new database tables were added in Phase 09. Mobile customer authentication reuses `users` + `personal_access_tokens` (30-day token expiry via `config('boatcraft.mobile_token_expiration_days')`), customer notifications reuse Laravel's `notifications` table (`CustomerRequestStatusNotification`, `CustomerQuotationNotification`, `CustomerOrderNotification`), and single-use mobile WebView launch codes use Laravel `cache` with a 60-second TTL (`config('boatcraft.mobile_webview_code_ttl_seconds')`).
+- No new database tables were added in Phase 09. Notification records continue reusing Laravel's `notifications` table.
+
+---
+
+## 3. Private Yard Operations Schema Extensions (`2026_12_19_100000_extend_tables_for_private_yard_operations.php`)
+
+Non-destructive additive extensions supporting office-based Saved Designs, Logo Library assets, Customer notes, and direct Saved-Design-to-Order creation while preserving all historical Phase 01–09 tables and records:
+
+- **`customers`**: adds nullable `notes` (`text`) after `address`.
+- **`boat_customization_drafts`** *(also serves Saved Designs `DES-YYYY-000001`)*:
+  - `reference_number` (`string(32)`, nullable unique index, backfilled non-destructively for existing rows as `DES-{year}-{id}`)
+  - `status` (`string(24)`, indexed, default `'draft'` — `draft | approved | ordered | archived`)
+  - `notes` (`text`, nullable)
+  - `preview_image_path` (`string`, nullable — persisted perspective preview path on `local` disk)
+  - `created_by` (nullable FK -> `users.id`, `nullOnDelete`)
+  - `updated_by` (nullable FK -> `users.id`, `nullOnDelete`)
+  - `archived_at` (`timestamp`, nullable, indexed)
+- **`customization_request_assets`**:
+  - `display_name` (`string(120)`, nullable)
+  - `is_library_logo` (`boolean`, indexed, default `false` — reusable Yard Logo Library assets never pruned)
+  - `is_active` (`boolean`, indexed, default `true`)
+  - `uploaded_by` (nullable FK -> `users.id`, `nullOnDelete`)
+- **`orders`**:
+  - Relaxes `quotation_id`, `quotation_revision_id`, and `customization_request_id` to `nullable` so manufacturing orders can also be created directly from Approved Saved Designs.
+  - `boat_customization_draft_id` (nullable FK -> `boat_customization_drafts.id`, `nullOnDelete`)
+  - `design_reference` (`string(32)`, nullable, indexed)
+  - `preview_image_path` (`string`, nullable)
+  - `advance_payment` (`decimal(12,2)`, default `0.00`)
+  - `remaining_balance` (`decimal(12,2)`, default `0.00`)
 
 ## Schema Conventions
 

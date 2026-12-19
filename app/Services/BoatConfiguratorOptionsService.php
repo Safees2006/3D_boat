@@ -27,9 +27,14 @@ class BoatConfiguratorOptionsService
         $stickers = $this->resolveStickers($boat, $asset, $apiUrls);
         $defaultConfig = $this->resolveDefaultConfiguration($boat, $asset, $parts, $patterns);
 
+        $variants = is_array($asset?->inspection_metadata['material_variants'] ?? null)
+            ? array_values($asset->inspection_metadata['material_variants'])
+            : [];
+
         return [
             'parts' => $parts,
             'default_colors' => $this->resolveDefaultColorsMap($parts, $schema),
+            'material_variants' => $variants,
             'design_patterns' => $patterns,
             'supported_patterns' => collect($patterns)->pluck('code')->values()->all(),
             'stickers' => $stickers,
@@ -330,6 +335,55 @@ class BoatConfiguratorOptionsService
                 'customLogo' => null,
             ],
             'default_camera_view' => 'perspective',
+        ];
+    }
+
+    /**
+     * Build a strict neutral, plain original boat configuration without any previous
+     * customer name, decorative patterns, stickers, or custom logos.
+     *
+     * @param  list<array<string, mixed>>  $parts
+     * @return array<string, mixed>
+     */
+    public function resolvePlainStudioDefaults(
+        BoatModel $boat,
+        ?BoatModelAsset $asset = null,
+        array $parts = [],
+    ): array {
+        $asset ??= $boat->activeAsset;
+        $parts = $parts !== [] ? $parts : ($asset ? $this->resolveParts($asset) : []);
+        $schema = is_array($asset?->customization_schema) ? $asset->customization_schema : [];
+        $defaultColors = $this->resolveDefaultColorsMap($parts, $schema);
+
+        $hasVariants = is_array($asset?->inspection_metadata['material_variants'] ?? null)
+            && count($asset->inspection_metadata['material_variants']) > 0;
+
+        return [
+            'schemaVersion' => 2,
+            'boatModelSlug' => $boat->slug,
+            'modelVersion' => $asset?->asset_version ?? '1.0.0',
+            'materialVariant' => $hasVariants ? 'plain' : null,
+            'colors' => $defaultColors,
+            'designPattern' => [
+                'patternId' => 'plain',
+                'primaryColor' => $defaultColors['Design_01'] ?? '#06B6D4',
+                'secondaryColor' => $defaultColors['Design_02'] ?? '#FFFFFF',
+                'accentColor' => $defaultColors['Design_03'] ?? '#DC2626',
+            ],
+            'boatName' => [
+                'text' => '',
+                'fontFamily' => 'sans',
+                'fontSize' => 42,
+                'fontWeight' => '700',
+                'color' => '#FFFFFF',
+                'outlineColor' => '#0F172A',
+                'positionX' => 52,
+                'positionY' => 42,
+                'rotation' => 0,
+                'side' => 'both',
+            ],
+            'stickers' => [],
+            'customLogo' => null,
         ];
     }
 

@@ -98,18 +98,19 @@ class BoatPresenter
             'category' => $boat->relationLoaded('category') && $boat->category
                 ? $boat->category->name
                 : 'FRP Fishing Boat',
-            'modelUrl' => $activeAsset
+            'modelUrl' => $activeAsset && trim((string) $activeAsset->glb_path) !== ''
                 ? PublicAssetUrl::web($activeAsset->glb_path)
                 : null,
-            'assetAvailable' => $activeAsset !== null,
+            'assetAvailable' => $activeAsset !== null && trim((string) $activeAsset->glb_path) !== '',
             'assetScale' => $activeAsset?->scale ?? 1.0,
             'assetOrientation' => $activeAsset?->orientation ?? ['x' => 0, 'y' => 0, 'z' => 0],
             'dimensions' => [
-                'lengthMeters' => $boat->length ?? 5.3,
-                'beamMeters' => $boat->width ?? 2.09,
-                'heightMeters' => $boat->height ?? 1.44,
+                'lengthMeters' => $boat->length !== null ? (float) $boat->length : null,
+                'beamMeters' => $boat->width !== null ? (float) $boat->width : null,
+                'heightMeters' => $boat->height !== null ? (float) $boat->height : null,
             ],
             'defaultColors' => $options['default_colors'],
+            'materialVariants' => $options['material_variants'] ?? [],
             'supportedPatterns' => $options['supported_patterns'],
             'parts' => $options['parts'],
             'designPatterns' => $options['design_patterns'],

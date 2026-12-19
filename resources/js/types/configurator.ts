@@ -1,4 +1,4 @@
-export type BoatPartKey =
+export type PrototypeBoatPartKey =
     | 'Hull_Main'
     | 'Hull_Bottom'
     | 'Interior'
@@ -9,6 +9,15 @@ export type BoatPartKey =
     | 'Design_01'
     | 'Design_02'
     | 'Design_03';
+
+export type BoatPartKey = PrototypeBoatPartKey | (string & {});
+
+export interface MaterialVariantOption {
+    index: number;
+    raw_name?: string;
+    name: string;
+    code: string;
+}
 
 export type BoatPartCategory = 'structure' | 'design';
 
@@ -30,7 +39,7 @@ export interface ColorSwatch {
     hex: string;
 }
 
-export type BoatPartColors = Record<BoatPartKey, string>;
+export type BoatPartColors = Record<string, string>;
 
 export type DesignPatternId = 'plain' | 'classic_stripe' | 'wave' | 'arrow' | 'shark' | 'multi_colour';
 
@@ -109,6 +118,7 @@ export interface LogoPreviewAsset {
 export type ConfiguratorSectionId = 'colours' | 'patterns' | 'boat_name' | 'stickers' | 'logo';
 
 export interface BoatCustomizationState {
+    materialVariant?: string | null;
     colors: BoatPartColors;
     patternId: DesignPatternId;
     boatName: BoatNameConfig;
@@ -183,7 +193,8 @@ export interface BoatModelMetadata {
         beamMeters: number;
         heightMeters: number;
     };
-    defaultColors: Partial<BoatPartColors>;
+    defaultColors: Record<string, string>;
+    materialVariants?: MaterialVariantOption[];
     supportedPatterns?: DesignPatternId[];
     parts?: DynamicBoatPartOption[];
     designPatterns?: DynamicDesignPatternOption[];
@@ -202,6 +213,7 @@ export interface BoatConfigurationPayload {
     schemaVersion: number;
     boatModelSlug: string;
     modelVersion: string;
+    materialVariant?: string | null;
     colors: BoatPartColors;
     designPattern: {
         patternId: DesignPatternId;
@@ -232,6 +244,7 @@ export interface PreviewCaptureApi {
         mimeType?: 'image/png' | 'image/jpeg',
         quality?: number,
     ) => Partial<Record<CameraViewPreset, string>>;
+    exportGlb?: () => Promise<Blob | null>;
 }
 
 export type CameraCommand =

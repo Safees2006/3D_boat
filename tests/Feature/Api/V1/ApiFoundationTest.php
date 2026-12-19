@@ -32,8 +32,12 @@ test('unauthenticated api v1 request returns json 401 envelope without accept he
         ]);
 });
 
-test('authenticated sanctum user can access api v1 user endpoint', function () {
-    $user = User::factory()->create();
+test('authenticated active admin sanctum user can access api v1 user endpoint and customer is forbidden', function () {
+    $customer = User::factory()->create();
+    Sanctum::actingAs($customer);
+    $this->getJson('/api/v1/user')->assertForbidden();
+
+    $user = User::factory()->admin()->create();
     Sanctum::actingAs($user);
 
     $response = $this->getJson('/api/v1/user');

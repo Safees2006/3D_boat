@@ -97,178 +97,38 @@ function seedApiBoat(string $slug = 'ceylon-offshore-21'): BoatModel
     return $boat;
 }
 
-test('api rejects spoofed non-image uploads and stores valid private image uploads with guest token', function () {
+test('public customer and mobile customization api endpoints are disabled', function () {
+    $this->postJson('/api/customization-assets', [])->assertNotFound();
+    $this->postJson('/api/customization-drafts', [])->assertNotFound();
+    $this->postJson('/api/v1/customization-drafts', [])->assertNotFound();
+    $this->getJson('/api/v1/customization-drafts/1')->assertNotFound();
+    $this->postJson('/api/v1/customization-requests', [])->assertNotFound();
+    $this->getJson('/api/customization-requests')->assertNotFound();
+    $this->getJson('/api/customization-requests/BC-2026-000001')->assertNotFound();
+});
+
+test('studio logo upload rejects spoofed non-image uploads and stores valid png cleanly', function () {
     Storage::fake('local');
+    $admin = User::factory()->admin()->create();
 
     $spoofed = UploadedFile::fake()->createWithContent('fake.png', 'this-is-plain-text-not-a-png');
 
-    $this->post('/api/customization-assets', [
-        'file' => $spoofed,
-        'asset_type' => CustomizationAssetType::CustomLogo->value,
+    $this->actingAs($admin)->post('/admin/studio/logos', [
+        'image' => $spoofed,
+        'display_name' => 'Spoofed Emblem',
     ], ['Accept' => 'application/json'])
-        ->assertUnprocessable()
-        ->assertJsonPath('success', false);
+        ->assertUnprocessable();
 
     $validLogo = UploadedFile::fake()->createWithContent('fleet-logo.png', apiPngBytes());
 
-    $response = $this->post('/api/customization-assets', [
-        'file' => $validLogo,
-        'asset_type' => CustomizationAssetType::CustomLogo->value,
+    $response = $this->actingAs($admin)->post('/admin/studio/logos', [
+        'image' => $validLogo,
+        'display_name' => 'Fleet Logo',
     ], ['Accept' => 'application/json']);
 
     $response->assertCreated()
-        ->assertJsonPath('success', true)
-        ->assertJsonPath('data.asset.asset_type', 'custom_logo')
-        ->assertJsonPath('data.asset.mime_type', 'image/png');
-
-    $guestToken = $response->json('data.guest_token')
-        ?? $response->headers->get('X-Guest-Token');
-    expect($guestToken)->not->toBeEmpty();
-});
-
-test('api draft endpoints support guest token header isolation, crud lifecycle, and v1 aliases', function () {
-    $boat = seedApiBoat('api-draft-boat');
-    $config = apiSampleConfiguration($boat->slug);
-
-    $createResponse = $this->postJson('/api/customization-drafts', [
-        'boat_model_slug' => $boat->slug,
-        'title' => 'Mobile Draft',
-        'configuration' => $config,
-    ]);
-
-    $createResponse->assertCreated()
-        ->assertJsonPath('success', true)
-        ->assertJsonPath('data.draft.title', 'Mobile Draft');
-
-    $draftId = $createResponse->json('data.draft.id');
-    $guestToken = $createResponse->json('data.guest_token')
-        ?? $createResponse->headers->get('X-Guest-Token');
-
-    expect($guestToken)->not->toBeEmpty();
-
-    // Clear session so authorization relies strictly on X-Guest-Token like Flutter mobile clients
-    $this->flushSession();
-
-    $this->getJson("/api/customization-drafts/{$draftId}")->assertForbidden();
-
-    $this->withHeader('X-Guest-Token', $guestToken)
-        ->getJson("/api/v1/customization-drafts/{$draftId}")
-        ->assertOk()
-        ->assertJsonPath('data.draft.id', $draftId)
-        ->assertJsonPath('data.restore.compatible', true);
-
-    $config['designPattern']['patternId'] = 'shark';
-    $this->withHeader('X-Guest-Token', $guestToken)
-        ->putJson("/api/customization-drafts/{$draftId}", [
-            'title' => 'Shark Fin Update',
-            'configuration' => $config,
-        ])
-        ->assertOk()
-        ->assertJsonPath('data.draft.title', 'Shark Fin Update')
-        ->assertJsonPath('data.draft.configuration.designPattern.patternId', 'shark');
-
-    $this->withHeader('X-Guest-Token', $guestToken)
-        ->deleteJson("/api/v1/customization-drafts/{$draftId}")
-        ->assertOk()
-        ->assertJsonPath('success', true);
-
-    expect(BoatCustomizationDraft::find($draftId))->toBeNull();
-});
-
-test('api request submission creates immutable submitted request, ignores client status spoofing, and protects guest lookup', function () {
-    Storage::fake('local');
-    $boat = seedApiBoat('api-request-boat');
-
-    $previewUpload = $this->post('/api/customization-assets', [
-        'file' => UploadedFile::fake()->createWithContent('angle.jpg', apiJpegBytes()),
-        'asset_type' => CustomizationAssetType::PreviewImage->value,
-        'preview_angle' => 'perspective',
-    ], ['Accept' => 'application/json'])->assertCreated();
-
-    $previewUuid = $previewUpload->json('data.asset.uuid');
-    $assetGuestToken = $previewUpload->json('data.guest_token')
-        ?? $previewUpload->headers->get('X-Guest-Token');
-
-    $this->flushSession();
-
-    $config = apiSampleConfiguration($boat->slug);
-
-    $response = $this->withHeader('X-Guest-Token', $assetGuestToken)
-        ->postJson('/api/v1/customization-requests', [
-            'boat_model_slug' => $boat->slug,
-            'idempotency_key' => 'flutter-req-01',
-            'status' => 'approved', // Attempted privilege escalation must be ignored
-            'customer' => [
-                'full_name' => 'Rohan Fernando',
-                'phone_number' => '+94 71 987 6543',
-                'email' => 'rohan@example.lk',
-            ],
-            'additional_requirements' => 'Need insulated fish hold hatch.',
-            'confirmed' => true,
-            'configuration' => $config,
-            'preview_asset_ids' => [$previewUuid],
-        ]);
-
-    $response->assertCreated()
-        ->assertJsonPath('success', true)
-        ->assertJsonPath('data.request.status', CustomizationRequestStatus::Submitted->value)
-        ->assertJsonPath('data.request.boat_snapshot.model_number', 'CO-21');
-
-    $reference = $response->json('data.request.reference_number');
-    $requestToken = $response->json('data.guest_token')
-        ?? $response->headers->get('X-Guest-Token');
-
-    expect($requestToken)->not->toBeEmpty();
-
-    $this->flushSession();
-
-    // Unauthenticated client without guest token cannot inspect request
-    $this->getJson("/api/customization-requests/{$reference}")->assertForbidden();
-
-    // Authorized guest client with X-Guest-Token can inspect request
-    $this->withHeader('X-Guest-Token', $requestToken)
-        ->getJson("/api/customization-requests/{$reference}")
-        ->assertOk()
-        ->assertJsonPath('data.reference_number', $reference)
-        ->assertJsonPath('data.status', 'submitted');
-});
-
-test('authenticated customer customization requests index requires sanctum auth, paginates, and filters by status', function () {
-    $boat = seedApiBoat('api-index-boat');
-    $user = User::factory()->create();
-    $otherUser = User::factory()->create();
-
-    $this->getJson('/api/customization-requests')->assertUnauthorized();
-
-    CustomizationRequest::factory()
-        ->for($user, 'user')
-        ->for($boat, 'boatModel')
-        ->count(3)
-        ->create(['status' => CustomizationRequestStatus::Submitted]);
-
-    CustomizationRequest::factory()
-        ->for($user, 'user')
-        ->for($boat, 'boatModel')
-        ->create(['status' => CustomizationRequestStatus::UnderReview]);
-
-    CustomizationRequest::factory()
-        ->for($otherUser, 'user')
-        ->for($boat, 'boatModel')
-        ->create(['status' => CustomizationRequestStatus::Submitted]);
-
-    Sanctum::actingAs($user);
-
-    $this->getJson('/api/customization-requests?status=submitted&per_page=2')
-        ->assertOk()
-        ->assertJsonPath('success', true)
-        ->assertJsonCount(2, 'data')
-        ->assertJsonPath('meta.total', 3)
-        ->assertJsonPath('meta.per_page', 2);
-
-    $this->getJson('/api/customization-requests?status=not_a_real_status')
-        ->assertUnprocessable()
-        ->assertJsonPath('success', false)
-        ->assertJsonValidationErrors(['status']);
+        ->assertJsonPath('data.mimeType', 'image/png')
+        ->assertJsonPath('data.assetType', 'custom_logo');
 });
 
 test('request reference generator produces sequential concurrency-safe numbers and expired temp assets are pruned', function () {

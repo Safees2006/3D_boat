@@ -58,3 +58,12 @@ A full investigation of the BoatCraft 3D configurator, database assets, Three.js
 | 13 | Missing `modelBounds` Destructure in `FishingBoatModel` | `modelBounds` was computed inside `useMemo(...)` and passed to `onModelReady?.(mappedParts, modelBounds)` without being destructured from the memo return object, risking a runtime `ReferenceError` inside the 3D scene. | `resources/js/components/configurator/FishingBoatModel.tsx` | Destructured `modelBounds` from `useMemo` and cleared all TypeScript/ESLint errors in configurator files. |
 
 > **Flutter Repository Boundary Note**: The native **Arogya Marine Flutter** project reporting `RenderFlex BOTTOM OVERFLOWED BY 5.3 PIXELS` is not present inside `c:\xampp\htdocs\BoatCraft`. That folder must be opened/added to inspect and patch the Dart error-screen widget directly.
+
+
+---
+
+## Private Yard Studio & Export Limitations Noted (2026-12-19)
+
+- **PHP `ext-gd` Disabled in Local XAMPP Runtime**: `extension_loaded('gd')` is `false` in the local PHP 8.2 binary; Dompdf PDF exports embed client-captured JPEG 6-angle 3D renders cleanly, while full original custom PNG logo files remain included inside exported `.zip` packages (`/assets/custom-logo.*`).
+- **Browser `GLTFExporter` Export Fidelity**: Client-side customized `.glb` export via Three.js `GLTFExporter` exports the configured `BoatCraftCustomizedVessel` Three.js scene graph (material colours and baked canvas textures on cloned meshes) as a standard binary `.glb`; Blender-specific procedural shader node trees are not synthesized in-browser.
+- **`BoatModel::activeAsset` Column-Limited Eager Loading**: Laravel's `hasOne()->latestOfMany()` relation on `BoatModel::activeAsset()` generates an inner-join aggregate query on MySQL that fails with `1052 Column 'boat_model_id' in field list is ambiguous` when eager-loaded with selective column lists (`with('activeAsset:id,boat_model_id,...')`); all application controllers and services load `with('activeAsset')` without column subsets.

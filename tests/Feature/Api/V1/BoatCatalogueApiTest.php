@@ -4,8 +4,18 @@ use App\Models\BoatCategory;
 use App\Models\BoatModel;
 use App\Models\BoatModelAsset;
 use App\Models\BoatModelImage;
+use App\Models\User;
+use Laravel\Sanctum\Sanctum;
 
-test('boat categories api returns active categories with paginated envelope', function () {
+test('boat categories api requires admin auth and returns active categories with paginated envelope', function () {
+    $this->getJson('/api/boat-categories')->assertUnauthorized();
+
+    $customer = User::factory()->create();
+    Sanctum::actingAs($customer);
+    $this->getJson('/api/boat-categories')->assertForbidden();
+
+    Sanctum::actingAs(User::factory()->admin()->create());
+
     $active = BoatCategory::factory()->create(['name' => 'Coastal FRP', 'sort_order' => 1]);
     BoatCategory::factory()->inactive()->create(['name' => 'Hidden Category']);
 
@@ -29,6 +39,8 @@ test('boat categories api returns active categories with paginated envelope', fu
 });
 
 test('boat models api paginates, filters, validates, and excludes hidden models', function () {
+    Sanctum::actingAs(User::factory()->admin()->create());
+
     $coastal = BoatCategory::factory()->create(['slug' => 'coastal']);
     $offshore = BoatCategory::factory()->create(['slug' => 'offshore']);
 
@@ -64,6 +76,8 @@ test('boat models api paginates, filters, validates, and excludes hidden models'
 });
 
 test('boat model detail and customization options apis return mobile urls and hide unpublished models', function () {
+    Sanctum::actingAs(User::factory()->admin()->create());
+
     $category = BoatCategory::factory()->create();
     $boat = BoatModel::factory()->for($category, 'category')->create([
         'slug' => 'frp-day-boat',

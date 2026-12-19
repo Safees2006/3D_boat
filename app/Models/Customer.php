@@ -19,6 +19,7 @@ class Customer extends Model
         'phone_number',
         'email',
         'address',
+        'notes',
     ];
 
     public function user(): BelongsTo

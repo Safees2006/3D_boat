@@ -26,6 +26,7 @@ class UpdateAdminCustomerRequest extends FormRequest
             ],
             'email' => ['nullable', 'email:rfc', 'max:255'],
             'address' => ['nullable', 'string', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }
 }

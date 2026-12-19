@@ -9,12 +9,12 @@ interface HistoryState<T> {
 const MAX_HISTORY_STEPS = 40;
 const COALESCE_WINDOW_MS = 450;
 
-export function useCustomizationHistory<T>(initialState: T) {
-    const [history, setHistory] = useState<HistoryState<T>>({
+export function useCustomizationHistory<T>(initialState: T | (() => T)) {
+    const [history, setHistory] = useState<HistoryState<T>>(() => ({
         past: [],
-        present: initialState,
+        present: typeof initialState === 'function' ? (initialState as () => T)() : initialState,
         future: [],
-    });
+    }));
 
     const lastMergeRef = useRef<{ key: string; timestamp: number } | null>(null);
 
@@ -100,12 +100,22 @@ export function useCustomizationHistory<T>(initialState: T) {
         });
     }, []);
 
+    const resetHistory = useCallback((nextState: T) => {
+        lastMergeRef.current = null;
+        setHistory({
+            past: [],
+            present: nextState,
+            future: [],
+        });
+    }, []);
+
     return {
         state: history.present,
         canUndo: history.past.length > 0,
         canRedo: history.future.length > 0,
         applyUpdate,
         replacePresentWithoutHistory,
+        resetHistory,
         undo,
         redo,
     };

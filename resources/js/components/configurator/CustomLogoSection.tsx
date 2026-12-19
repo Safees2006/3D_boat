@@ -2,6 +2,7 @@ import { RangeControl } from '@/components/configurator/RangeControl';
 import { SideSelectorControl } from '@/components/configurator/SideSelectorControl';
 import { Button } from '@astryxdesign/core/Button';
 import { setPendingLogoFile } from '@/lib/customization-client';
+import { type AdminLogoOption } from '@/types/admin';
 import { type AllowedLogoMimeType, type CustomLogoConfig, type LogoPreviewAsset } from '@/types/configurator';
 import { AlertCircle, ImagePlus, Trash2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -9,6 +10,8 @@ import { useRef, useState } from 'react';
 interface CustomLogoSectionProps {
     logo: CustomLogoConfig | null;
     logoPreview: LogoPreviewAsset | null;
+    libraryLogos?: AdminLogoOption[];
+    onSelectLibraryLogo?: (logoItem: AdminLogoOption) => void;
     onUploadLogo: (config: CustomLogoConfig, previewAsset: LogoPreviewAsset) => void;
     onUpdateLogo: (updater: (prev: CustomLogoConfig) => CustomLogoConfig, mergeKey?: string) => void;
     onRemoveLogo: () => void;
@@ -27,7 +30,15 @@ function formatFileSize(bytes: number): string {
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export function CustomLogoSection({ logo, logoPreview, onUploadLogo, onUpdateLogo, onRemoveLogo }: CustomLogoSectionProps) {
+export function CustomLogoSection({
+    logo,
+    logoPreview,
+    libraryLogos = [],
+    onSelectLibraryLogo,
+    onUploadLogo,
+    onUpdateLogo,
+    onRemoveLogo,
+}: CustomLogoSectionProps) {
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const [validationError, setValidationError] = useState<string | null>(null);
     const [isProcessing, setIsProcessing] = useState(false);
@@ -129,6 +140,36 @@ export function CustomLogoSection({ logo, logoPreview, onUploadLogo, onUpdateLog
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">Transparent PNG supported • Max 5 MB • Local preview only</p>
                     </div>
                 </button>
+
+                {libraryLogos.length > 0 && onSelectLibraryLogo && (
+                    <div className="space-y-1.5 pt-1">
+                        <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+                            Or Pick From Yard Logo Library
+                        </p>
+                        <div className="grid grid-cols-3 gap-2">
+                            {libraryLogos.map((item) => {
+                                const isSelected = logo?.assetId === item.uuid;
+                                return (
+                                    <button
+                                        key={item.uuid}
+                                        type="button"
+                                        onClick={() => onSelectLibraryLogo(item)}
+                                        className={`flex flex-col items-center gap-1 rounded-lg border p-2 text-center transition ${
+                                            isSelected
+                                                ? 'border-sky-500 bg-sky-50/70 dark:border-sky-400 dark:bg-sky-950/30'
+                                                : 'border-slate-200 bg-white hover:border-sky-300 dark:border-slate-700 dark:bg-slate-900'
+                                        }`}
+                                    >
+                                        <img src={item.fileUrl} alt={item.name} className="h-9 w-full object-contain" />
+                                        <span className="w-full truncate text-[10px] font-medium text-slate-700 dark:text-slate-300">
+                                            {item.name}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
 
                 {validationError && (
                     <div

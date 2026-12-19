@@ -69,6 +69,7 @@ export function stateFromConfigurationPayload(
     logoPreviewKey: string | null = null,
 ): BoatCustomizationState {
     return {
+        materialVariant: config.materialVariant ?? null,
         colors: {
             ...defaultColors,
             ...config.colors,

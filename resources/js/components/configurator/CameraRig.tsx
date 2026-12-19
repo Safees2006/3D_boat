@@ -5,28 +5,65 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { type ComponentRef, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 
+export interface CameraModelBounds {
+    size: [number, number, number];
+    center: [number, number, number];
+    minY?: number;
+}
+
 interface CameraRigProps {
     command: CameraCommand | null;
     initialPreset?: CameraViewPreset;
+    modelBounds?: CameraModelBounds | null;
 }
 
-const MIN_DISTANCE = 2.8;
-const MAX_DISTANCE = 18;
+const BASELINE_PROTOTYPE_BOUNDS = {
+    length: 5.3,
+    height: 1.44,
+    beam: 2.09,
+    center: new THREE.Vector3(0, 0.52, 0),
+};
 
-function getResponsivePresetPose(presetKey: CameraViewPreset, width: number, height: number) {
+export function computeFramedPresetPose(
+    presetKey: CameraViewPreset,
+    width: number,
+    height: number,
+    modelBounds?: CameraModelBounds | null,
+): { position: THREE.Vector3; target: THREE.Vector3; maxDistance: number; minDistance: number } {
     const preset = CAMERA_VIEW_PRESETS[presetKey];
-    const target = new THREE.Vector3(...preset.target);
-    const offset = new THREE.Vector3(...preset.position).sub(target);
+    const baseOffset = new THREE.Vector3(...preset.position).sub(new THREE.Vector3(...preset.target));
+
+    const boundsScale = modelBounds
+        ? Math.max(
+              modelBounds.size[0] / BASELINE_PROTOTYPE_BOUNDS.length,
+              modelBounds.size[2] / BASELINE_PROTOTYPE_BOUNDS.beam,
+              modelBounds.size[1] / BASELINE_PROTOTYPE_BOUNDS.height,
+              0.85,
+          )
+        : 1;
+
+    const target = modelBounds
+        ? new THREE.Vector3(
+              modelBounds.center[0],
+              modelBounds.center[1] * 0.96,
+              modelBounds.center[2],
+          )
+        : new THREE.Vector3(...preset.target);
+
     const aspect = height > 0 ? width / height : 1.5;
     const fitScale = aspect < 1.38 ? THREE.MathUtils.clamp(1.38 / Math.max(aspect, 0.52), 1.0, 2.25) : 1.0;
-    offset.multiplyScalar(fitScale);
+
+    baseOffset.multiplyScalar(boundsScale * fitScale);
+
     return {
-        position: target.clone().add(offset),
+        position: target.clone().add(baseOffset),
         target,
+        minDistance: Number((2.6 * boundsScale).toFixed(2)),
+        maxDistance: Number((18 * boundsScale).toFixed(2)),
     };
 }
 
-export function CameraRig({ command, initialPreset = 'perspective' }: CameraRigProps) {
+export function CameraRig({ command, initialPreset = 'perspective', modelBounds }: CameraRigProps) {
     const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
     const { camera, size } = useThree();
 
@@ -35,25 +72,17 @@ export function CameraRig({ command, initialPreset = 'perspective' }: CameraRigP
     const activePresetRef = useRef<CameraViewPreset>(initialPreset);
     const hasUserInteractedRef = useRef(false);
 
+    const initialPose = computeFramedPresetPose(activePresetRef.current, size.width, size.height, modelBounds);
+
     useEffect(() => {
         if (hasUserInteractedRef.current || !controlsRef.current || goalPositionRef.current) {
             return;
         }
-        const pose = getResponsivePresetPose(activePresetRef.current, size.width, size.height);
-        console.info(
-            '[CameraRig] Init/Resize pose ' +
-                JSON.stringify({
-                    preset: activePresetRef.current,
-                    w: Math.round(size.width),
-                    h: Math.round(size.height),
-                    aspect: Number((size.height > 0 ? size.width / size.height : 0).toFixed(2)),
-                    pos: pose.position.toArray().map((n) => Number(n.toFixed(2))),
-                }),
-        );
+        const pose = computeFramedPresetPose(activePresetRef.current, size.width, size.height, modelBounds);
         camera.position.copy(pose.position);
         controlsRef.current.target.copy(pose.target);
         controlsRef.current.update();
-    }, [camera, size.height, size.width]);
+    }, [camera, modelBounds, size.height, size.width]);
 
     useEffect(() => {
         if (!command || !controlsRef.current) {
@@ -63,7 +92,7 @@ export function CameraRig({ command, initialPreset = 'perspective' }: CameraRigP
         if (command.type === 'view') {
             activePresetRef.current = command.preset;
             hasUserInteractedRef.current = false;
-            const pose = getResponsivePresetPose(command.preset, size.width, size.height);
+            const pose = computeFramedPresetPose(command.preset, size.width, size.height, modelBounds);
             goalPositionRef.current = pose.position;
             goalTargetRef.current = pose.target;
             return;
@@ -74,7 +103,12 @@ export function CameraRig({ command, initialPreset = 'perspective' }: CameraRigP
             const currentTarget = controlsRef.current.target.clone();
             const offset = camera.position.clone().sub(currentTarget);
             const currentDistance = offset.length();
-            const nextDistance = THREE.MathUtils.clamp(currentDistance * command.factor, MIN_DISTANCE, MAX_DISTANCE);
+            const poseLimits = computeFramedPresetPose(activePresetRef.current, size.width, size.height, modelBounds);
+            const nextDistance = THREE.MathUtils.clamp(
+                currentDistance * command.factor,
+                poseLimits.minDistance,
+                poseLimits.maxDistance,
+            );
 
             if (currentDistance > 0.0001) {
                 offset.setLength(nextDistance);
@@ -83,7 +117,7 @@ export function CameraRig({ command, initialPreset = 'perspective' }: CameraRigP
             goalPositionRef.current = currentTarget.clone().add(offset);
             goalTargetRef.current = currentTarget;
         }
-    }, [camera, command, size.height, size.width]);
+    }, [camera, command, modelBounds, size.height, size.width]);
 
     useFrame((_, delta) => {
         if (!controlsRef.current || !goalPositionRef.current || !goalTargetRef.current) {
@@ -117,14 +151,14 @@ export function CameraRig({ command, initialPreset = 'perspective' }: CameraRigP
         <OrbitControls
             ref={controlsRef}
             makeDefault
-            target={CAMERA_VIEW_PRESETS[initialPreset].target}
+            target={[initialPose.target.x, initialPose.target.y, initialPose.target.z]}
             enableDamping
             dampingFactor={0.08}
             enablePan={false}
             rotateSpeed={0.85}
             zoomSpeed={0.9}
-            minDistance={MIN_DISTANCE}
-            maxDistance={MAX_DISTANCE}
+            minDistance={initialPose.minDistance}
+            maxDistance={initialPose.maxDistance}
             minPolarAngle={0.08}
             maxPolarAngle={Math.PI / 2 - 0.04}
             onStart={cancelTransition}

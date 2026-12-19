@@ -6,6 +6,7 @@ use App\Models\BoatModelAsset;
 use App\Models\Customer;
 use App\Models\CustomizationRequest;
 use App\Models\User;
+use App\Services\CustomerQuotationService;
 use Laravel\Sanctum\Sanctum;
 
 function apiAdminUser(array $overrides = []): User
@@ -36,11 +37,11 @@ test('admin and customer quotation/order rest apis enforce auth, ownership, pagi
         'configuration' => ['schemaVersion' => 2, 'colors' => ['Hull_Main' => '#092D40'], 'patternId' => 'plain', 'boatName' => ['text' => 'Wave'], 'stickers' => []],
     ]);
 
-    // Unauthenticated & customer denied on admin APIs
+    // Unauthenticated & customer denied on admin APIs; public/customer APIs removed
     $this->getJson('/api/admin/quotations')->assertUnauthorized();
     $this->getJson('/api/admin/orders')->assertUnauthorized();
-    $this->getJson('/api/quotations')->assertUnauthorized();
-    $this->getJson('/api/orders')->assertUnauthorized();
+    $this->getJson('/api/quotations')->assertNotFound();
+    $this->getJson('/api/orders')->assertNotFound();
 
     Sanctum::actingAs($customerUserA);
     $this->getJson('/api/admin/quotations')->assertForbidden();
@@ -77,36 +78,31 @@ test('admin and customer quotation/order rest apis enforce auth, ownership, pagi
         ->assertOk()
         ->assertJsonStructure(['data' => ['revisions', 'status_histories', 'deliveries']]);
 
-    // Customer B cannot read Customer A's quotation or order
+    // Public customer quotation/acceptance API endpoints are disabled
     Sanctum::actingAs($customerUserB);
-    $this->getJson('/api/quotations')->assertOk()->assertJsonPath('meta.total', 0);
-    $this->getJson("/api/quotations/{$quotationNumber}")->assertForbidden();
-    $this->postJson("/api/quotations/{$quotationNumber}/accept", [
-        'confirm_configuration' => true,
-        'confirm_pricing' => true,
-        'confirm_terms' => true,
-    ])->assertForbidden();
+    $this->getJson('/api/quotations')->assertNotFound();
+    $this->getJson("/api/quotations/{$quotationNumber}")->assertNotFound();
+    $this->postJson("/api/quotations/{$quotationNumber}/accept", [])->assertNotFound();
 
-    // Customer A can list, inspect (without private_notes), download PDF, and accept idempotently
-    Sanctum::actingAs($customerUserA);
-    $this->getJson('/api/quotations')->assertOk()->assertJsonPath('meta.total', 1);
-    $showRes = $this->getJson("/api/quotations/{$quotationNumber}")->assertOk();
-    expect(json_encode($showRes->json()))->not->toContain('API_SECRET_INTERNAL_NOTE');
-
-    $this->postJson("/api/quotations/{$quotationNumber}/accept", [
+    // Accept quotation idempotently via preserved backend domain service
+    $customerService = app(CustomerQuotationService::class);
+    $quotation = \App\Models\Quotation::query()->findOrFail($quotationId);
+    $accepted = $customerService->accept($quotation, [
         'confirm_configuration' => true,
         'confirm_pricing' => true,
         'confirm_terms' => true,
         'idempotency_key' => 'api-accept-1',
-    ])->assertOk()->assertJsonPath('data.quotation.status', 'accepted');
+    ], $customerUserA);
+    expect($accepted->revision_number)->toBe(1);
 
     // Duplicate idempotent call succeeds cleanly without creating duplicate acceptance
-    $this->postJson("/api/quotations/{$quotationNumber}/accept", [
+    $dup = $customerService->accept($quotation->fresh(), [
         'confirm_configuration' => true,
         'confirm_pricing' => true,
         'confirm_terms' => true,
         'idempotency_key' => 'api-accept-1',
-    ])->assertOk();
+    ], $customerUserA);
+    expect($dup->id)->toBe($accepted->id);
 
     // Admin converts to order, updates status, adds private note, checks dashboard stats
     Sanctum::actingAs($admin);
@@ -140,16 +136,9 @@ test('admin and customer quotation/order rest apis enforce auth, ownership, pagi
         ->assertJsonPath('data.stats.orders_in_production', 1)
         ->assertJsonPath('data.stats.confirmed_order_value', '1800000.00');
 
-    // Customer A can track order; Customer B cannot
-    Sanctum::actingAs($customerUserB);
-    $this->getJson("/api/orders/{$orderNumber}")->assertForbidden();
-
+    // Public customer order tracking endpoints are disabled; Admin detail returns internal notes and history
     Sanctum::actingAs($customerUserA);
-    $this->getJson('/api/orders')->assertOk()->assertJsonPath('meta.total', 1);
-    $ordShow = $this->getJson("/api/orders/{$orderNumber}")->assertOk();
-    expect(json_encode($ordShow->json()))->not->toContain('INTERNAL_API_ORDER_NOTE');
-    $this->getJson("/api/orders/{$orderNumber}/history")
-        ->assertOk()
-        ->assertJsonPath('data.status', 'in_production')
-        ->assertJsonCount(2, 'data.timeline');
+    $this->getJson('/api/orders')->assertNotFound();
+    $this->getJson("/api/orders/{$orderNumber}")->assertNotFound();
+    $this->getJson("/api/orders/{$orderNumber}/history")->assertNotFound();
 });

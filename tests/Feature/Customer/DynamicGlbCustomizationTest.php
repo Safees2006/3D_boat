@@ -138,19 +138,18 @@ test('full customization workflow supports dynamic parts, design colours, multil
     Sticker::factory()->create(['code' => 'fish-sailfish', 'name' => 'Sailfish Crest', 'is_active' => true]);
     Sticker::factory()->create(['code' => 'anchor-classic', 'name' => 'Classic Anchor', 'is_active' => true]);
 
-    // 1. Upload private logo asset (valid 16x16 PNG without relying on PHP GD)
+    // 1. Upload logo asset via Admin Studio (valid 16x16 PNG without relying on PHP GD)
     $pngChunk = fn (string $type, string $data): string => pack('N', strlen($data)).$type.$data.pack('N', crc32($type.$data));
     $pngBytes = "\x89PNG\r\n\x1a\n"
         .$pngChunk('IHDR', pack('N2C5', 16, 16, 8, 2, 0, 0, 0))
         .$pngChunk('IDAT', gzcompress(str_repeat("\x00".str_repeat("\x12\x6b\x9a", 16), 16)))
         .$pngChunk('IEND', '');
     $logoFile = UploadedFile::fake()->createWithContent('fleet-crest.png', $pngBytes);
-    $assetRes = $this->postJson('/api/customization-assets', [
-        'file' => $logoFile,
-        'asset_type' => 'custom_logo',
+    $assetRes = $this->actingAs($admin)->postJson('/admin/studio/logos', [
+        'image' => $logoFile,
+        'display_name' => 'Fleet Crest',
     ])->assertCreated();
-    $logoUuid = $assetRes->json('data.asset.uuid');
-    $guestToken = $assetRes->json('data.guest_token');
+    $logoUuid = $assetRes->json('data.uuid');
 
     $config = [
         'schemaVersion' => 2,
@@ -201,50 +200,39 @@ test('full customization workflow supports dynamic parts, design colours, multil
         ],
     ];
 
-    // 2. Save & restore draft
-    $draftRes = $this->withHeaders(['X-Guest-Token' => $guestToken])
-        ->postJson('/api/customization-drafts', [
+    // 2. Save & restore saved design in Yard Studio (verifying dynamic parts, multilingual Sinhala text, and orientation)
+    $saveRes = $this->actingAs($admin)
+        ->postJson('/admin/studio/save', [
             'boat_model_slug' => $boat->slug,
             'title' => 'Sinhala Wave Design',
+            'status' => 'approved',
             'configuration' => $config,
         ])
         ->assertCreated();
 
-    $draftId = $draftRes->json('data.draft.id');
-    $draftToken = $draftRes->json('data.guest_token');
-
-    $this->withHeaders(['X-Guest-Token' => $draftToken])
-        ->getJson("/api/customization-drafts/{$draftId}")
-        ->assertOk()
-        ->assertJsonPath('data.draft.configuration.colors.Hull_Main', '#DC2626')
-        ->assertJsonPath('data.draft.configuration.boatName.text', 'සමුද්‍ර රැජින')
-        ->assertJsonCount(2, 'data.draft.configuration.stickers');
-
-    // 3. Submit request & inspect in Admin (verifying parts & historical orientation are included)
-    $submitRes = $this->withHeaders(['X-Guest-Token' => $draftToken])
-        ->postJson('/api/customization-requests', [
-            'boat_model_slug' => $boat->slug,
-            'source_draft_id' => $draftId,
-            'confirmed' => true,
-            'customer' => [
-                'full_name' => 'Kamal Perera',
-                'phone_number' => '+94771234567',
-            ],
-            'configuration' => $config,
-        ])
-        ->assertCreated();
-
-    $reference = $submitRes->json('data.request.reference_number');
+    $designId = $saveRes->json('data.id');
+    $reference = $saveRes->json('data.referenceNumber');
 
     $this->actingAs($admin)
-        ->get("/admin/customization-requests/{$reference}")
+        ->get("/admin/studio?design={$designId}")
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->where('requestDetail.modelVersion', '1.1.0')
-            ->where('requestDetail.configuratorModel.assetOrientation.rotationY', 10)
-            ->has('requestDetail.configuratorModel.parts', 3)
-            ->where('requestDetail.configuration.designPattern.patternId', 'wave')
-            ->where('requestDetail.configuration.boatName.text', 'සමුද්‍ර රැජින')
-            ->has('requestDetail.configuration.stickers', 2)
+            ->where('restoredDesign.referenceNumber', $reference)
+            ->where('boatModel.modelVersion', '1.1.0')
+            ->where('boatModel.assetOrientation.rotationY', 10)
+            ->has('boatModel.parts', 3)
+            ->where('restoredDesign.configuration.colors.Hull_Main', '#DC2626')
+            ->where('restoredDesign.configuration.designPattern.patternId', 'wave')
+            ->where('restoredDesign.configuration.boatName.text', 'සමුද්‍ර රැජින')
+            ->has('restoredDesign.configuration.stickers', 2)
+        );
+
+    $this->actingAs($admin)
+        ->get("/admin/saved-designs/{$designId}")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('design.referenceNumber', $reference)
+            ->where('design.configuration.boatName.text', 'සමුද්‍ර රැජින')
+            ->has('design.configuration.stickers', 2)
         );
 });

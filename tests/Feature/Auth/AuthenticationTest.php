@@ -2,40 +2,51 @@
 
 use App\Models\User;
 
-test('login screen can be rendered', function () {
+test('login route redirects to admin login screen', function () {
     $response = $this->get('/login');
 
-    $response->assertStatus(200);
+    $response->assertRedirect('/admin/login');
 });
 
-test('users can authenticate using the login screen', function () {
-    $user = User::factory()->create();
+test('active admin users can authenticate using the admin login screen', function () {
+    $admin = User::factory()->admin()->create();
 
-    $response = $this->post('/login', [
-        'email' => $user->email,
+    $response = $this->post('/admin/login', [
+        'email' => $admin->email,
         'password' => 'password',
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('admin.dashboard', absolute: false));
+});
+
+test('customer role accounts cannot authenticate into private yard portal', function () {
+    $user = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
+
+    $this->post('/admin/login', [
+        'email' => $user->email,
+        'password' => 'password',
+    ])->assertSessionHasErrors('email');
+
+    $this->assertGuest();
 });
 
 test('users can not authenticate with invalid password', function () {
-    $user = User::factory()->create();
+    $admin = User::factory()->admin()->create();
 
-    $this->post('/login', [
-        'email' => $user->email,
+    $this->post('/admin/login', [
+        'email' => $admin->email,
         'password' => 'wrong-password',
     ]);
 
     $this->assertGuest();
 });
 
-test('users can logout', function () {
-    $user = User::factory()->create();
+test('admin users can logout', function () {
+    $admin = User::factory()->admin()->create();
 
-    $response = $this->actingAs($user)->post('/logout');
+    $response = $this->actingAs($admin)->post('/admin/logout');
 
     $this->assertGuest();
-    $response->assertRedirect('/');
+    $response->assertRedirect('/admin/login');
 });

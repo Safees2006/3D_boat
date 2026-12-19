@@ -4,7 +4,7 @@ use App\Http\Controllers\Api\V1\BoatCategoryController;
 use App\Http\Controllers\Api\V1\BoatModelController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('throttle:catalogue-api')->group(function () {
+Route::middleware(['auth:sanctum', 'admin.active', 'throttle:catalogue-api'])->group(function () {
     Route::get('/boat-categories', [BoatCategoryController::class, 'index'])
         ->name('boat-categories.index');
 

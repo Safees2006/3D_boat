@@ -16,9 +16,11 @@ class CustomizationRequestAsset extends Model
     protected $fillable = [
         'uuid',
         'user_id',
+        'uploaded_by',
         'draft_id',
         'customization_request_id',
         'asset_type',
+        'display_name',
         'storage_disk',
         'storage_path',
         'mime_type',
@@ -26,6 +28,8 @@ class CustomizationRequestAsset extends Model
         'width',
         'height',
         'preview_angle',
+        'is_library_logo',
+        'is_active',
         'access_token_hash',
         'expires_at',
     ];
@@ -42,6 +46,8 @@ class CustomizationRequestAsset extends Model
             'file_size' => 'integer',
             'width' => 'integer',
             'height' => 'integer',
+            'is_library_logo' => 'boolean',
+            'is_active' => 'boolean',
             'expires_at' => 'datetime',
         ];
     }
@@ -49,6 +55,11 @@ class CustomizationRequestAsset extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function uploader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'uploaded_by');
     }
 
     public function draft(): BelongsTo

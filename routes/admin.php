@@ -11,11 +11,14 @@ use App\Http\Controllers\Admin\AdminCustomerController;
 use App\Http\Controllers\Admin\AdminCustomizationRequestController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminDesignPatternController;
+use App\Http\Controllers\Admin\AdminLogoController;
 use App\Http\Controllers\Admin\AdminNotificationController;
 use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminProfileController;
 use App\Http\Controllers\Admin\AdminQuotationController;
+use App\Http\Controllers\Admin\AdminSavedDesignController;
 use App\Http\Controllers\Admin\AdminStickerController;
+use App\Http\Controllers\Admin\AdminStudioController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\Auth\AdminAuthenticatedSessionController;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +43,40 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('dashboard', AdminDashboardController::class)
             ->name('dashboard');
+
+        // Boat Customization Studio (New Customization & Edit Saved Design)
+        Route::get('studio', [AdminStudioController::class, 'index'])
+            ->name('studio.index');
+        Route::post('studio/save', [AdminStudioController::class, 'saveDesign'])
+            ->name('studio.save');
+        Route::post('studio/logos', [AdminStudioController::class, 'uploadLogo'])
+            ->name('studio.logos.store');
+        Route::post('studio/export/pdf', [AdminStudioController::class, 'exportPdf'])
+            ->name('studio.export.pdf');
+        Route::post('studio/export/zip', [AdminStudioController::class, 'exportZip'])
+            ->name('studio.export.zip');
+
+        // Saved Designs
+        Route::get('saved-designs', [AdminSavedDesignController::class, 'index'])
+            ->name('saved-designs.index');
+        Route::get('saved-designs/{id}', [AdminSavedDesignController::class, 'show'])
+            ->name('saved-designs.show');
+        Route::patch('saved-designs/{id}', [AdminSavedDesignController::class, 'update'])
+            ->name('saved-designs.update');
+        Route::post('saved-designs/{id}/duplicate', [AdminSavedDesignController::class, 'duplicate'])
+            ->name('saved-designs.duplicate');
+        Route::post('saved-designs/{id}/archive', [AdminSavedDesignController::class, 'archive'])
+            ->name('saved-designs.archive');
+        Route::post('saved-designs/{id}/restore', [AdminSavedDesignController::class, 'restore'])
+            ->name('saved-designs.restore');
+        Route::get('saved-designs/{id}/export/json', [AdminSavedDesignController::class, 'exportJson'])
+            ->name('saved-designs.export.json');
+        Route::get('saved-designs/{id}/export/pdf', [AdminSavedDesignController::class, 'exportPdf'])
+            ->name('saved-designs.export.pdf');
+        Route::match(['get', 'post'], 'saved-designs/{id}/export/zip', [AdminSavedDesignController::class, 'exportZip'])
+            ->name('saved-designs.export.zip');
+        Route::get('saved-designs/{id}/assets/{uuid}', [AdminSavedDesignController::class, 'streamAsset'])
+            ->name('saved-designs.asset-preview');
 
         // Customization Requests
         Route::get('customization-requests', [AdminCustomizationRequestController::class, 'index'])
@@ -76,11 +113,17 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('customers', [AdminCustomerController::class, 'index'])
             ->name('customers.index');
 
+        Route::post('customers', [AdminCustomerController::class, 'store'])
+            ->name('customers.store');
+
         Route::get('customers/{id}', [AdminCustomerController::class, 'show'])
             ->name('customers.show');
 
         Route::patch('customers/{id}', [AdminCustomerController::class, 'update'])
             ->name('customers.update');
+
+        Route::delete('customers/{id}', [AdminCustomerController::class, 'destroy'])
+            ->name('customers.destroy');
 
         // Boat Management: Categories
         Route::get('boat-categories', [AdminBoatCategoryController::class, 'index'])
@@ -198,6 +241,20 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('default-configurations/{assetId}', [AdminBoatDefaultConfigurationController::class, 'destroy'])
             ->name('default-configurations.destroy');
 
+        // Boat Management: Logos
+        Route::get('logos', [AdminLogoController::class, 'index'])
+            ->name('logos.index');
+        Route::post('logos', [AdminLogoController::class, 'store'])
+            ->name('logos.store');
+        Route::patch('logos/{id}', [AdminLogoController::class, 'update'])
+            ->name('logos.update');
+        Route::patch('logos/{id}/status', [AdminLogoController::class, 'updateStatus'])
+            ->name('logos.status');
+        Route::delete('logos/{id}', [AdminLogoController::class, 'destroy'])
+            ->name('logos.destroy');
+        Route::get('logos/{uuid}/file', [AdminLogoController::class, 'streamFile'])
+            ->name('logos.file');
+
         // Sales & Pricing: Boat Pricing Rules
         Route::get('pricing-rules', [AdminBoatPricingRuleController::class, 'index'])
             ->name('pricing-rules.index');
@@ -235,10 +292,16 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Sales: Orders
         Route::get('orders', [AdminOrderController::class, 'index'])
             ->name('orders.index');
+        Route::get('orders/create', [AdminOrderController::class, 'create'])
+            ->name('orders.create');
+        Route::post('orders', [AdminOrderController::class, 'store'])
+            ->name('orders.store');
         Route::get('orders/{id}', [AdminOrderController::class, 'show'])
             ->name('orders.show');
         Route::patch('orders/{id}/status', [AdminOrderController::class, 'updateStatus'])
             ->name('orders.status');
+        Route::patch('orders/{id}/payment', [AdminOrderController::class, 'updatePayment'])
+            ->name('orders.payment');
         Route::post('orders/{id}/notes', [AdminOrderController::class, 'storeNote'])
             ->name('orders.notes.store');
         Route::post('orders/{id}/tracking-link', [AdminOrderController::class, 'regenerateTrackingLink'])

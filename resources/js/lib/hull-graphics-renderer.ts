@@ -486,3 +486,188 @@ export function renderHullGraphicsTexture(options: HullGraphicsTextureOptions): 
 
     return texture;
 }
+
+export interface NativeFrpHullTextureOptions {
+    side: HullSide;
+    /** Base PNG/ImageBitmap from the active KHR variant when hull colour is not overridden. */
+    baseVariantImage?: CanvasImageSource | null;
+    /** Neutral or overridden solid hull colour when Plain Boat or custom colour is active. */
+    solidHullColor: string;
+    patternId: DesignPatternId;
+    primaryColor: string;
+    secondaryColor: string;
+    accentColor: string;
+    maskImage?: HTMLImageElement | null;
+    boatName: BoatNameConfig;
+    stickers: readonly PlacedStickerConfig[];
+    stickerImages: ReadonlyMap<string, HTMLImageElement>;
+    customLogo: CustomLogoConfig | null;
+    customLogoImage: HTMLImageElement | null;
+}
+
+/**
+ * Composes an sRGB `CanvasTexture` (`flipY = false`) directly matching the native
+ * glTF `TEXCOORD_0` layout on `FRP_Fishing_Boat(1).glb` (`Outer shell / port` & `starboard`):
+ * - `u` = 0 (Stern) -> 1 (Bow) on both Port (`-Z`) and Starboard (`+Z`)
+ * - `v` = 0 (Sheerline top) -> 1 (Keel edge bottom)
+ * - Port text/stickers/logos flip locally around their anchor (`scale(-aspect, 1)`) so they read
+ *   upright Left-to-Right from Port (`-Z`) viewing angles without mirroring.
+ */
+export function renderNativeFrpHullTexture(options: NativeFrpHullTextureOptions): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = HULL_CANVAS_WIDTH;
+    canvas.height = HULL_CANVAS_HEIGHT;
+
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+        const w = canvas.width;
+        const h = canvas.height;
+
+        const hasDrawableBase =
+            options.baseVariantImage &&
+            (('naturalWidth' in options.baseVariantImage && options.baseVariantImage.naturalWidth > 0) ||
+                ('width' in options.baseVariantImage && Number(options.baseVariantImage.width) > 0));
+
+        if (hasDrawableBase && options.baseVariantImage) {
+            ctx.drawImage(options.baseVariantImage, 0, 0, w, h);
+        } else {
+            ctx.fillStyle = options.solidHullColor;
+            ctx.fillRect(0, 0, w, h);
+        }
+
+        // 1. Design Pattern overlay (restricted to topside v = 0..0.82 above keel bevel)
+        if (options.patternId !== 'plain') {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(0, 0, w, h * 0.84);
+            ctx.clip();
+
+            if (options.patternId === 'classic_stripe') {
+                // Triple marine waterline stripe from stern to bow
+                ctx.fillStyle = options.primaryColor;
+                ctx.fillRect(0, h * 0.24, w, h * 0.085);
+                ctx.fillStyle = options.secondaryColor;
+                ctx.fillRect(0, h * 0.325, w, h * 0.045);
+                ctx.fillStyle = options.accentColor;
+                ctx.fillRect(0, h * 0.37, w, h * 0.04);
+            } else if (options.maskImage && options.maskImage.naturalWidth > 0) {
+                const maskCanvas = document.createElement('canvas');
+                maskCanvas.width = w;
+                maskCanvas.height = h;
+                const maskCtx = maskCanvas.getContext('2d');
+                if (maskCtx) {
+                    maskCtx.drawImage(options.maskImage, 0, 0, w, h);
+                    maskCtx.globalCompositeOperation = 'source-in';
+                    maskCtx.fillStyle = options.primaryColor;
+                    maskCtx.fillRect(0, 0, w, h);
+                    ctx.drawImage(maskCanvas, 0, 0);
+                }
+            } else {
+                drawPatternArtwork(ctx, w, h * 0.84, {
+                    side: options.side,
+                    patternId: options.patternId,
+                    hullColor: options.solidHullColor,
+                    primaryColor: options.primaryColor,
+                    secondaryColor: options.secondaryColor,
+                    accentColor: options.accentColor,
+                });
+            }
+            ctx.restore();
+        }
+
+        // 2. Coordinate helpers in glTF flipY=false UV space (top=0 sheer, bottom=h*0.76 waterline)
+        const isPort = options.side === 'left';
+        const toCanvasX = (percentX: number): number => {
+            const clamped = THREE.MathUtils.clamp(percentX, 5, 95);
+            // u = 0 (Stern) -> u = 1 (Bow); Port looks right-to-left, so 0%=left(Bow) on Port -> 1 - x/100
+            const u = isPort ? 1 - clamped / 100 : clamped / 100;
+            return u * w;
+        };
+        const toCanvasY = (percentY: number): number => {
+            const clamped = THREE.MathUtils.clamp(percentY, 8, 92);
+            // percentY=100 is top sheer (y=0.08*h), percentY=0 is lower topside (y=0.72*h)
+            return h * (0.08 + ((100 - clamped) / 100) * 0.64);
+        };
+        const localAspectScaleX = isPort ? -HULL_ASPECT_CORRECTION_X : HULL_ASPECT_CORRECTION_X;
+
+        // 3. Stickers
+        for (const sticker of options.stickers) {
+            if (sticker.side !== 'both' && sticker.side !== options.side) {
+                continue;
+            }
+            const cacheKey = `${sticker.stickerId}:${sticker.color.toUpperCase()}:${sticker.imageUrl ?? ''}`;
+            const img = options.stickerImages.get(cacheKey) ?? options.stickerImages.get(`${sticker.stickerId}:${sticker.color.toUpperCase()}`);
+            if (!img) {
+                continue;
+            }
+
+            const cx = toCanvasX(sticker.positionX);
+            const cy = toCanvasY(sticker.positionY);
+            const pixelHeight = (sticker.size / 100) * (h * 0.56);
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(localAspectScaleX, 1);
+            ctx.rotate((sticker.rotation * Math.PI) / 180);
+            ctx.drawImage(img, -pixelHeight / 2, -pixelHeight / 2, pixelHeight, pixelHeight);
+            ctx.restore();
+        }
+
+        // 4. Custom Logo
+        if (options.customLogo && options.customLogoImage && (options.customLogo.side === 'both' || options.customLogo.side === options.side)) {
+            const logo = options.customLogo;
+            const img = options.customLogoImage;
+            const cx = toCanvasX(logo.positionX);
+            const cy = toCanvasY(logo.positionY);
+            const targetHeight = (logo.size / 100) * (h * 0.58);
+            const ratio = img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
+            const drawWidth = targetHeight * ratio;
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(localAspectScaleX, 1);
+            ctx.rotate((logo.rotation * Math.PI) / 180);
+            ctx.drawImage(img, -drawWidth / 2, -targetHeight / 2, drawWidth, targetHeight);
+            ctx.restore();
+        }
+
+        // 5. Multilingual Boat Name
+        const trimmedName = options.boatName.text.trim();
+        if (trimmedName.length > 0 && (options.boatName.side === 'both' || options.boatName.side === options.side)) {
+            const { boatName } = options;
+            const cx = toCanvasX(boatName.positionX);
+            const cy = toCanvasY(boatName.positionY);
+            const fontPx = Math.round(boatName.fontSize * 2.75);
+            const fontFamily = getCanvasFontFamily(boatName.fontFamily);
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(localAspectScaleX, 1);
+            ctx.rotate((boatName.rotation * Math.PI) / 180);
+
+            ctx.font = `${boatName.fontWeight} ${fontPx}px ${fontFamily}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.lineJoin = 'round';
+            ctx.miterLimit = 2;
+
+            ctx.lineWidth = Math.max(4, Math.round(fontPx * 0.1));
+            ctx.strokeStyle = boatName.outlineColor;
+            ctx.strokeText(trimmedName, 0, 0);
+
+            ctx.fillStyle = boatName.color;
+            ctx.fillText(trimmedName, 0, 0);
+            ctx.restore();
+        }
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.flipY = false;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    texture.needsUpdate = true;
+
+    return texture;
+}

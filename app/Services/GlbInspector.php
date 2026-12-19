@@ -99,9 +99,13 @@ class GlbInspector
         $rawMaterials = is_array($gltf['materials'] ?? null) ? $gltf['materials'] : [];
         $rawMeshes = is_array($gltf['meshes'] ?? null) ? $gltf['meshes'] : [];
         $rawNodes = is_array($gltf['nodes'] ?? null) ? $gltf['nodes'] : [];
+        $rawAccessors = is_array($gltf['accessors'] ?? null) ? $gltf['accessors'] : [];
+        $rawTextures = is_array($gltf['textures'] ?? null) ? $gltf['textures'] : [];
+        $rawImages = is_array($gltf['images'] ?? null) ? $gltf['images'] : [];
+        $rawScenes = is_array($gltf['scenes'] ?? null) ? $gltf['scenes'] : [];
 
         $maxMeshes = (int) config('boatcraft.max_glb_meshes', 256);
-        $maxMaterials = (int) config('boatcraft.max_glb_materials', 128);
+        $maxMaterials = (int) config('boatcraft.max_glb_materials', 256);
 
         if (count($rawMeshes) === 0) {
             throw ValidationException::withMessages([
@@ -113,6 +117,21 @@ class GlbInspector
             throw ValidationException::withMessages([
                 $errorKey => ["GLB exceeds resource limits (max {$maxMeshes} meshes and {$maxMaterials} materials)."],
             ]);
+        }
+
+        $variantsExt = $gltf['extensions']['KHR_materials_variants']['variants'] ?? [];
+        $materialVariants = [];
+        if (is_array($variantsExt)) {
+            foreach ($variantsExt as $idx => $variantEntry) {
+                $rawName = is_array($variantEntry) ? trim((string) ($variantEntry['name'] ?? "Variant {$idx}")) : "Variant {$idx}";
+                $cleanLabel = preg_replace('/\s+/', ' ', $rawName) ?: $rawName;
+                $materialVariants[] = [
+                    'index' => (int) $idx,
+                    'raw_name' => $rawName,
+                    'name' => $cleanLabel,
+                    'code' => 'variant:'.(int) $idx,
+                ];
+            }
         }
 
         // Map mesh index -> referencing node names (in glTF, Three.js mesh.name often comes from node.name or mesh.name)
@@ -133,18 +152,28 @@ class GlbInspector
             if (! is_array($mat)) {
                 continue;
             }
+            $pbr = is_array($mat['pbrMetallicRoughness'] ?? null) ? $mat['pbrMetallicRoughness'] : [];
+            $clearcoat = $mat['extensions']['KHR_materials_clearcoat'] ?? null;
             $materials[] = [
                 'index' => $matIdx,
                 'name' => isset($mat['name']) && trim((string) $mat['name']) !== ''
                     ? trim((string) $mat['name'])
                     : "Material_{$matIdx}",
                 'doubleSided' => (bool) ($mat['doubleSided'] ?? false),
+                'hasBaseColorTexture' => isset($pbr['baseColorTexture']['index']),
+                'baseColorTextureIndex' => isset($pbr['baseColorTexture']['index']) ? (int) $pbr['baseColorTexture']['index'] : null,
+                'hasNormalTexture' => isset($mat['normalTexture']['index']),
+                'hasClearcoat' => is_array($clearcoat),
+                'clearcoatFactor' => is_array($clearcoat) && isset($clearcoat['clearcoatFactor']) ? (float) $clearcoat['clearcoatFactor'] : null,
             ];
         }
 
         $meshes = [];
         $anyUv0 = false;
         $anyUv1 = false;
+        $primitiveCount = 0;
+        $texcoord0PrimitiveCount = 0;
+        $triangleCount = 0;
 
         foreach ($rawMeshes as $meshIdx => $mesh) {
             if (! is_array($mesh)) {
@@ -153,29 +182,69 @@ class GlbInspector
 
             $primitives = is_array($mesh['primitives'] ?? null) ? $mesh['primitives'] : [];
             $meshMaterialNames = [];
+            $primitiveManifest = [];
             $hasUv0 = false;
             $hasUv1 = false;
 
-            foreach ($primitives as $prim) {
+            foreach ($primitives as $primIdx => $prim) {
                 if (! is_array($prim)) {
                     continue;
                 }
+                $primitiveCount++;
                 $attrs = is_array($prim['attributes'] ?? null) ? $prim['attributes'] : [];
-                if (isset($attrs['TEXCOORD_0'])) {
+                $primUv0 = isset($attrs['TEXCOORD_0']);
+                $primUv1 = isset($attrs['TEXCOORD_1']);
+                if ($primUv0) {
                     $hasUv0 = true;
                     $anyUv0 = true;
+                    $texcoord0PrimitiveCount++;
                 }
-                if (isset($attrs['TEXCOORD_1'])) {
+                if ($primUv1) {
                     $hasUv1 = true;
                     $anyUv1 = true;
                 }
-                if (isset($prim['material'])) {
-                    $matIdx = (int) $prim['material'];
-                    $matName = $materials[$matIdx]['name'] ?? "Material_{$matIdx}";
-                    if (! in_array($matName, $meshMaterialNames, true)) {
-                        $meshMaterialNames[] = $matName;
+
+                $primTriangles = 0;
+                if (isset($prim['indices']) && isset($rawAccessors[(int) $prim['indices']]['count'])) {
+                    $primTriangles = (int) floor(((int) $rawAccessors[(int) $prim['indices']]['count']) / 3);
+                } elseif (isset($attrs['POSITION']) && isset($rawAccessors[(int) $attrs['POSITION']]['count'])) {
+                    $primTriangles = (int) floor(((int) $rawAccessors[(int) $attrs['POSITION']]['count']) / 3);
+                }
+                $triangleCount += $primTriangles;
+
+                $primMatIdx = isset($prim['material']) ? (int) $prim['material'] : null;
+                $primMatName = $primMatIdx !== null ? ($materials[$primMatIdx]['name'] ?? "Material_{$primMatIdx}") : null;
+                if ($primMatName !== null && ! in_array($primMatName, $meshMaterialNames, true)) {
+                    $meshMaterialNames[] = $primMatName;
+                }
+
+                $variantMaterials = [];
+                $primVariantMappings = $prim['extensions']['KHR_materials_variants']['mappings'] ?? [];
+                if (is_array($primVariantMappings)) {
+                    foreach ($primVariantMappings as $mapping) {
+                        if (! is_array($mapping) || ! isset($mapping['material'])) {
+                            continue;
+                        }
+                        $mappedMatIdx = (int) $mapping['material'];
+                        $mappedMatName = $materials[$mappedMatIdx]['name'] ?? "Material_{$mappedMatIdx}";
+                        foreach (($mapping['variants'] ?? []) as $vIdx) {
+                            $variantMaterials[(int) $vIdx] = [
+                                'materialIndex' => $mappedMatIdx,
+                                'materialName' => $mappedMatName,
+                            ];
+                        }
                     }
                 }
+
+                $primitiveManifest[] = [
+                    'index' => (int) $primIdx,
+                    'materialIndex' => $primMatIdx,
+                    'materialName' => $primMatName,
+                    'hasUv0' => $primUv0,
+                    'hasUv1' => $primUv1,
+                    'triangles' => $primTriangles,
+                    'variantMaterials' => $variantMaterials,
+                ];
             }
 
             $nodeNames = $nodesByMeshIndex[$meshIdx] ?? [];
@@ -190,9 +259,19 @@ class GlbInspector
                 'nodeNames' => $nodeNames,
                 'materials' => $meshMaterialNames,
                 'primitiveCount' => count($primitives),
+                'primitives' => $primitiveManifest,
                 'hasUv0' => $hasUv0,
                 'hasUv1' => $hasUv1,
             ];
+        }
+
+        $rootNodes = [];
+        $activeSceneIdx = (int) ($gltf['scene'] ?? 0);
+        foreach (($rawScenes[$activeSceneIdx]['nodes'] ?? []) as $rIdx) {
+            $rNode = $rawNodes[(int) $rIdx] ?? null;
+            if (is_array($rNode)) {
+                $rootNodes[] = isset($rNode['name']) ? trim((string) $rNode['name']) : "Node_{$rIdx}";
+            }
         }
 
         // Check if BIN chunk exists
@@ -216,10 +295,20 @@ class GlbInspector
         return [
             'gltf_version' => $gltfVersion,
             'generator' => isset($gltf['asset']['generator']) ? (string) $gltf['asset']['generator'] : null,
+            'extras' => is_array($gltf['asset']['extras'] ?? null) ? $gltf['asset']['extras'] : null,
             'file_size' => $totalLength,
+            'scene_count' => count($rawScenes),
             'mesh_count' => count($meshes),
+            'primitive_count' => $primitiveCount,
             'material_count' => count($materials),
             'node_count' => count($rawNodes),
+            'texture_count' => count($rawTextures),
+            'image_count' => count($rawImages),
+            'triangle_count' => $triangleCount,
+            'texcoord0_primitive_count' => $texcoord0PrimitiveCount,
+            'extensions_used' => array_values(array_filter($gltf['extensionsUsed'] ?? [], 'is_string')),
+            'root_nodes' => $rootNodes,
+            'material_variants' => $materialVariants,
             'has_uv_map' => $anyUv0 || $anyUv1,
             'uv_channels' => $uvChannels,
             'has_binary_buffer' => $hasBinaryBuffer,

@@ -1,6 +1,6 @@
 import { Badge, type BadgeVariant } from '@astryxdesign/core/Badge';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
-import { OrderStatusValue, QuotationStatusValue, RequestStatusValue } from '@/types/admin';
+import { OrderStatusValue, QuotationStatusValue, RequestStatusValue, SavedDesignStatusValue } from '@/types/admin';
 
 type DotVariant = 'accent' | 'warning' | 'success' | 'error' | 'neutral';
 
@@ -59,6 +59,23 @@ export function QuotationStatusBadge({ status, label }: { status: QuotationStatu
 
 export function OrderStatusBadge({ status, label }: { status: OrderStatusValue; label?: string }) {
     const meta = ORDER_STATUS_MAP[status] ?? ORDER_STATUS_MAP.confirmed;
+    const text = label ?? meta.label;
+
+    return <Badge variant={meta.badgeVariant} icon={<StatusDot variant={meta.dotVariant} label={text} />} label={text} />;
+}
+
+const SAVED_DESIGN_STATUS_MAP: Record<
+    SavedDesignStatusValue,
+    { badgeVariant: BadgeVariant; dotVariant: DotVariant; label: string }
+> = {
+    draft: { badgeVariant: 'warning', dotVariant: 'warning', label: 'Draft' },
+    approved: { badgeVariant: 'success', dotVariant: 'success', label: 'Approved' },
+    ordered: { badgeVariant: 'info', dotVariant: 'accent', label: 'Ordered' },
+    archived: { badgeVariant: 'neutral', dotVariant: 'neutral', label: 'Archived' },
+};
+
+export function SavedDesignStatusBadge({ status, label }: { status: SavedDesignStatusValue; label?: string }) {
+    const meta = SAVED_DESIGN_STATUS_MAP[status] ?? SAVED_DESIGN_STATUS_MAP.draft;
     const text = label ?? meta.label;
 
     return <Badge variant={meta.badgeVariant} icon={<StatusDot variant={meta.dotVariant} label={text} />} label={text} />;

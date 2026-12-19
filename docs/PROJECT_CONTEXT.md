@@ -2,19 +2,24 @@
 
 ## 1. Overview
 
-**BoatCraft** is a 3D Boat Customization and Configuration System built for a boat manufacturing yard. It enables customers to browse boat models, customize exterior and interior colors, designs, materials, and compatible accessories with live 3D visual feedback, and submit formal customization requests to the yard's administration and engineering team.
+**BoatCraft** is a private, internet-hosted, browser-based **3D Boat Customization and Order Management Software** built for internal Boat Yard office operations. Authorized Admin users operate the system directly with visiting customers: selecting a boat model, customizing hull colours, parts, patterns, boat names, stickers, and logos in real time, saving the approved design, exporting production/customer files (PNG, JPG, PDF, customized GLB, JSON, ZIP), and creating boat manufacturing orders.
 
 ## 2. System Pillars
 
-1. **Customer-Facing Website** (Inertia.js + React + Tailwind CSS)
-   - Marine-themed public website (`/`, `/boats`, `/boats/{slug}`, `/boats/{slug}/customize`, `/boats/{slug}/customize/review`, `/saved-designs`, `/customization-requests/{reference}/confirmation`, `/quotations/{reference}`, `/orders/{reference}`), boat catalogue with search/filtering/pagination, verified specification sheets, versioned draft save/restore (`?draft=`), multi-angle 3D preview capture & download, request submission with sequential `BC-YYYY-000001` references, downloadable PDF request & quotation summaries, customer quotation acceptance/decline/change-request portal, and confirmed manufacturing order tracking.
-   - Global CSS variables in `resources/css/app.css`: `#092D40` Primary Navy, `#126B9A` Ocean Blue, `#0891B2` Marine Teal, `#F4F7FA` Light Surface, `#FFFFFF` White, `#F59E0B` Accent Orange.
-2. **Interactive 3D Boat Configurator** (Three.js + React Three Fiber + React Three Drei)
-   - Real-time GLB/GLTF rendering, camera orbit/presets, dynamic zone materials/colors, procedural curved-hull design patterns, multilingual boat naming (English/Tamil/Sinhala), SVG hull stickers, custom logo preview, and Undo/Redo state history.
-3. **Administration Dashboard** (Inertia.js + React + Tailwind CSS)
-   - Dedicated `/admin/login`, simplified single-role Admin authentication (`users.role = 'admin'` with equal access for all active Admin accounts; no Super Admin, Staff, or complex permission hierarchies), modular `AdminLayout` (`AdminSidebar`, `AdminNavbar`, collapsible `Boat Management` & `Sales` navigation, dark/light mode), live operations & sales dashboard (`/admin/dashboard` with KPI cards, interactive area + donut charts, order breakdown, recent requests/quotations/orders, popular boat models), customization request management (`/admin/customization-requests`), Read-Only 3D vessel inspection (`/admin/customization-requests/{reference}`), validated status workflow & reviewer assignment, private internal notes, immutable audit trail, customer directory (`/admin/customers`), Admin system user management (`/admin/users`), profile/appearance settings, DB notifications, PDF summary downloads, formula-safe CSV exports, complete **Dynamic Boat & Design Management** (`/admin/boat-categories`, `/admin/boat-models`, `/admin/3d-models`, `/admin/customizable-parts`, `/admin/colours`, `/admin/design-patterns`, `/admin/stickers`, `/admin/default-configurations/{assetId}`, plus `BoatPublishingValidator` readiness checks), and **Pricing, Quotations & Order Management** (`/admin/pricing-rules`, `/admin/quotations`, `/admin/quotations/create/{reference}`, `/admin/quotations/{id}`, `/admin/orders`, `/admin/orders/{id}`). Future mobile client auth endpoints will reuse this single-role Admin model.
-4. **Centralized Backend & REST API v1** (Laravel 12 + Sanctum)
-   - Shared domain logic and versioned JSON endpoints (`/api/v1/*`) designed for the **Flutter mobile application** and external integrations.
+1. **Private Admin Authentication & Operations Dashboard** (`/admin/login`, `/admin/dashboard`)
+   - All public marketing, catalogue, registration, customer dashboard, and customer mobile portals are disabled; unauthenticated visitors redirect cleanly to `/admin/login`.
+   - Uses a single administrative role (`users.role = 'admin'`), dark/light mode via Meta Astryx (`boatcraftTheme`), collapsible navigation (`Main Menu`: `Dashboard`, `New Customization`, `Saved Designs`, `Customers`, `Orders`; `Boat Management`: `Boat Categories`, `Boat Models`, `3D Models`, `Customizable Parts`, `Colours`, `Design Patterns`, `Stickers`, `Logos`; `System`: `System Users`, `Settings`), and real database KPIs/charts.
+2. **Boat Customization Studio & Authoritative `FRP 21` 3D Asset** (`/admin/studio`)
+   - Primary authoritative 3D vessel: `frp-fishing-boat-v1.glb` (`FRP 21 Fishing Boat`, `6,159,068` bytes, `127` meshes, `138` primitives, `141` materials, `45` textures, `119,095` triangles, `38` `TEXCOORD_0` primitives, `6` `KHR_materials_variants`, `KHR_materials_clearcoat`) registered in `boat_models` (`FRP-21`) and `boat_model_assets` (`v1.0.0`) with `17` customizable structural parts while preserving older `v1.0.0-prototype` and `v1.1.0` assets for historical records.
+   - Desktop-first interactive 3D studio backed by immutable original GLBs, **Plain Boat** default neutral gelcoat finish (`materialVariant = 'plain'`, `patternId = 'plain'`, zero residual customer name/stickers/logo), and all 6 original **KHR Factory Variants** (`01 Lagoon 6672`..`06 Royal Dolphin`) with independent/synchronized Port & Starboard customization.
+   - Supports independent customer sessions (**Reset Design** vs **New Customization** with unsaved-changes Save/Discard/Cancel dialog), fullscreen 3D viewer dynamically framed from the active GLB bounding box, Undo/Redo history, inline customer selection/creation, saving permanently to **Saved Designs** (`DES-YYYY-000001`), and complete design exports (6-angle PNG/JPG, PDF specification, customized GLB via `GLTFExporter`, JSON, and ZIP package via `ZipArchive`).
+3. **Saved Designs, Customers, Dynamic Boat Assets & Orders**
+   - **Saved Designs** (`/admin/saved-designs`): Permanent searchable designs (`DES-...`) with thumbnails, View, Open in Studio, Edit, Duplicate, Download (PNG/JPG/PDF/GLB/JSON/ZIP), Create Order, and Archive actions without altering confirmed historical orders.
+   - **Customers** (`/admin/customers`): Yard customer CRM (name, phone, optional email, optional address, notes, saved design history, order history) with zero customer login accounts required.
+   - **Boat Management**: Categories, Boat Models, versioned 3D GLBs, Customizable Parts, Global Colours, Design Patterns, Stickers, and Reusable Logos (`/admin/logos`).
+   - **Orders** (`/admin/orders`): Orders (`ORD-YYYY-000001`) created directly from approved Saved Designs (or preserved legacy quotations) storing Price, Advance Payment, Remaining Balance, Expected Completion Date, Order Status, Notes, and an immutable snapshot of the approved design.
+4. **Centralized Backend & Internal REST API** (Laravel 12 + Sanctum)
+   - Preserves reusable domain services, policies, integer-cent arithmetic (`App\Support\Money`), sequential reference counters, and Sanctum-protected Admin APIs (`/api/v1/admin/*`, `/api/v1/health`) while keeping historical records intact.
 
 ## 3. Verified Technology Stack
 
@@ -33,7 +38,7 @@
 | Automated Testing | Pest PHP | `^3.8` (`pestphp/pest-plugin-laravel ^3.2`, SQLite `:memory:`) |
 | Formatting / Linting | Pint, ESLint, Prettier | Installed and configured |
 | 3D Rendering Stack | Three.js, R3F, Drei | `three ^0.187.0`, `@react-three/fiber ^9.8.2`, `@react-three/drei ^10.7.9`, `@types/three ^0.187.0` |
-| Mobile App Integration | Laravel Sanctum + Mobile WebView | `/api/v1/*`, `/mobile/boats/{slug}/customize`, `window.BoatCraftMobileBridge`, OpenAPI 3.0.3 & Postman handover (`docs/MOBILE_INTEGRATION.md`) |
+| Mobile / Legacy Public Portals | Disabled | Replaced by Admin-only internal Boat Yard software (`/admin/login` + `/admin/studio`) while preserving historical database records |
 
 ## 4. Core Architectural Principles
 

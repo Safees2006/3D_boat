@@ -5,6 +5,8 @@ namespace App\Services\Admin;
 use App\Enums\CustomizationRequestStatus;
 use App\Enums\OrderStatus;
 use App\Enums\QuotationStatus;
+use App\Enums\SavedDesignStatus;
+use App\Models\BoatCustomizationDraft;
 use App\Models\BoatModel;
 use App\Models\Customer;
 use App\Models\CustomizationRequest;
@@ -49,6 +51,15 @@ class AdminDashboardService
             ->when($to, fn (Builder $q) => $q->where('created_at', '<=', $to))
             ->count();
 
+        $totalSavedDesigns = BoatCustomizationDraft::query()
+            ->where('status', '!=', SavedDesignStatus::Archived->value)
+            ->where(function (Builder $q) {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->when($from, fn (Builder $q) => $q->where('updated_at', '>=', $from))
+            ->when($to, fn (Builder $q) => $q->where('updated_at', '<=', $to))
+            ->count();
+
         $totalBoatModels = BoatModel::query()->count();
 
         $pendingRequests = $statusMap[CustomizationRequestStatus::Submitted->value]
@@ -91,7 +102,23 @@ class AdminDashboardService
             $confirmedOrderValueCents += Money::toCents((string) $orderRow->grand_total);
         }
 
+        $pendingOrders = $orderMap[OrderStatus::Confirmed->value] + $orderMap[OrderStatus::AwaitingProduction->value];
+        $ordersInProduction = $orderMap[OrderStatus::InProduction->value] + $orderMap[OrderStatus::QualityInspection->value];
+        $completedOrders = $orderMap[OrderStatus::Delivered->value];
+
         $stats = [
+            'total_customers' => $totalCustomers,
+            'total_saved_designs' => $totalSavedDesigns,
+            'total_orders' => array_sum($orderMap),
+            'pending_orders' => $pendingOrders,
+            'orders_in_production' => $ordersInProduction,
+            'orders_ready_for_delivery' => $orderMap[OrderStatus::ReadyForDelivery->value],
+            'delivered_orders' => $orderMap[OrderStatus::Delivered->value],
+            'completed_orders' => $completedOrders,
+            'confirmed_order_value' => Money::fromCents($confirmedOrderValueCents),
+            'default_currency' => $defaultCurrency,
+            'total_boat_models' => $totalBoatModels,
+            // Legacy KPI fields preserved for compatibility
             'total_requests' => $totalRequests,
             'submitted_requests' => $statusMap[CustomizationRequestStatus::Submitted->value],
             'under_review_requests' => $statusMap[CustomizationRequestStatus::UnderReview->value],
@@ -100,19 +127,11 @@ class AdminDashboardService
             'approved_requests' => $statusMap[CustomizationRequestStatus::Approved->value],
             'rejected_requests' => $statusMap[CustomizationRequestStatus::Rejected->value],
             'cancelled_requests' => $statusMap[CustomizationRequestStatus::Cancelled->value],
-            'total_customers' => $totalCustomers,
-            'total_boat_models' => $totalBoatModels,
             'total_quotations' => array_sum($quotationMap),
             'draft_quotations' => $quotationMap[QuotationStatus::Draft->value],
             'sent_quotations' => $quotationMap[QuotationStatus::Sent->value],
             'accepted_quotations' => $quotationMap[QuotationStatus::Accepted->value],
             'expired_quotations' => $quotationMap[QuotationStatus::Expired->value],
-            'total_orders' => array_sum($orderMap),
-            'orders_in_production' => $orderMap[OrderStatus::InProduction->value],
-            'orders_ready_for_delivery' => $orderMap[OrderStatus::ReadyForDelivery->value],
-            'delivered_orders' => $orderMap[OrderStatus::Delivered->value],
-            'confirmed_order_value' => Money::fromCents($confirmedOrderValueCents),
-            'default_currency' => $defaultCurrency,
         ];
 
         $statusDistribution = [];
@@ -127,6 +146,47 @@ class AdminDashboardService
         }
 
         $monthlyRequests = $this->monthlyRequestsSeries($from, $to);
+        $monthlyDesigns = $this->monthlyModelSeries(
+            BoatCustomizationDraft::query()->where('status', '!=', SavedDesignStatus::Archived->value),
+            'updated_at',
+            $from,
+            $to,
+        );
+
+        $recentDesigns = BoatCustomizationDraft::query()
+            ->with(['customer:id,full_name,phone_number', 'boatModel:id,name,model_number,thumbnail_path', 'previewImages', 'creator:id,name'])
+            ->where('status', '!=', SavedDesignStatus::Archived->value)
+            ->where(function (Builder $q) {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->when($from, fn (Builder $q) => $q->where('updated_at', '>=', $from))
+            ->when($to, fn (Builder $q) => $q->where('updated_at', '<=', $to))
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->limit(6)
+            ->get()
+            ->map(function (BoatCustomizationDraft $design) {
+                $preview = $design->previewImages->firstWhere('preview_angle', 'perspective')
+                    ?? $design->previewImages->first();
+
+                return [
+                    'id' => $design->id,
+                    'reference_number' => $design->reference_number ?? sprintf('DES-%06d', $design->id),
+                    'title' => $design->title ?: ($design->boatModel?->name ?? 'Boat Design'),
+                    'status' => $design->status->value,
+                    'status_label' => $design->status->label(),
+                    'customer_name' => $design->customer?->full_name ?? 'Walk-in / Unassigned',
+                    'customer_phone' => $design->customer?->phone_number,
+                    'boat_model_name' => $design->boatModel?->name ?? 'Fishing Boat',
+                    'boat_name' => $design->configuration['boatName']['text'] ?? '',
+                    'preview_url' => $preview
+                        ? route('admin.saved-designs.asset-preview', ['id' => $design->id, 'uuid' => $preview->uuid], false)
+                        : ($design->preview_image_path ? PublicAssetUrl::web($design->preview_image_path) : PublicAssetUrl::web($design->boatModel?->thumbnail_path)),
+                    'updated_at' => $design->updated_at?->toIso8601String(),
+                ];
+            })
+            ->values()
+            ->all();
 
         $recentRequests = CustomizationRequest::query()
             ->with(['customer', 'boatModel', 'assignedReviewer', 'previewImages'])
@@ -178,7 +238,7 @@ class AdminDashboardService
                 'event_type' => $log->event_type,
                 'description' => $log->description,
                 'reference_number' => $log->customizationRequest?->reference_number,
-                'actor_name' => $log->actor?->name ?? 'Customer / System',
+                'actor_name' => $log->actor?->name ?? 'Admin',
                 'created_at' => $log->created_at?->toIso8601String(),
             ])
             ->values()
@@ -191,21 +251,26 @@ class AdminDashboardService
                 'boat_models.model_number',
                 'boat_models.thumbnail_path',
             ])
-            ->selectRaw('COUNT(customization_requests.id) as requests_count')
-            ->join('customization_requests', 'customization_requests.boat_model_id', '=', 'boat_models.id')
-            ->when($from, fn (Builder $q) => $q->where('customization_requests.submitted_at', '>=', $from))
-            ->when($to, fn (Builder $q) => $q->where('customization_requests.submitted_at', '<=', $to))
-            ->groupBy('boat_models.id', 'boat_models.name', 'boat_models.model_number', 'boat_models.thumbnail_path')
+            ->withCount([
+                'customizationDrafts as designs_count' => fn (Builder $q) => $q->where('status', '!=', SavedDesignStatus::Archived->value),
+                'orders as orders_count',
+                'customizationRequests as requests_count',
+            ])
+            ->orderByDesc('designs_count')
+            ->orderByDesc('orders_count')
             ->orderByDesc('requests_count')
             ->orderBy('boat_models.id')
             ->limit(5)
             ->get()
+            ->filter(fn (BoatModel $m) => ((int) $m->designs_count + (int) $m->orders_count + (int) $m->requests_count) > 0)
             ->map(fn (BoatModel $model) => [
                 'id' => $model->id,
                 'name' => $model->name,
                 'model_number' => $model->model_number,
                 'thumbnail_url' => PublicAssetUrl::web($model->thumbnail_path),
-                'requests_count' => (int) $model->getAttribute('requests_count'),
+                'requests_count' => (int) $model->designs_count + (int) $model->orders_count,
+                'designs_count' => (int) $model->designs_count,
+                'orders_count' => (int) $model->orders_count,
             ])
             ->values()
             ->all();
@@ -253,14 +318,17 @@ class AdminDashboardService
             ->when($to, fn (Builder $q) => $q->whereDate('order_date', '<=', $to->toDateString()))
             ->orderByDesc('order_date')
             ->orderByDesc('id')
-            ->limit(5)
+            ->limit(6)
             ->get()
             ->map(fn (Order $o) => [
                 'id' => $o->id,
                 'order_number' => $o->order_number,
+                'design_reference' => $o->design_reference,
                 'customer_name' => $o->customer_snapshot['full_name'] ?? $o->customer?->full_name ?? 'Customer',
                 'boat_model_name' => $o->boat_snapshot['name'] ?? $o->boatModel?->name ?? 'Fishing Boat',
                 'grand_total' => (string) $o->grand_total,
+                'advance_payment' => (string) ($o->advance_payment ?? '0.00'),
+                'remaining_balance' => (string) ($o->remaining_balance ?? $o->grand_total),
                 'currency' => $o->currency,
                 'status' => $o->status->value,
                 'status_label' => $o->status->label(),
@@ -274,8 +342,10 @@ class AdminDashboardService
             'status_distribution' => $statusDistribution,
             'order_status_distribution' => $orderStatusDistribution,
             'monthly_requests' => $monthlyRequests,
+            'monthly_designs' => $monthlyDesigns,
             'monthly_quotations' => $monthlyQuotations,
             'monthly_orders' => $monthlyOrders,
+            'recent_designs' => $recentDesigns,
             'recent_requests' => $recentRequests,
             'recent_quotations' => $recentQuotations,
             'recent_orders' => $recentOrders,

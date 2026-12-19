@@ -25,6 +25,10 @@ class BoatCustomizationDraftPolicy
 
     private function ownsDraft(?User $user, BoatCustomizationDraft $draft, ?string $guestToken): bool
     {
+        if ($user !== null && $user->isActiveAdmin()) {
+            return true;
+        }
+
         if ($user !== null && $draft->user_id !== null && $user->id === $draft->user_id) {
             return true;
         }

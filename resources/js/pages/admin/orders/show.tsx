@@ -13,8 +13,9 @@ import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { DateInput } from '@astryxdesign/core/DateInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { Head, Link, router } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, Box, Check, Copy, History, Link2, Lock, MessageSquare, Wrench } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Banknote, Box, History, Lock, MessageSquare, Wrench } from 'lucide-react';
 import { type ComponentProps, FormEvent, lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
 type OrderIsoDate = ComponentProps<typeof DateInput>['value'];
@@ -32,9 +33,11 @@ interface OrderDetailData {
     statusLabel: string;
     isTerminal: boolean;
     allowedTransitions: Array<{ status: OrderStatusValue; label: string; requiresReason: boolean }>;
-    quotationId: number;
+    quotationId: number | null;
     quotationNumber: string | null;
     customizationRequestReference: string | null;
+    boatCustomizationDraftId: number | null;
+    designReference: string | null;
     currency: string;
     orderDate: string | null;
     estimatedProductionStartDate: string | null;
@@ -48,6 +51,8 @@ interface OrderDetailData {
     taxRate: string | null;
     taxAmount: string;
     grandTotal: string;
+    advancePayment: string;
+    remainingBalance: string;
     termsAndConditions: string | null;
     customerNotes: string | null;
     customerSnapshot: { full_name: string; phone_number: string; email?: string | null; address?: string | null };
@@ -73,13 +78,17 @@ interface OrderDetailData {
 
 interface AdminOrderShowProps {
     order: OrderDetailData;
-    trackingUrl: string | null;
 }
 
-export default function AdminOrderShow({ order, trackingUrl }: AdminOrderShowProps) {
+export default function AdminOrderShow({ order }: AdminOrderShowProps) {
     const [statusDrawerOpen, setStatusDrawerOpen] = useState(false);
-    const [copied, setCopied] = useState(false);
+    const [paymentDrawerOpen, setPaymentDrawerOpen] = useState(false);
     const [savingStatus, setSavingStatus] = useState(false);
+    const [savingPayment, setSavingPayment] = useState(false);
+    const [paymentForm, setPaymentForm] = useState({
+        price: order.grandTotal,
+        advance_payment: order.advancePayment ?? '0.00',
+    });
     const [noteText, setNoteText] = useState('');
     const [savingNote, setSavingNote] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -106,6 +115,10 @@ export default function AdminOrderShow({ order, trackingUrl }: AdminOrderShowPro
             estimated_completion_date: order.estimatedCompletionDate ?? '',
             actual_completion_date: order.actualCompletionDate ?? '',
             delivery_date: order.deliveryDate ?? '',
+        });
+        setPaymentForm({
+            price: order.grandTotal,
+            advance_payment: order.advancePayment ?? '0.00',
         });
     }, [order]);
 
@@ -134,11 +147,16 @@ export default function AdminOrderShow({ order, trackingUrl }: AdminOrderShowPro
         [order.configuration, order.configuratorModel.defaultColors],
     );
 
-    const copyTrackingUrl = async () => {
-        if (!trackingUrl || typeof navigator === 'undefined') return;
-        await navigator.clipboard.writeText(trackingUrl);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2500);
+    const handlePaymentSubmit = (e: FormEvent) => {
+        e.preventDefault();
+        setSavingPayment(true);
+        setErrors({});
+        router.patch(`/admin/orders/${order.id}/payment`, paymentForm, {
+            preserveScroll: true,
+            onError: (errs) => setErrors(errs),
+            onSuccess: () => setPaymentDrawerOpen(false),
+            onFinish: () => setSavingPayment(false),
+        });
     };
 
     const handleStatusSubmit = (e: FormEvent) => {
@@ -185,9 +203,9 @@ export default function AdminOrderShow({ order, trackingUrl }: AdminOrderShowPro
         <AdminLayout
             title={order.orderNumber}
             breadcrumbs={[
-                { title: 'Sales', href: '/admin/orders' },
+                { title: 'Main Menu', href: '/admin/dashboard' },
                 { title: 'Orders', href: '/admin/orders' },
-                { title: order.orderNumber, href: `/admin/orders/${order.orderNumber}` },
+                { title: order.orderNumber, href: `/admin/orders/${order.id}` },
             ]}
         >
             <Head title={`${order.orderNumber} — Order Details`} />
@@ -195,18 +213,20 @@ export default function AdminOrderShow({ order, trackingUrl }: AdminOrderShowPro
             <div className="space-y-6">
                 <PageHeader
                     title={`${order.orderNumber} · ${order.boatSnapshot.name}`}
-                    description={`Customer: ${order.customerSnapshot.full_name} · Confirmed ${order.orderDate ?? '—'} · Quotation ${order.quotationNumber ?? '—'}`}
+                    description={`Customer: ${order.customerSnapshot.full_name} · Confirmed ${order.orderDate ?? '—'} · ${
+                        order.designReference ? `Design ${order.designReference}` : `Quotation ${order.quotationNumber ?? '—'}`
+                    }`}
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
                             <Link href="/admin/orders">
                                 <Button label="Back to Orders" size="sm" variant="secondary" icon={<ArrowLeft className="h-3.5 w-3.5" />} />
                             </Link>
                             <Button
-                                label="Generate Customer Tracking Link"
+                                label="Update Payment"
                                 size="sm"
                                 variant="secondary"
-                                icon={<Link2 className="h-3.5 w-3.5" />}
-                                onClick={() => router.post(`/admin/orders/${order.id}/tracking-link`)}
+                                icon={<Banknote className="h-3.5 w-3.5" />}
+                                onClick={() => setPaymentDrawerOpen(true)}
                             />
                             {!order.isTerminal && order.allowedTransitions.length > 0 && (
                                 <Button
@@ -220,24 +240,6 @@ export default function AdminOrderShow({ order, trackingUrl }: AdminOrderShowPro
                         </div>
                     }
                 />
-
-                {trackingUrl && (
-                    <Card padding={4} elevation="low" className="border-cyan-200 bg-cyan-50/70 dark:border-cyan-900/60 dark:bg-cyan-950/30">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="min-w-0 flex-1">
-                                <p className="text-xs font-semibold text-[#092D40] dark:text-cyan-200">Customer Order Tracking Link</p>
-                                <p className="mt-0.5 truncate font-mono text-xs text-slate-600 dark:text-slate-300">{trackingUrl}</p>
-                            </div>
-                            <Button
-                                label={copied ? 'Copied!' : 'Copy Tracking Link'}
-                                size="sm"
-                                variant="primary"
-                                icon={copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                                onClick={copyTrackingUrl}
-                            />
-                        </div>
-                    </Card>
-                )}
 
                 <div className="grid gap-6 xl:grid-cols-12">
                     <div className="space-y-6 xl:col-span-8">
@@ -259,6 +261,7 @@ export default function AdminOrderShow({ order, trackingUrl }: AdminOrderShowPro
                                         <BoatCanvasViewer
                                             modelUrl={order.configuratorModel.modelUrl}
                                             modelName={`${order.boatSnapshot.name} (${order.orderNumber})`}
+                                            materialVariant={viewerState.materialVariant ?? null}
                                             colors={viewerState.colors}
                                             patternId={viewerState.patternId}
                                             boatName={viewerState.boatName}
@@ -334,8 +337,16 @@ export default function AdminOrderShow({ order, trackingUrl }: AdminOrderShowPro
                                     </div>
                                 )}
                                 <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-bold text-[#092D40] dark:border-slate-800 dark:text-white">
-                                    <span>Confirmed Order Total</span>
+                                    <span>Confirmed Order Price</span>
                                     <span className="font-mono">{order.currency} {Number(order.grandTotal).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                </div>
+                                <div className="flex justify-between text-emerald-700 dark:text-emerald-300">
+                                    <span>Advance Payment</span>
+                                    <span className="font-mono">- {order.currency} {Number(order.advancePayment ?? '0').toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                </div>
+                                <div className="flex justify-between border-t border-slate-200 pt-1.5 text-sm font-bold text-slate-900 dark:border-slate-800 dark:text-white">
+                                    <span>Remaining Balance</span>
+                                    <span className="font-mono">{order.currency} {Number(order.remainingBalance ?? order.grandTotal).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                                 </div>
                             </div>
                         </Card>
@@ -423,12 +434,22 @@ export default function AdminOrderShow({ order, trackingUrl }: AdminOrderShowPro
                                 {order.customerSnapshot.email && <div className="text-slate-500">{order.customerSnapshot.email}</div>}
                                 {order.customerSnapshot.address && <div className="text-slate-500">{order.customerSnapshot.address}</div>}
                                 <div className="flex flex-wrap gap-2 pt-2">
-                                    <Link
-                                        href={`/admin/quotations/${order.quotationId}`}
-                                        className="font-mono font-semibold text-[#126B9A] hover:underline dark:text-cyan-300"
-                                    >
-                                        {order.quotationNumber}
-                                    </Link>
+                                    {order.boatCustomizationDraftId && order.designReference && (
+                                        <Link
+                                            href={`/admin/saved-designs/${order.boatCustomizationDraftId}`}
+                                            className="font-mono font-semibold text-[#126B9A] hover:underline dark:text-cyan-300"
+                                        >
+                                            {order.designReference}
+                                        </Link>
+                                    )}
+                                    {order.quotationId && order.quotationNumber && (
+                                        <Link
+                                            href={`/admin/quotations/${order.quotationId}`}
+                                            className="font-mono font-semibold text-[#126B9A] hover:underline dark:text-cyan-300"
+                                        >
+                                            {order.quotationNumber}
+                                        </Link>
+                                    )}
                                     {order.customizationRequestReference && (
                                         <Link
                                             href={`/admin/customization-requests/${order.customizationRequestReference}`}
@@ -564,10 +585,49 @@ export default function AdminOrderShow({ order, trackingUrl }: AdminOrderShowPro
                     />
 
                     <CheckboxInput
-                        label="Show this milestone update in Customer Order Tracking"
+                        label="Show milestone update on order timeline"
                         size="sm"
                         value={statusForm.customer_visible}
                         onChange={(checked) => setStatusForm((p) => ({ ...p, customer_visible: checked }))}
+                    />
+                </form>
+            </RightDrawer>
+
+            <RightDrawer
+                open={paymentDrawerOpen}
+                onClose={() => setPaymentDrawerOpen(false)}
+                title="Update Price & Advance Payment"
+                subtitle="Updates order total or advance received and recalculates the remaining balance automatically."
+                isSubmitting={savingPayment}
+                footer={({ requestClose, isSubmitting }) => (
+                    <>
+                        <Button label="Cancel" type="button" variant="secondary" isDisabled={isSubmitting} onClick={requestClose} />
+                        <Button
+                            label={isSubmitting ? 'Saving...' : 'Save Payment'}
+                            type="submit"
+                            form="order-payment-drawer-form"
+                            variant="primary"
+                            isLoading={isSubmitting}
+                        />
+                    </>
+                )}
+            >
+                <form id="order-payment-drawer-form" onSubmit={handlePaymentSubmit} className="space-y-4">
+                    <TextInput
+                        label={`Order Price (${order.currency})`}
+                        isRequired
+                        value={paymentForm.price}
+                        onChange={(val) => setPaymentForm((p) => ({ ...p, price: val }))}
+                        status={errors.price ? { type: 'error', message: errors.price } : undefined}
+                        width="100%"
+                    />
+                    <TextInput
+                        label={`Advance Payment (${order.currency})`}
+                        isRequired
+                        value={paymentForm.advance_payment}
+                        onChange={(val) => setPaymentForm((p) => ({ ...p, advance_payment: val }))}
+                        status={errors.advance_payment ? { type: 'error', message: errors.advance_payment } : undefined}
+                        width="100%"
                     />
                 </form>
             </RightDrawer>

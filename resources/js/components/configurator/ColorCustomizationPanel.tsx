@@ -5,10 +5,12 @@ import { StickersSection } from '@/components/configurator/StickersSection';
 import { SwatchColorControl } from '@/components/configurator/SwatchColorControl';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Divider } from '@astryxdesign/core/Divider';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { FISHING_BOAT_PARTS } from '@/config/fishing-boat-config';
+import { type AdminLogoOption } from '@/types/admin';
 import {
     type BoatConfigurationPayload,
     type BoatCustomizationState,
@@ -46,14 +48,24 @@ interface ColorCustomizationPanelProps {
     activeSection: ConfiguratorSectionId;
     activePart: BoatPartKey;
     logoPreview: LogoPreviewAsset | null;
+    libraryLogos?: AdminLogoOption[];
+    onSelectLibraryLogo?: (logoItem: AdminLogoOption) => void;
     canUndo: boolean;
     canRedo: boolean;
     hasCustomChanges: boolean;
     canResetCurrentSection: boolean;
     configurationPayload: BoatConfigurationPayload;
+    saveLabel?: string;
+    primaryCtaLabel?: string;
+    resetAllLabel?: string;
     onChangeSection: (section: ConfiguratorSectionId) => void;
     onSelectPart: (partKey: BoatPartKey) => void;
     onChangePartColor: (partKey: BoatPartKey, hex: string) => void;
+    onResetPartColor?: (partKey: BoatPartKey) => void;
+    onSelectMaterialVariant?: (variantCode: string) => void;
+    syncSides?: boolean;
+    onToggleSyncSides?: (next: boolean) => void;
+    partDefaultColors?: Record<string, string>;
     onSelectPattern: (patternId: DesignPatternId) => void;
     onChangeBoatName: (updater: (prev: BoatNameConfig) => BoatNameConfig, mergeKey?: string) => void;
     onAddSticker: (item: StickerCatalogItem & { imageUrl?: string | null; defaultScale?: number; defaultRotation?: number }) => string;
@@ -90,14 +102,24 @@ export function ColorCustomizationPanel({
     activeSection,
     activePart,
     logoPreview,
+    libraryLogos = [],
+    onSelectLibraryLogo,
     canUndo,
     canRedo,
     hasCustomChanges,
     canResetCurrentSection,
     configurationPayload,
+    saveLabel = 'Save Design',
+    primaryCtaLabel = 'Review & Submit',
+    resetAllLabel = 'Reset All',
     onChangeSection,
     onSelectPart,
     onChangePartColor,
+    onResetPartColor,
+    onSelectMaterialVariant,
+    syncSides = true,
+    onToggleSyncSides,
+    partDefaultColors,
     onSelectPattern,
     onChangeBoatName,
     onAddSticker,
@@ -170,7 +192,9 @@ export function ColorCustomizationPanel({
                         <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                             <Ruler className="size-3.5 text-sky-600 dark:text-sky-400" />
                             <span>
-                                {boatModel.dimensions.lengthMeters.toFixed(2)}m LOA × {boatModel.dimensions.beamMeters.toFixed(2)}m Beam
+                                {typeof boatModel.dimensions?.lengthMeters === 'number' && typeof boatModel.dimensions?.beamMeters === 'number'
+                                    ? `${boatModel.dimensions.lengthMeters.toFixed(2)}m LOA × ${boatModel.dimensions.beamMeters.toFixed(2)}m Beam`
+                                    : 'Nominal 21 ft FRP Visualization Model'}
                             </span>
                         </p>
                     </div>
@@ -208,7 +232,7 @@ export function ColorCustomizationPanel({
                             onClick={onResetCurrentSection}
                         />
                         <Button
-                            label="Reset All"
+                            label={resetAllLabel}
                             variant="secondary"
                             size="sm"
                             isDisabled={!hasCustomChanges}
@@ -256,19 +280,84 @@ export function ColorCustomizationPanel({
             <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
                 {activeSection === 'colours' && (
                     <div className="space-y-4">
+                        {boatModel.materialVariants && boatModel.materialVariants.length > 0 && onSelectMaterialVariant && (
+                            <section className="space-y-2.5" aria-label="Design presets and factory variants">
+                                <div className="flex items-center justify-between">
+                                    <h3 className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                                        Design Presets &amp; Variants
+                                    </h3>
+                                    <Badge
+                                        variant={(!state.materialVariant || state.materialVariant === 'plain') ? 'info' : 'neutral'}
+                                        label={(!state.materialVariant || state.materialVariant === 'plain') ? 'Plain Default' : 'Factory Variant'}
+                                    />
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => onSelectMaterialVariant('plain')}
+                                        aria-pressed={!state.materialVariant || state.materialVariant === 'plain'}
+                                        className={`flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2 text-left transition ${
+                                            !state.materialVariant || state.materialVariant === 'plain'
+                                                ? 'border-[#0891B2] bg-cyan-50/70 shadow-xs ring-1 ring-[#0891B2]/40 dark:border-cyan-500 dark:bg-cyan-950/30'
+                                                : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
+                                        }`}
+                                    >
+                                        <span className="text-xs font-semibold text-slate-900 dark:text-white">Plain Boat</span>
+                                        <span className="text-[11px] text-slate-500 dark:text-slate-400">Neutral clean gelcoat</span>
+                                    </button>
+
+                                    {boatModel.materialVariants.map((variant) => {
+                                        const isSelectedVariant = state.materialVariant === variant.code;
+                                        return (
+                                            <button
+                                                key={variant.code}
+                                                type="button"
+                                                onClick={() => onSelectMaterialVariant(variant.code)}
+                                                aria-pressed={isSelectedVariant}
+                                                className={`flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2 text-left transition ${
+                                                    isSelectedVariant
+                                                        ? 'border-[#0891B2] bg-cyan-50/70 shadow-xs ring-1 ring-[#0891B2]/40 dark:border-cyan-500 dark:bg-cyan-950/30'
+                                                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
+                                                }`}
+                                            >
+                                                <span className="truncate text-xs font-semibold text-slate-900 dark:text-white">{variant.name}</span>
+                                                <span className="text-[11px] text-slate-500 dark:text-slate-400">Factory finish</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </section>
+                        )}
+
                         {selectedStructurePart ? (
                             <section
                                 aria-label="Selected boat part colour controls"
                                 className="space-y-3 rounded-xl border border-sky-200/80 bg-sky-50/40 p-4 dark:border-sky-900/60 dark:bg-sky-950/20"
                             >
-                                <div>
-                                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{selectedStructurePart.label}</h3>
-                                    <p className="text-xs text-slate-600 dark:text-slate-400">{selectedStructurePart.description}</p>
+                                <div className="flex items-start justify-between gap-2">
+                                    <div>
+                                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{selectedStructurePart.label}</h3>
+                                        <p className="text-xs text-slate-600 dark:text-slate-400">{selectedStructurePart.description}</p>
+                                    </div>
+                                    {onResetPartColor && (
+                                        <Button
+                                            label="Reset Part"
+                                            size="sm"
+                                            variant="ghost"
+                                            isDisabled={
+                                                Boolean(partDefaultColors?.[selectedStructurePart.key]) &&
+                                                state.colors[selectedStructurePart.key] === partDefaultColors?.[selectedStructurePart.key]
+                                            }
+                                            icon={<RotateCcw className="size-3" />}
+                                            onClick={() => onResetPartColor(selectedStructurePart.key)}
+                                        />
+                                    )}
                                 </div>
 
                                 <SwatchColorControl
                                     label="Marine Gelcoat &amp; Finish"
-                                    value={state.colors[selectedStructurePart.key]}
+                                    value={state.colors[selectedStructurePart.key] ?? partDefaultColors?.[selectedStructurePart.key] ?? '#F4F7FA'}
                                     swatches={selectedStructurePart.allowedColors}
                                     allowCustomHex={selectedStructurePart.allowCustomHex}
                                     onChange={(hex) => onChangePartColor(selectedStructurePart.key, hex)}
@@ -281,9 +370,19 @@ export function ColorCustomizationPanel({
                         )}
 
                         <section className="space-y-2.5" aria-label="Hull and structure parts">
-                            <div className="flex items-center justify-between">
-                                <h3 className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">Boat Body Parts</h3>
-                                <span className="text-[11px] text-slate-400">{structureParts.length} parts</span>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <h3 className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">Boat Body Parts</h3>
+                                    <span className="text-[11px] text-slate-400">{structureParts.length} parts</span>
+                                </div>
+                                {onToggleSyncSides && structureParts.some((p) => p.key === 'hull_port' || p.key === 'inside_hull_port') && (
+                                    <CheckboxInput
+                                        label="Sync Port &amp; Starboard"
+                                        size="sm"
+                                        value={syncSides}
+                                        onChange={onToggleSyncSides}
+                                    />
+                                )}
                             </div>
 
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
@@ -349,6 +448,8 @@ export function ColorCustomizationPanel({
                     <CustomLogoSection
                         logo={state.customLogo}
                         logoPreview={logoPreview}
+                        libraryLogos={libraryLogos}
+                        onSelectLibraryLogo={onSelectLibraryLogo}
                         onUploadLogo={onUploadLogo}
                         onUpdateLogo={onUpdateLogo}
                         onRemoveLogo={onRemoveLogo}
@@ -395,7 +496,7 @@ export function ColorCustomizationPanel({
                 )}
                 <div className="grid grid-cols-2 gap-2">
                     <Button
-                        label={isSavingDesign ? 'Saving...' : 'Save Design'}
+                        label={isSavingDesign ? 'Saving...' : saveLabel}
                         variant="secondary"
                         size="sm"
                         isLoading={isSavingDesign}
@@ -404,7 +505,7 @@ export function ColorCustomizationPanel({
                         width="100%"
                     />
                     <Button
-                        label="Review & Submit"
+                        label={primaryCtaLabel}
                         variant="primary"
                         size="sm"
                         icon={<ClipboardCheck className="size-3.5" />}

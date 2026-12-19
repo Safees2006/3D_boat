@@ -7,6 +7,7 @@ return [
     |--------------------------------------------------------------------------
     */
     'reference_prefix' => env('BOATCRAFT_REFERENCE_PREFIX', 'BC'),
+    'saved_design_prefix' => env('BOATCRAFT_SAVED_DESIGN_PREFIX', 'DES'),
     'quotation_prefix' => env('BOATCRAFT_QUOTATION_PREFIX', 'QT'),
     'order_prefix' => env('BOATCRAFT_ORDER_PREFIX', 'ORD'),
 
@@ -43,7 +44,7 @@ return [
     'min_image_dimension_px' => 16,
     'max_glb_size_kb' => (int) env('BOATCRAFT_MAX_GLB_SIZE_KB', 25600),
     'max_glb_meshes' => 256,
-    'max_glb_materials' => 128,
+    'max_glb_materials' => 256,
     'asset_storage_disk' => 'local',
 
     /*

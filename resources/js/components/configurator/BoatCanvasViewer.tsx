@@ -1,4 +1,4 @@
-import { CameraRig } from '@/components/configurator/CameraRig';
+import { CameraRig, type CameraModelBounds, computeFramedPresetPose } from '@/components/configurator/CameraRig';
 import { FishingBoatModel } from '@/components/configurator/FishingBoatModel';
 import { ViewerErrorBoundary } from '@/components/configurator/ViewerErrorBoundary';
 import { CAMERA_VIEW_PRESETS, FISHING_BOAT_PARTS } from '@/config/fishing-boat-config';
@@ -25,6 +25,7 @@ import * as THREE from 'three';
 interface BoatCanvasViewerProps {
     modelUrl: string;
     modelName: string;
+    materialVariant?: string | null;
     colors: BoatPartColors;
     patternId: DesignPatternId;
     boatName: BoatNameConfig;
@@ -34,6 +35,7 @@ interface BoatCanvasViewerProps {
     parts?: readonly DynamicBoatPartOption[];
     designPatterns?: readonly DynamicDesignPatternOption[];
     activePart: BoatPartKey;
+    highlightSelectedPart?: boolean;
     initialPreset?: CameraViewPreset;
     assetScale?: number;
     assetOrientation?: {
@@ -66,35 +68,75 @@ interface OrbitControlsLike {
     update: () => void;
 }
 
-function CanvasSnapshotBridge({ onRegisterCaptureApi }: { onRegisterCaptureApi?: (api: PreviewCaptureApi) => void }) {
-    const { gl, scene, camera, controls } = useThree();
+function temporarilySuspendVesselHighlights(root: THREE.Object3D): () => void {
+    const suspended: Array<{ mat: THREE.MeshStandardMaterial; emissiveHex: number; intensity: number }> = [];
+    root.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) {
+            if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+            if (mat.emissive.getHex() === 0x0891b2 && mat.emissiveIntensity > 0) {
+                suspended.push({
+                    mat,
+                    emissiveHex: mat.emissive.getHex(),
+                    intensity: mat.emissiveIntensity,
+                });
+                mat.emissive.setHex(0x000000);
+                mat.emissiveIntensity = 0;
+                mat.needsUpdate = true;
+            }
+        }
+    });
+
+    return () => {
+        for (const item of suspended) {
+            item.mat.emissive.setHex(item.emissiveHex);
+            item.mat.emissiveIntensity = item.intensity;
+            item.mat.needsUpdate = true;
+        }
+    };
+}
+
+function CanvasSnapshotBridge({
+    modelBounds,
+    onRegisterCaptureApi,
+}: {
+    modelBounds?: CameraModelBounds | null;
+    onRegisterCaptureApi?: (api: PreviewCaptureApi) => void;
+}) {
+    const { gl, scene, camera, controls, size } = useThree();
 
     useEffect(() => {
         if (!onRegisterCaptureApi) {
             return;
         }
 
+        const applyPoseForCapture = (preset: CameraViewPreset) => {
+            const orbit = controls as unknown as OrbitControlsLike | null;
+            const pose = computeFramedPresetPose(preset, size.width, size.height, modelBounds);
+            camera.position.copy(pose.position);
+            if (orbit) {
+                orbit.target.copy(pose.target);
+                orbit.update();
+            } else {
+                camera.lookAt(pose.target);
+            }
+            camera.updateProjectionMatrix();
+        };
+
         const captureAngle = (preset: CameraViewPreset, mimeType: 'image/png' | 'image/jpeg' = 'image/jpeg', quality = 0.9): string | null => {
             const orbit = controls as unknown as OrbitControlsLike | null;
             const prevPos = camera.position.clone();
             const prevTarget = orbit ? orbit.target.clone() : new THREE.Vector3(...CAMERA_VIEW_PRESETS.perspective.target);
             const prevDamping = orbit?.enableDamping ?? false;
+            const restoreHighlight = temporarilySuspendVesselHighlights(scene);
 
             try {
                 if (orbit) {
                     orbit.enableDamping = false;
                 }
 
-                const cfg = CAMERA_VIEW_PRESETS[preset];
-                camera.position.set(...cfg.position);
-                if (orbit) {
-                    orbit.target.set(...cfg.target);
-                    orbit.update();
-                } else {
-                    camera.lookAt(...cfg.target);
-                }
-                camera.updateProjectionMatrix();
-
+                applyPoseForCapture(preset);
                 gl.render(scene, camera);
                 const dataUrl = gl.domElement.toDataURL(mimeType, quality);
                 if (!dataUrl || !dataUrl.startsWith('data:image/') || dataUrl.length < 100) {
@@ -104,6 +146,7 @@ function CanvasSnapshotBridge({ onRegisterCaptureApi }: { onRegisterCaptureApi?:
             } catch {
                 return null;
             } finally {
+                restoreHighlight();
                 camera.position.copy(prevPos);
                 if (orbit) {
                     orbit.target.copy(prevTarget);
@@ -127,6 +170,7 @@ function CanvasSnapshotBridge({ onRegisterCaptureApi }: { onRegisterCaptureApi?:
             const prevTarget = orbit ? orbit.target.clone() : new THREE.Vector3(...CAMERA_VIEW_PRESETS.perspective.target);
             const prevDamping = orbit?.enableDamping ?? false;
             const results: Partial<Record<CameraViewPreset, string>> = {};
+            const restoreHighlight = temporarilySuspendVesselHighlights(scene);
 
             try {
                 if (orbit) {
@@ -134,15 +178,7 @@ function CanvasSnapshotBridge({ onRegisterCaptureApi }: { onRegisterCaptureApi?:
                 }
 
                 for (const preset of presets) {
-                    const cfg = CAMERA_VIEW_PRESETS[preset];
-                    camera.position.set(...cfg.position);
-                    if (orbit) {
-                        orbit.target.set(...cfg.target);
-                        orbit.update();
-                    } else {
-                        camera.lookAt(...cfg.target);
-                    }
-                    camera.updateProjectionMatrix();
+                    applyPoseForCapture(preset);
                     gl.render(scene, camera);
 
                     const dataUrl = gl.domElement.toDataURL(mimeType, quality);
@@ -153,6 +189,7 @@ function CanvasSnapshotBridge({ onRegisterCaptureApi }: { onRegisterCaptureApi?:
             } catch {
                 // Return only successfully captured views
             } finally {
+                restoreHighlight();
                 camera.position.copy(prevPos);
                 if (orbit) {
                     orbit.target.copy(prevTarget);
@@ -168,8 +205,38 @@ function CanvasSnapshotBridge({ onRegisterCaptureApi }: { onRegisterCaptureApi?:
             return results;
         };
 
-        onRegisterCaptureApi({ captureAngle, captureAngles });
-    }, [camera, controls, gl, onRegisterCaptureApi, scene]);
+        const exportGlb = async (): Promise<Blob | null> => {
+            const vesselGroup = scene.getObjectByName('BoatCraftCustomizedVessel');
+            if (!vesselGroup) {
+                return null;
+            }
+
+            const restoreHighlight = temporarilySuspendVesselHighlights(vesselGroup);
+
+            try {
+                vesselGroup.updateMatrixWorld(true);
+                const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js');
+                const exporter = new GLTFExporter();
+                const glbBuffer = await exporter.parseAsync(vesselGroup, {
+                    binary: true,
+                    onlyVisible: true,
+                });
+
+                if (!(glbBuffer instanceof ArrayBuffer)) {
+                    return null;
+                }
+
+                return new Blob([glbBuffer], { type: 'model/gltf-binary' });
+            } catch (error) {
+                console.error('[BoatCanvas] Failed to export customized GLB:', error);
+                return null;
+            } finally {
+                restoreHighlight();
+            }
+        };
+
+        onRegisterCaptureApi({ captureAngle, captureAngles, exportGlb });
+    }, [camera, controls, gl, modelBounds, onRegisterCaptureApi, scene, size.height, size.width]);
 
     return null;
 }
@@ -217,6 +284,7 @@ function LoadingOverlay({
 export function BoatCanvasViewer({
     modelUrl,
     modelName,
+    materialVariant = null,
     colors,
     patternId,
     boatName,
@@ -226,6 +294,7 @@ export function BoatCanvasViewer({
     parts,
     designPatterns,
     activePart,
+    highlightSelectedPart = false,
     initialPreset = 'perspective',
     assetScale = 1,
     assetOrientation,
@@ -242,9 +311,11 @@ export function BoatCanvasViewer({
     const [cameraCommand, setCameraCommand] = useState<CameraCommand | null>(null);
     const [viewerKey, setViewerKey] = useState(0);
     const [isModelReady, setIsModelReady] = useState(false);
+    const [modelBounds, setModelBounds] = useState<CameraModelBounds | null>(null);
 
     useEffect(() => {
         setIsModelReady(false);
+        setModelBounds(null);
     }, [modelUrl]);
     const [webGLSupported, setWebGLSupported] = useState<boolean>(true);
     const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
@@ -353,11 +424,11 @@ export function BoatCanvasViewer({
     const handleModelReady = useCallback(
         (
             mappedParts: BoatPartKey[],
-            bounds?: {
-                size: [number, number, number];
-                center: [number, number, number];
-            },
+            bounds?: CameraModelBounds,
         ) => {
+            if (bounds) {
+                setModelBounds(bounds);
+            }
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
                     setIsModelReady(true);
@@ -629,6 +700,7 @@ export function BoatCanvasViewer({
 
                             <Suspense fallback={null}>
                                 <group
+                                    name="BoatCraftCustomizedVessel"
                                     scale={assetScale > 0 ? assetScale : 1}
                                     rotation={[
                                         THREE.MathUtils.degToRad(rotXDeg),
@@ -638,6 +710,7 @@ export function BoatCanvasViewer({
                                 >
                                     <FishingBoatModel
                                         modelUrl={modelUrl}
+                                        materialVariant={materialVariant}
                                         colors={colors}
                                         patternId={patternId}
                                         boatName={boatName}
@@ -646,6 +719,8 @@ export function BoatCanvasViewer({
                                         customLogoImage={customLogoImage}
                                         parts={parts}
                                         designPatterns={designPatterns}
+                                        activePart={activePart}
+                                        highlightSelectedPart={highlightSelectedPart}
                                         onSelectPart={readOnly ? undefined : onSelectPart}
                                         onModelReady={handleModelReady}
                                     />
@@ -653,10 +728,21 @@ export function BoatCanvasViewer({
                             </Suspense>
 
                             {/* Grounded Shadow Plane */}
-                            <ContactShadows position={[0, -0.155, 0]} opacity={0.5} scale={11} blur={2.3} far={3.5} color="#041527" />
+                            <ContactShadows
+                                position={[
+                                    modelBounds?.center[0] ?? 0,
+                                    (modelBounds?.minY ?? -0.15) - 0.015,
+                                    modelBounds?.center[2] ?? 0,
+                                ]}
+                                opacity={0.48}
+                                scale={Math.max(modelBounds?.size[0] ?? 5.3, 5.5) * 2.15}
+                                blur={2.3}
+                                far={3.5}
+                                color="#041527"
+                            />
 
-                            <CameraRig command={cameraCommand} initialPreset={initialPreset} />
-                            <CanvasSnapshotBridge onRegisterCaptureApi={handleRegisterCapture} />
+                            <CameraRig command={cameraCommand} initialPreset={initialPreset} modelBounds={modelBounds} />
+                            <CanvasSnapshotBridge modelBounds={modelBounds} onRegisterCaptureApi={handleRegisterCapture} />
                         </Canvas>
                     </ViewerErrorBoundary>
                 )}

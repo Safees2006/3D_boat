@@ -15,6 +15,9 @@ class Order extends Model
         'quotation_id',
         'quotation_revision_id',
         'customization_request_id',
+        'boat_customization_draft_id',
+        'design_reference',
+        'preview_image_path',
         'customer_id',
         'user_id',
         'boat_model_id',
@@ -36,6 +39,8 @@ class Order extends Model
         'tax_rate',
         'tax_amount',
         'grand_total',
+        'advance_payment',
+        'remaining_balance',
         'configuration',
         'customer_snapshot',
         'boat_snapshot',
@@ -71,6 +76,8 @@ class Order extends Model
             'tax_rate' => 'decimal:2',
             'tax_amount' => 'decimal:2',
             'grand_total' => 'decimal:2',
+            'advance_payment' => 'decimal:2',
+            'remaining_balance' => 'decimal:2',
             'configuration' => 'array',
             'customer_snapshot' => 'array',
             'boat_snapshot' => 'array',
@@ -93,6 +100,11 @@ class Order extends Model
     public function customizationRequest(): BelongsTo
     {
         return $this->belongsTo(CustomizationRequest::class);
+    }
+
+    public function savedDesign(): BelongsTo
+    {
+        return $this->belongsTo(BoatCustomizationDraft::class, 'boat_customization_draft_id');
     }
 
     public function customer(): BelongsTo

@@ -223,6 +223,25 @@ class BoatCustomizationService
         // Validate Stickers against active DB / built-in sticker codes
         $stickers = $this->validateStickers($configuration['stickers'] ?? [], $boatModel, $asset, $optionsService);
 
+        // Validate optional KHR_materials_variants preset selection ('plain' or 'variant:<idx>')
+        $materialVariant = null;
+        if (isset($configuration['materialVariant']) && $configuration['materialVariant'] !== null && $configuration['materialVariant'] !== '') {
+            $requestedVariant = trim((string) $configuration['materialVariant']);
+            $allowedVariantCodes = collect($asset->inspection_metadata['material_variants'] ?? [])
+                ->pluck('code')
+                ->filter(fn ($v) => is_string($v) && $v !== '')
+                ->values()
+                ->all();
+
+            if ($requestedVariant !== 'plain' && ! in_array($requestedVariant, $allowedVariantCodes, true)) {
+                throw ValidationException::withMessages([
+                    'configuration.materialVariant' => ["Unsupported material variant '{$requestedVariant}' for this 3D boat asset."],
+                ]);
+            }
+
+            $materialVariant = $requestedVariant;
+        }
+
         // Validate Custom Logo Metadata & Ownership
         [$normalizedLogo, $logoAsset] = $this->validateCustomLogo(
             $configuration['customLogo'] ?? null,
@@ -235,6 +254,7 @@ class BoatCustomizationService
                 'schemaVersion' => 2,
                 'boatModelSlug' => $boatModel->slug,
                 'modelVersion' => $asset->asset_version,
+                'materialVariant' => $materialVariant,
                 'colors' => $normalizedColors,
                 'designPattern' => $normalizedPattern,
                 'boatName' => $boatName,

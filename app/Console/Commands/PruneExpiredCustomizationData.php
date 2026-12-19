@@ -19,6 +19,8 @@ class PruneExpiredCustomizationData extends Command
         $now = now();
 
         $expiredDraftsQuery = BoatCustomizationDraft::query()
+            ->whereNull('created_by')
+            ->whereDoesntHave('orders')
             ->whereNotNull('expires_at')
             ->where('expires_at', '<', $now);
 
@@ -30,6 +32,7 @@ class PruneExpiredCustomizationData extends Command
         $expiredAssetsQuery = CustomizationRequestAsset::query()
             ->whereNull('customization_request_id')
             ->whereNull('draft_id')
+            ->where('is_library_logo', false)
             ->whereNotNull('expires_at')
             ->where('expires_at', '<', $now);
 

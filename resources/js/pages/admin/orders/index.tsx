@@ -10,7 +10,7 @@ import { DateInput } from '@astryxdesign/core/DateInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Head, Link, router } from '@inertiajs/react';
-import { Eye, PackageCheck, RotateCcw, Search, Ship } from 'lucide-react';
+import { Eye, PackageCheck, Plus, RotateCcw, Search, Ship } from 'lucide-react';
 import { type ComponentProps, FormEvent, useState } from 'react';
 
 type OrderFilterIsoDate = ComponentProps<typeof DateInput>['value'];
@@ -19,6 +19,7 @@ interface OrderRow {
     id: number;
     orderNumber: string;
     quotationNumber: string | null;
+    designReference: string | null;
     customerName: string;
     customerPhone: string | null;
     boatModelName: string;
@@ -26,6 +27,8 @@ interface OrderRow {
     orderDate: string | null;
     estimatedCompletionDate: string | null;
     grandTotal: string;
+    advancePayment: string;
+    remainingBalance: string;
     currency: string;
     status: OrderStatusValue;
     statusLabel: string;
@@ -87,20 +90,25 @@ export default function AdminOrdersIndex({ orders, statuses, boatModels, custome
         <AdminLayout
             title="Orders"
             breadcrumbs={[
-                { title: 'Sales', href: '/admin/orders' },
+                { title: 'Main Menu', href: '/admin/dashboard' },
                 { title: 'Orders', href: '/admin/orders' },
             ]}
         >
-            <Head title="Confirmed Orders — Admin" />
+            <Head title="Orders — BoatCraft" />
 
             <div className="space-y-6">
                 <PageHeader
                     title="Boat Manufacturing Orders"
-                    description="Manage confirmed orders converted from accepted quotations, update production & delivery milestones, and preserve exact 3D build specs."
+                    description="Create and manage confirmed yard orders from approved Saved Designs, track advance & balance payments, and update production milestones."
                     actions={
-                        <Link href="/admin/quotations">
-                            <Button label="View Quotations" size="sm" variant="secondary" />
-                        </Link>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Link href="/admin/saved-designs">
+                                <Button label="Saved Designs" size="sm" variant="secondary" />
+                            </Link>
+                            <Link href="/admin/orders/create">
+                                <Button label="Create Order" size="sm" variant="primary" icon={<Plus className="h-4 w-4" />} />
+                            </Link>
+                        </div>
                     }
                 />
 
@@ -114,7 +122,7 @@ export default function AdminOrdersIndex({ orders, statuses, boatModels, custome
                                 size="sm"
                                 value={search}
                                 onChange={setSearch}
-                                placeholder="Order #, Quotation #, Customer..."
+                                placeholder="Order #, Design #, Customer..."
                                 width="100%"
                             />
                         </div>
@@ -209,7 +217,7 @@ export default function AdminOrdersIndex({ orders, statuses, boatModels, custome
                                             <th className="px-4 py-3 font-semibold">Customer</th>
                                             <th className="px-4 py-3 font-semibold">Vessel &amp; Preview</th>
                                             <th className="px-4 py-3 font-semibold">Order &amp; Est. Completion</th>
-                                            <th className="px-4 py-3 text-right font-semibold">Order Amount</th>
+                                            <th className="px-4 py-3 text-right font-semibold">Price / Advance / Balance</th>
                                             <th className="px-4 py-3 font-semibold">Status</th>
                                             <th className="px-4 py-3 text-right font-semibold">Actions</th>
                                         </tr>
@@ -224,9 +232,11 @@ export default function AdminOrdersIndex({ orders, statuses, boatModels, custome
                                                     >
                                                         {order.orderNumber}
                                                     </Link>
-                                                    {order.quotationNumber && (
+                                                    {order.designReference ? (
+                                                        <div className="font-mono text-[11px] text-[#0891B2]">{order.designReference}</div>
+                                                    ) : order.quotationNumber ? (
                                                         <div className="font-mono text-[11px] text-slate-400">{order.quotationNumber}</div>
-                                                    )}
+                                                    ) : null}
                                                 </td>
                                                 <td className="px-4 py-3 text-xs">
                                                     <div className="font-medium text-slate-900 dark:text-white">{order.customerName}</div>
@@ -255,12 +265,20 @@ export default function AdminOrdersIndex({ orders, statuses, boatModels, custome
                                                     <div>Order: {order.orderDate ?? '—'}</div>
                                                     <div className="text-[11px] text-slate-400">Est: {order.estimatedCompletionDate ?? 'Not scheduled'}</div>
                                                 </td>
-                                                <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white">
-                                                    {order.currency}{' '}
-                                                    {Number(order.grandTotal).toLocaleString(undefined, {
-                                                        minimumFractionDigits: 2,
-                                                        maximumFractionDigits: 2,
-                                                    })}
+                                                <td className="px-4 py-3 text-right font-mono text-xs text-slate-900 dark:text-white">
+                                                    <div className="font-semibold">
+                                                        {order.currency}{' '}
+                                                        {Number(order.grandTotal).toLocaleString(undefined, {
+                                                            minimumFractionDigits: 2,
+                                                            maximumFractionDigits: 2,
+                                                        })}
+                                                    </div>
+                                                    <div className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                                                        Adv: {Number(order.advancePayment ?? '0').toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                                    </div>
+                                                    <div className="text-[11px] text-slate-500">
+                                                        Bal: {Number(order.remainingBalance ?? order.grandTotal).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                                    </div>
                                                 </td>
                                                 <td className="px-4 py-3">
                                                     <OrderStatusBadge status={order.status} label={order.statusLabel} />

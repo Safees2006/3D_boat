@@ -150,14 +150,12 @@ test('admin customization request apis support pagination, status transition, as
         ->assertOk()
         ->assertJsonCount(3, 'data.status_histories');
 
-    // Public/customer GET endpoint MUST NEVER expose internal notes or token hashes
+    // Public/customer GET customization request API is disabled
     $reqOwner = User::factory()->create();
     $reqA->update(['user_id' => $reqOwner->id]);
     Sanctum::actingAs($reqOwner);
 
-    $customerJson = $this->getJson("/api/customization-requests/{$reqA->reference_number}")->assertOk()->json('data');
-    expect($customerJson)->not->toHaveKey('notes');
-    expect($customerJson)->not->toHaveKey('access_token_hash');
+    $this->getJson("/api/customization-requests/{$reqA->reference_number}")->assertNotFound();
     expect($reqB->reference_number)->not->toBeNull();
 });
 

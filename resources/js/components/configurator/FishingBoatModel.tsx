@@ -8,7 +8,18 @@ import {
     renderHullGraphicsTexture,
     renderHullPatternTexture,
 } from '@/lib/hull-graphics-renderer';
-import { loadImageFromUrl } from '@/lib/customization-client';
+import {
+    applyFrpAppearanceToSlots,
+    applyPartHighlightToMeshes,
+    clearPartHighlight,
+    copyGltfAssociations,
+    type FrpMeshSlot,
+    type GltfAssociationMeta,
+    type GltfParserLike,
+    hydrateFrpSlotVariants,
+    modelHasVariantExtension,
+    resolveSlotPartKey,
+} from '@/lib/frp-variant-engine';
 import {
     type BoatNameConfig,
     type BoatPartColors,
@@ -24,8 +35,11 @@ import { type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 
+import { loadImageFromUrl } from '@/lib/customization-client';
+
 interface FishingBoatModelProps {
     modelUrl: string;
+    materialVariant?: string | null;
     colors: BoatPartColors;
     patternId: DesignPatternId;
     boatName: BoatNameConfig;
@@ -34,12 +48,15 @@ interface FishingBoatModelProps {
     customLogoImage: HTMLImageElement | null;
     parts?: readonly DynamicBoatPartOption[];
     designPatterns?: readonly DynamicDesignPatternOption[];
+    activePart?: BoatPartKey | null;
+    highlightSelectedPart?: boolean;
     onSelectPart?: (partKey: BoatPartKey) => void;
     onModelReady?: (
         mappedParts: BoatPartKey[],
         bounds?: {
             size: [number, number, number];
             center: [number, number, number];
+            minY?: number;
         },
     ) => void;
 }
@@ -123,6 +140,7 @@ function inferHullSide(meshName: string, centerZ: number): HullSide {
 
 export function FishingBoatModel({
     modelUrl,
+    materialVariant,
     colors,
     patternId,
     boatName,
@@ -131,18 +149,25 @@ export function FishingBoatModel({
     customLogoImage,
     parts,
     designPatterns,
+    activePart = null,
+    highlightSelectedPart = false,
     onSelectPart,
     onModelReady,
 }: FishingBoatModelProps) {
-    const gltf = useGLTF(modelUrl);
+    const gltf = useGLTF(modelUrl) as unknown as {
+        scene: THREE.Group;
+        parser?: GltfParserLike;
+    };
     const [stickerLoadVersion, setStickerLoadVersion] = useState(0);
     const [fontsReadyVersion, setFontsReadyVersion] = useState(0);
     const [patternMaskVersion, setPatternMaskVersion] = useState(0);
+    const [variantsReadyVersion, setVariantsReadyVersion] = useState(0);
 
     const loadedStickerImagesRef = useRef<Map<string, HTMLImageElement>>(new Map());
     const loadedPatternMasksRef = useRef<Map<string, HTMLImageElement>>(new Map());
     const activePatternTexturesRef = useRef<THREE.CanvasTexture[]>([]);
     const activeOverlayTexturesRef = useRef<THREE.CanvasTexture[]>([]);
+    const savedHighlightRef = useRef<Map<THREE.MeshStandardMaterial, { color: number; intensity: number }>>(new Map());
 
     useEffect(() => {
         let cancelled = false;
@@ -220,6 +245,8 @@ export function FishingBoatModel({
 
     const {
         clonedScene,
+        isFrpVariantAsset,
+        frpSlots,
         partMaterials,
         partMeshes,
         hullSideTargets,
@@ -232,6 +259,134 @@ export function FishingBoatModel({
     } = useMemo(() => {
         const sceneClone = gltf.scene.clone(true);
         sceneClone.updateMatrixWorld(true);
+        copyGltfAssociations(gltf.scene, sceneClone, gltf.parser?.associations);
+
+        const isVariantAsset = modelHasVariantExtension(gltf.parser);
+        const rawJson = gltf.parser?.json;
+        const collectedMeshes: THREE.Mesh[] = [];
+        sceneClone.traverse((object) => {
+            if (object instanceof THREE.Mesh) {
+                collectedMeshes.push(object);
+            }
+        });
+
+        const boatBox = new THREE.Box3().setFromObject(sceneClone);
+        const totalBoatSpanX = boatBox.max.x - boatBox.min.x;
+        const boxSize = new THREE.Vector3();
+        const boxCenter = new THREE.Vector3();
+        boatBox.getSize(boxSize);
+        boatBox.getCenter(boxCenter);
+
+        const materialsByPart = new Map<BoatPartKey, THREE.MeshStandardMaterial[]>();
+        const meshesByPart = new Map<BoatPartKey, THREE.Mesh[]>();
+        const sideTargets: HullSideTarget[] = [];
+        const solidHullMats: THREE.MeshStandardMaterial[] = [];
+        const overlayGeos: THREE.BufferGeometry[] = [];
+        const hullGeos: THREE.BufferGeometry[] = [];
+        const lookup = new Map<THREE.Object3D, BoatPartKey>();
+        const frpSlotList: FrpMeshSlot[] = [];
+
+        if (isVariantAsset) {
+            const seenParts = new Set<BoatPartKey>();
+
+            for (const mesh of collectedMeshes) {
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+
+                const assoc = (mesh.userData.gltfAssociation ?? {}) as GltfAssociationMeta;
+                const meshIdx = assoc.meshes;
+                const primIdx = assoc.primitives ?? 0;
+                const nodeIdx = assoc.nodes;
+
+                const rawNodeName = nodeIdx !== undefined ? (rawJson?.nodes?.[nodeIdx]?.name ?? '') : '';
+                const rawMeshObj = meshIdx !== undefined ? rawJson?.meshes?.[meshIdx] : undefined;
+                const rawMeshName = rawMeshObj?.name ?? '';
+                const rawPrim = rawMeshObj?.primitives?.[primIdx];
+                const defaultMatIdx = rawPrim?.material ?? null;
+                const rawMatName = defaultMatIdx !== null ? (rawJson?.materials?.[defaultMatIdx]?.name ?? '') : '';
+
+                const variantMatIndices: Record<number, number> = {};
+                for (const mapping of rawPrim?.extensions?.KHR_materials_variants?.mappings ?? []) {
+                    if (mapping.material === undefined) continue;
+                    for (const vi of mapping.variants ?? []) {
+                        variantMatIndices[vi] = mapping.material;
+                    }
+                }
+
+                const origMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+                if (!(origMat instanceof THREE.MeshStandardMaterial)) {
+                    continue;
+                }
+
+                const baseMat = origMat.clone();
+                baseMat.userData.originalMap = baseMat.map ?? null;
+                baseMat.userData.originalColorHex = '#' + baseMat.color.getHexString(THREE.SRGBColorSpace).toUpperCase();
+
+                const plainMat = baseMat.clone();
+                if (plainMat.map) {
+                    // Strip baked decorative variant textures while preserving normalMap & fiberglass clearcoat
+                    plainMat.map = null;
+                }
+                plainMat.userData.originalMap = null;
+
+                mesh.material = plainMat;
+
+                const partKey = resolveSlotPartKey(rawNodeName, rawMeshName, rawMatName || baseMat.name, mesh.name, parts ?? []);
+
+                const slot: FrpMeshSlot = {
+                    mesh,
+                    partKey,
+                    rawNodeName,
+                    rawMeshName,
+                    rawMaterialName: rawMatName || baseMat.name,
+                    hasNativeUv0: Boolean(rawPrim?.attributes?.TEXCOORD_0 ?? mesh.geometry.getAttribute('uv')),
+                    defaultMatIndex: defaultMatIdx,
+                    variantMatIndices,
+                    baseMaterial: baseMat,
+                    plainMaterial: plainMat,
+                    variantMaterials: new Map([[0, baseMat]]),
+                    variantBaseImages: new Map(),
+                };
+
+                const baseImg = baseMat.map?.image;
+                if (baseImg && (baseImg instanceof HTMLImageElement || (typeof ImageBitmap !== 'undefined' && baseImg instanceof ImageBitmap))) {
+                    slot.variantBaseImages.set(0, baseImg);
+                }
+
+                frpSlotList.push(slot);
+
+                if (partKey) {
+                    seenParts.add(partKey);
+                    lookup.set(mesh, partKey);
+                    const list = meshesByPart.get(partKey) ?? [];
+                    list.push(mesh);
+                    meshesByPart.set(partKey, list);
+
+                    const matList = materialsByPart.get(partKey) ?? [];
+                    matList.push(baseMat, plainMat);
+                    materialsByPart.set(partKey, matList);
+                }
+            }
+
+            return {
+                clonedScene: sceneClone,
+                isFrpVariantAsset: true,
+                frpSlots: frpSlotList,
+                partMaterials: materialsByPart,
+                partMeshes: meshesByPart,
+                hullSideTargets: sideTargets,
+                hullMainSolidMaterials: solidHullMats,
+                overlayGeometries: overlayGeos,
+                clonedHullGeometries: hullGeos,
+                meshPartLookup: lookup,
+                mappedParts: Array.from(seenParts),
+                modelBounds: {
+                    size: [Number(boxSize.x.toFixed(3)), Number(boxSize.y.toFixed(3)), Number(boxSize.z.toFixed(3))] as [number, number, number],
+                    center: [Number(boxCenter.x.toFixed(3)), Number(boxCenter.y.toFixed(3)), Number(boxCenter.z.toFixed(3))] as [number, number, number],
+                    minY: Number(boatBox.min.y.toFixed(3)),
+                },
+            };
+        }
 
         const meshToPartFromDb = new Map<string, BoatPartKey>();
         const materialToPartFromDb = new Map<string, BoatPartKey>();
@@ -282,28 +437,6 @@ export function FishingBoatModel({
 
             return undefined;
         };
-
-        const boatBox = new THREE.Box3().setFromObject(sceneClone);
-        const totalBoatSpanX = boatBox.max.x - boatBox.min.x;
-        const boxSize = new THREE.Vector3();
-        const boxCenter = new THREE.Vector3();
-        boatBox.getSize(boxSize);
-        boatBox.getCenter(boxCenter);
-
-        const materialsByPart = new Map<BoatPartKey, THREE.MeshStandardMaterial[]>();
-        const meshesByPart = new Map<BoatPartKey, THREE.Mesh[]>();
-        const sideTargets: HullSideTarget[] = [];
-        const solidHullMats: THREE.MeshStandardMaterial[] = [];
-        const overlayGeos: THREE.BufferGeometry[] = [];
-        const hullGeos: THREE.BufferGeometry[] = [];
-        const lookup = new Map<THREE.Object3D, BoatPartKey>();
-
-        const collectedMeshes: THREE.Mesh[] = [];
-        sceneClone.traverse((object) => {
-            if (object instanceof THREE.Mesh) {
-                collectedMeshes.push(object);
-            }
-        });
 
         for (const mesh of collectedMeshes) {
             mesh.castShadow = true;
@@ -419,6 +552,8 @@ export function FishingBoatModel({
 
         return {
             clonedScene: sceneClone,
+            isFrpVariantAsset: false,
+            frpSlots: frpSlotList,
             partMaterials: materialsByPart,
             partMeshes: meshesByPart,
             hullSideTargets: sideTargets,
@@ -438,17 +573,70 @@ export function FishingBoatModel({
                     Number(boxCenter.y.toFixed(3)),
                     Number(boxCenter.z.toFixed(3)),
                 ] as [number, number, number],
+                minY: Number(boatBox.min.y.toFixed(3)),
             },
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [gltf.scene, partsSignature]);
 
     useEffect(() => {
+        if (!isFrpVariantAsset || !gltf.parser || frpSlots.length === 0) {
+            return;
+        }
+        const cancelledRef = { current: false };
+        hydrateFrpSlotVariants(frpSlots, gltf.parser, cancelledRef)
+            .then((ok) => {
+                if (ok && !cancelledRef.current) {
+                    setVariantsReadyVersion((v) => v + 1);
+                }
+            })
+            .catch((err) => {
+                console.warn('[FishingBoatModel] Variant material hydration warning:', err);
+            });
+        return () => {
+            cancelledRef.current = true;
+        };
+    }, [frpSlots, gltf.parser, isFrpVariantAsset]);
+
+    useEffect(() => {
         onModelReady?.(mappedParts, modelBounds);
     }, [mappedParts, modelBounds, onModelReady]);
 
-    // Update colours, pattern visibility, and pattern textures on Hull_Main
+    // Update colours, pattern visibility, variants, and hull graphics
     useEffect(() => {
+        if (isFrpVariantAsset) {
+            for (const prevTexture of activePatternTexturesRef.current) {
+                prevTexture.dispose();
+            }
+            activePatternTexturesRef.current = [];
+
+            const maskUrl = activePatternMeta?.renderer_type === 'uv_mask' ? activePatternMeta.mask_image_url : null;
+            const loadedMaskImage = maskUrl ? (loadedPatternMasksRef.current.get(maskUrl) ?? null) : null;
+
+            clearPartHighlight(savedHighlightRef.current);
+
+            applyFrpAppearanceToSlots({
+                slots: frpSlots,
+                activeVariantCode: materialVariant,
+                colors,
+                parts: parts ?? [],
+                patternId,
+                boatName,
+                stickers,
+                stickerImages: loadedStickerImagesRef.current,
+                customLogo,
+                customLogoImage,
+                maskImage: loadedMaskImage,
+                generatedTexturesOut: activePatternTexturesRef.current,
+            });
+
+            if (highlightSelectedPart && activePart) {
+                applyPartHighlightToMeshes(partMeshes.get(activePart) ?? [], savedHighlightRef.current);
+            }
+            return;
+        }
+
+        clearPartHighlight(savedHighlightRef.current);
         const useMeshStripes = patternId === 'classic_stripe';
 
         for (const [partKey, meshes] of partMeshes.entries()) {
@@ -511,7 +699,33 @@ export function FishingBoatModel({
 
             target.material.needsUpdate = true;
         }
-    }, [activePatternMeta, colors, hullMainSolidMaterials, hullSideTargets, partMaterials, partMeshes, patternId, patternMaskVersion]);
+
+        if (highlightSelectedPart && activePart) {
+            applyPartHighlightToMeshes(partMeshes.get(activePart) ?? [], savedHighlightRef.current);
+        }
+    }, [
+        activePart,
+        activePatternMeta,
+        boatName,
+        colors,
+        customLogo,
+        customLogoImage,
+        fontsReadyVersion,
+        frpSlots,
+        highlightSelectedPart,
+        hullMainSolidMaterials,
+        hullSideTargets,
+        isFrpVariantAsset,
+        materialVariant,
+        partMaterials,
+        partMeshes,
+        parts,
+        patternId,
+        patternMaskVersion,
+        stickerLoadVersion,
+        stickers,
+        variantsReadyVersion,
+    ]);
 
     // Ensure sticker SVG / raster images are loaded before rendering graphics overlay
     useEffect(() => {
@@ -545,8 +759,11 @@ export function FishingBoatModel({
         };
     }, [stickers]);
 
-    // Render curved graphics overlay (Boat Name, Stickers, Custom Logo)
+    // Render curved graphics overlay (Boat Name, Stickers, Custom Logo) for legacy non-variant models
     useEffect(() => {
+        if (isFrpVariantAsset) {
+            return;
+        }
         const hasName = boatName.text.trim().length > 0;
 
         for (const prevTexture of activeOverlayTexturesRef.current) {
@@ -589,14 +806,17 @@ export function FishingBoatModel({
             target.overlayMaterial.needsUpdate = true;
             target.overlayMesh.visible = true;
         }
-    }, [boatName, customLogo, customLogoImage, fontsReadyVersion, hullSideTargets, stickerLoadVersion, stickers]);
+    }, [boatName, customLogo, customLogoImage, fontsReadyVersion, hullSideTargets, isFrpVariantAsset, stickerLoadVersion, stickers]);
 
     // Cleanup all dynamically created GPU resources on unmount or scene rebuild
     useEffect(() => {
         const patternTextures = activePatternTexturesRef;
         const overlayTextures = activeOverlayTexturesRef;
+        const savedHighlight = savedHighlightRef.current;
 
         return () => {
+            clearPartHighlight(savedHighlight);
+
             for (const tex of patternTextures.current) {
                 tex.dispose();
             }
@@ -606,6 +826,14 @@ export function FishingBoatModel({
                 tex.dispose();
             }
             overlayTextures.current = [];
+
+            for (const slot of frpSlots) {
+                slot.baseMaterial.dispose();
+                slot.plainMaterial.dispose();
+                for (const vMat of slot.variantMaterials.values()) {
+                    vMat.dispose();
+                }
+            }
 
             for (const materials of partMaterials.values()) {
                 for (const material of materials) {
@@ -622,7 +850,7 @@ export function FishingBoatModel({
                 geo.dispose();
             }
         };
-    }, [clonedHullGeometries, hullSideTargets, overlayGeometries, partMaterials]);
+    }, [clonedHullGeometries, frpSlots, hullSideTargets, overlayGeometries, partMaterials]);
 
     const handlePointerClick = (event: ThreeEvent<MouseEvent>) => {
         if (!onSelectPart || event.delta > 4) {

@@ -28,7 +28,7 @@ export function AdminNavbar({ title, breadcrumbs, collapsed, onToggleCollapse, o
         const q = searchTerm.trim();
         setSearchOpen(false);
         setSearchTerm('');
-        router.get('/admin/customization-requests', q ? { search: q } : {});
+        router.get('/admin/saved-designs', q ? { search: q } : {});
     };
 
     return (
@@ -82,8 +82,8 @@ export function AdminNavbar({ title, breadcrumbs, collapsed, onToggleCollapse, o
 
                 <div className="flex items-center gap-2 sm:gap-2.5">
                     <Button
-                        label="Search requests..."
-                        tooltip="Search customization requests"
+                        label="Search designs..."
+                        tooltip="Search saved designs"
                         variant="secondary"
                         size="sm"
                         icon={<Search className="h-4 w-4" />}
@@ -98,24 +98,24 @@ export function AdminNavbar({ title, breadcrumbs, collapsed, onToggleCollapse, o
                 </div>
             </header>
 
-            <Dialog isOpen={searchOpen} onOpenChange={setSearchOpen} width={440} purpose="form" padding={0}>
+            <Dialog isOpen={searchOpen} onOpenChange={setSearchOpen} width={440} purpose="info" padding={0}>
                 <DialogHeader
-                    title="Search Customization Requests"
-                    subtitle="Enter a reference number (e.g. BC-2026-000001), customer name, phone number, or boat name."
+                    title="Search Saved Designs"
+                    subtitle="Enter a design reference (e.g. DES-2026-000001), customer name, phone number, or boat name."
                     hasDivider
                     onOpenChange={setSearchOpen}
                 />
 
                 <form onSubmit={handleQuickSearch} className="space-y-4 px-5 py-4">
                     <TextInput
-                        label="Search requests"
+                        label="Search designs"
                         isLabelHidden
                         hasAutoFocus
                         hasClear
                         startIcon={<Search className="h-4 w-4" />}
                         value={searchTerm}
                         onChange={setSearchTerm}
-                        placeholder="Search reference, customer, phone..."
+                        placeholder="Search DES reference, customer, phone..."
                     />
                     <div className="flex justify-end gap-2">
                         <Button label="Cancel" variant="secondary" size="sm" onClick={() => setSearchOpen(false)} />

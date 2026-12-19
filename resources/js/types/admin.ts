@@ -25,6 +25,8 @@ export type OrderStatusValue =
     | 'delivered'
     | 'cancelled';
 
+export type SavedDesignStatusValue = 'draft' | 'approved' | 'ordered' | 'archived';
+
 export interface PaginatedPayload<T> {
     data: T[];
     current_page: number;
@@ -50,6 +52,7 @@ export interface AdminDashboardStats {
     rejected_requests: number;
     cancelled_requests: number;
     total_customers: number;
+    total_saved_designs?: number;
     total_boat_models: number;
     total_quotations?: number;
     draft_quotations?: number;
@@ -57,9 +60,11 @@ export interface AdminDashboardStats {
     accepted_quotations?: number;
     expired_quotations?: number;
     total_orders?: number;
+    pending_orders?: number;
     orders_in_production?: number;
     orders_ready_for_delivery?: number;
     delivered_orders?: number;
+    completed_orders?: number;
     confirmed_order_value?: string;
     default_currency?: string;
 }
@@ -83,6 +88,11 @@ export interface AdminDashboardData {
         label: string;
         count: number;
     }>;
+    monthly_designs?: Array<{
+        month: string;
+        label: string;
+        count: number;
+    }>;
     monthly_quotations?: Array<{
         month: string;
         label: string;
@@ -92,6 +102,19 @@ export interface AdminDashboardData {
         month: string;
         label: string;
         count: number;
+    }>;
+    recent_designs?: Array<{
+        id: number;
+        reference_number: string;
+        title: string;
+        status: SavedDesignStatusValue;
+        status_label: string;
+        customer_name: string;
+        customer_phone: string | null;
+        boat_model_name: string;
+        boat_name: string;
+        preview_url: string | null;
+        updated_at: string | null;
     }>;
     recent_requests: Array<{
         id: number;
@@ -120,9 +143,12 @@ export interface AdminDashboardData {
     recent_orders?: Array<{
         id: number;
         order_number: string;
+        design_reference?: string | null;
         customer_name: string;
         boat_model_name: string;
         grand_total: string;
+        advance_payment?: string;
+        remaining_balance?: string;
         currency: string;
         status: OrderStatusValue;
         status_label: string;
@@ -311,11 +337,63 @@ export interface AdminCustomerRow {
     phoneNumber: string;
     email: string | null;
     address: string | null;
+    notes?: string | null;
     hasAccount: boolean;
+    savedDesignsCount?: number;
+    ordersCount?: number;
     totalRequests: number;
     approvedRequests: number;
     pendingRequests: number;
     createdAt: string | null;
+}
+
+export interface AdminLogoRow {
+    id: number;
+    uuid: string;
+    displayName: string;
+    mimeType: string;
+    fileSize: number;
+    width: number | null;
+    height: number | null;
+    isLibraryLogo: boolean;
+    isActive: boolean;
+    draftReference: string | null;
+    uploaderName: string;
+    fileUrl: string;
+    createdAt: string | null;
+}
+
+export interface AdminLogoOption {
+    id: number;
+    uuid: string;
+    name: string;
+    mimeType: string;
+    width: number | null;
+    height: number | null;
+    fileUrl: string;
+}
+
+export interface AdminSavedDesignRow {
+    id: number;
+    referenceNumber: string;
+    title: string;
+    status: SavedDesignStatusValue;
+    statusLabel: string;
+    customerId: number | null;
+    customerName: string;
+    customerPhone: string | null;
+    boatModelId: number;
+    boatModelSlug: string;
+    boatModelName: string;
+    boatModelNumber: string;
+    modelVersion: string;
+    boatName: string;
+    designPattern: string;
+    thumbnailUrl: string | null;
+    ordersCount: number;
+    createdByName: string;
+    createdAt: string | null;
+    updatedAt: string | null;
 }
 
 export interface AdminUserRow {

@@ -33,6 +33,7 @@ app/
 │   ├── DiscountType.php               # none, fixed, percentage
 │   ├── OrderStatus.php                # confirmed, awaiting_production, in_production, quality_inspection, ready_for_delivery, delivered, cancelled
 │   ├── PricingRuleCategory.php        # base_boat, body_color, interior_color, design_pattern, sticker, boat_name, custom_logo, other
+│   ├── SavedDesignStatus.php          # draft, approved, ordered, archived
 │   └── QuotationStatus.php            # draft, sent, changes_requested, accepted, declined, expired, cancelled, converted_to_order
 ├── Http/
 │   ├── Controllers/
@@ -50,11 +51,14 @@ app/
 │   │   │   ├── AdminCustomizationRequestController.php    # /admin/customization-requests, /{ref}, status, assignment, notes, pdf, csv, assets
 │   │   │   ├── AdminDashboardController.php               # /admin/dashboard
 │   │   │   ├── AdminDesignPatternController.php           # /admin/design-patterns templates & compatibility
+│   │   │   ├── AdminLogoController.php                    # /admin/logos reusable custom logo library & streaming
 │   │   │   ├── AdminNotificationController.php            # /admin/notifications/{id}/read & read-all
-│   │   │   ├── AdminOrderController.php                   # /admin/orders list, detail, milestone updates, notes
+│   │   │   ├── AdminOrderController.php                   # /admin/orders create/store from saved design, payment, list, detail, milestones, notes
 │   │   │   ├── AdminProfileController.php                 # /admin/profile & /admin/settings
 │   │   │   ├── AdminQuotationController.php               # /admin/quotations create, edit, send, revise, cancel, pdf, convert
+│   │   │   ├── AdminSavedDesignController.php             # /admin/saved-designs list, show, edit, duplicate, archive, restore, JSON/PDF/ZIP export
 │   │   │   ├── AdminStickerController.php                 # /admin/stickers library & compatibility
+│   │   │   ├── AdminStudioController.php                  # /admin/studio?fresh=1&design=&boat= Yard Customization Studio
 │   │   │   └── AdminUserController.php                    # /admin/users Admin CRUD & active status
 │   │   ├── Api/
 │   │   │   └── V1/
@@ -276,8 +280,9 @@ resources/js/
 │   └── customer-layout.tsx     # Dedicated customer-facing marine website header/nav/footer layout
 ├── lib/
 │   ├── customization-client.ts   # Draft/request/asset fetch helpers, sessionStorage transfer & pending logo cache
+│   ├── design-exporter.ts        # 6-angle PNG/JPG canvas capture, customized GLB export, JSON download & PDF/ZIP submission helpers
 │   ├── hull-graphics-renderer.ts # Curved hull UV projection, normal-offset overlays & CanvasTexture generators
-│   ├── mobile-webview-bridge.ts  # Bidirectional postMessage & Flutter bridge v1 for `/mobile/boats/{slug}/customize`
+│   ├── mobile-webview-bridge.ts  # Legacy WebView bridge helpers (routes disabled)
 │   └── utils.ts                # Tailwind class merging & utilities
 ├── pages/
 │   ├── admin/                  # Admin Portal Inertia pages
@@ -303,17 +308,25 @@ resources/js/
 │   │   │   └── show.tsx        # Visual 3D default boat configuration editor (/admin/default-configurations/{assetId})
 │   │   ├── design-patterns/
 │   │   │   └── index.tsx       # Decorative design patterns, mask uploads & compatible boat mapping (/admin/design-patterns)
+│   │   ├── logos/
+│   │   │   └── index.tsx       # Reusable Yard Logo Library CRUD & asset usage inspection (/admin/logos)
 │   │   ├── orders/
+│   │   │   ├── create.tsx      # Direct Order creation from Approved Saved Design with total/advance/balance (/admin/orders/create)
 │   │   │   ├── index.tsx       # Confirmed orders listing, search & status filters (/admin/orders)
-│   │   │   └── show.tsx        # Order details, read-only 3D spec, milestone timeline & internal notes (/admin/orders/{id})
+│   │   │   └── show.tsx        # Order details, balance & payment update, read-only 3D spec, milestone timeline & notes (/admin/orders/{id})
 │   │   ├── pricing-rules/
 │   │   │   └── index.tsx       # Configurable boat & customization charge rules CRUD (/admin/pricing-rules)
 │   │   ├── quotations/
 │   │   │   ├── create.tsx      # Full-page quotation builder from approved request (/admin/quotations/create/{ref})
 │   │   │   ├── index.tsx       # Quotations listing, filters & approved request picker (/admin/quotations)
 │   │   │   └── show.tsx        # Quotation details, send, revise, PDF, portal link & convert-to-order (/admin/quotations/{id})
+│   │   ├── saved-designs/
+│   │   │   ├── index.tsx       # Saved Designs (`DES-YYYY-000001`) directory, status filters & actions (/admin/saved-designs)
+│   │   │   └── show.tsx        # Saved Design detail, 3D preview, export drawer (PNG/JPG/PDF/GLB/JSON/ZIP) & Create Order (/admin/saved-designs/{id})
 │   │   ├── stickers/
 │   │   │   └── index.tsx       # Marine sticker catalog, image upload & compatible boat mapping (/admin/stickers)
+│   │   ├── studio/
+│   │   │   └── index.tsx       # Private Boat Yard 3D Customization Studio (/admin/studio) with Reset Design vs New Customization guard & exports
 │   │   ├── users/
 │   │   │   └── index.tsx       # Admin system users directory & Add/Edit right drawer
 │   │   ├── dashboard.tsx       # Admin KPI dashboard & charts (/admin/dashboard)
@@ -351,18 +364,19 @@ resources/js/
 
 ## Asset, View & Storage Structure
 
-- `resources/views/pdf/customization-request-summary.blade.php` — Dompdf template for customer customization request PDF summaries.
-- `resources/views/pdf/quotation.blade.php` — Dompdf template for customer & admin quotation PDFs (excludes `private_notes`).
-- `storage/app/private/customization-assets/` — Private customer logos (`logos/`) and multi-angle 3D preview renders (`previews/`) served only via policy-checked routes or temporary signed URLs.
+- `resources/views/pdf/saved-design-summary.blade.php` — Dompdf template for Yard Saved Design specification sheets (`DES-YYYY-000001`) with multi-angle JPEG 3D previews and component breakdown.
+- `resources/views/pdf/customization-request-summary.blade.php` — Dompdf template for historical customization request PDF summaries.
+- `resources/views/pdf/quotation.blade.php` — Dompdf template for quotation PDFs (excludes `private_notes`).
+- `storage/app/private/customization-assets/` — Private custom logos (`logos/`, `library/`), Saved Design preview captures, and historical request preview renders served only to authorized Admins via policy-checked routes.
 - `storage/app/public/models/` — Uploaded GLB/GLTF 3D boat & accessory assets (served publicly at `/storage/models/...` via `public/storage` link).
 - `public/models/boats/fishing_boat_prototype.glb` — Temporary Sri Lankan FRP fishing boat prototype GLB asset (268,912 bytes, 23 meshes).
 - `public/images/boats/` — Optimized traditional Sri Lankan FRP fishing boat hero & gallery images (`fishing-boat-hero.jpg`, `fishing-boat-prototype-main.jpg`, `fishing-boat-prototype-side.jpg`).
 
 ## Test Structure (`tests/`)
 
-- `tests/Feature/Admin/` — Admin auth, workflow, boat categories, boat models, 3D assets, parts, colours, design patterns, stickers, default configurations, publishing integration, pricing rules & quotations/orders (`AdminDashboardAndWorkflowTest.php`, `AdminBoatCategoryTest.php`, `AdminBoatModelTest.php`, `AdminBoatModelAssetTest.php`, `AdminBoatPartTest.php`, `AdminColorTest.php`, `AdminDesignPatternTest.php`, `AdminStickerTest.php`, `AdminDefaultConfigurationTest.php`, `AdminPublishingAndIntegrationTest.php`, `AdminBoatPricingRuleTest.php`, `AdminQuotationAndOrderTest.php`)
-- `tests/Feature/Api/V1/` — REST API tests (`ApiFoundationTest.php`, `BoatCatalogueApiTest.php`, `CustomizationWorkflowApiTest.php`, `AdminPortalApiTest.php`, `SalesQuotationAndOrderApiTest.php`, `MobileIntegrationApiTest.php`)
-- `tests/Feature/Auth/` — Existing authentication feature tests
-- `tests/Feature/Customer/` — Customer web & configurator tests (`BoatConfiguratorTest.php`, `CustomerWebsiteTest.php`, `CustomizationWorkflowTest.php`, `DynamicGlbCustomizationTest.php`)
-- `tests/Feature/Settings/` — Existing settings feature tests
+- `tests/Feature/Admin/` — Admin auth, workflow, Yard Studio & exports/orders (`AdminYardStudioAndWorkflowTest.php`), boat categories, boat models, 3D assets, parts, colours, design patterns, stickers, default configurations, publishing integration, pricing rules & quotations/orders (`AdminDashboardAndWorkflowTest.php`, `AdminBoatCategoryTest.php`, `AdminBoatModelTest.php`, `AdminBoatModelAssetTest.php`, `AdminBoatPartTest.php`, `AdminBoatPricingRuleTest.php`, `AdminColorTest.php`, `AdminDesignPatternTest.php`, `AdminStickerTest.php`, `AdminDefaultConfigurationTest.php`, `AdminPublishingAndIntegrationTest.php`, `AdminQuotationAndOrderTest.php`)
+- `tests/Feature/Api/V1/` — Internal Admin REST API tests (`ApiFoundationTest.php`, `BoatCatalogueApiTest.php`, `CustomizationWorkflowApiTest.php`, `AdminPortalApiTest.php`, `SalesQuotationAndOrderApiTest.php`, `MobileIntegrationApiTest.php`)
+- `tests/Feature/Auth/` — Admin-only authentication and disabled public registration tests (`AuthenticationTest.php`, `RegistrationTest.php`, `PasswordResetTest.php`, `PasswordConfirmationTest.php`, `EmailVerificationTest.php`)
+- `tests/Feature/Customer/` — Public customer route deactivation verification & Studio dynamic GLB tests (`BoatConfiguratorTest.php`, `CustomerWebsiteTest.php`, `CustomizationWorkflowTest.php`, `DynamicGlbCustomizationTest.php`)
+- `tests/Feature/Settings/` — Admin-only settings feature tests (`ProfileUpdateTest.php`, `PasswordUpdateTest.php`)
 - `tests/Unit/` — Framework-independent unit tests

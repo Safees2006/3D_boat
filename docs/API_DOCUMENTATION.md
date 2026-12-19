@@ -5,12 +5,12 @@
 - **Versioned API Base**: `/api/v1`
 - **Content-Type**: `application/json` (all `/api/*` routes return JSON regardless of `Accept` header)
 
-## Authentication & Guest Access
+## Authentication & Private Yard Access
 
-BoatCraft uses **Laravel Sanctum** (`auth:sanctum` middleware) for authenticated mobile/API clients and SHA-256 hashed guest access tokens (`X-Guest-Token`) for unauthenticated customization drafts, uploads, and submitted requests:
+BoatCraft operates as private Yard Admin software using **Laravel Sanctum** (`auth:sanctum` + `admin.active` middleware). Public customer self-registration, public customer catalogue endpoints, guest mobile draft/request submissions, and customer WebView session routes are disabled (`404` / `401` / `403`):
 
-- **Mobile App (Flutter)**: Send `Authorization: Bearer <token>` when signed in. Guest flows receive `data.guest_token` and the `X-Guest-Token` response header on creation/upload and pass `X-Guest-Token: <token>` on follow-up read/update/delete calls.
-- **First-Party Web / SPA**: Stateful web requests under `/web/customization-*` use CSRF + session-backed `GuestAccessTokenStore` token storage alongside owner policies.
+- **Internal Admin API Clients**: Send `Authorization: Bearer <token>` belonging to an active Yard Admin user (`users.role = 'admin'`, `users.is_active = true`).
+- **Studio & Yard Web Operations (`/admin/*`)**: Stateful Inertia/web endpoints authenticated via the Admin session guard (`EnsureActiveAdmin`).
 
 ## Standard Response Envelopes
 

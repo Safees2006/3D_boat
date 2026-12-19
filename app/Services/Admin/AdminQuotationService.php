@@ -19,6 +19,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 
 class AdminQuotationService
@@ -393,10 +394,12 @@ class AdminQuotationService
                 'created_at' => now(),
             ]);
 
-            $shareUrl = route('customer.quotations.show', [
-                'reference' => $locked->quotation_number,
-                'token' => $tokenData['plain'],
-            ]);
+            $shareUrl = Route::has('customer.quotations.show')
+                ? route('customer.quotations.show', [
+                    'reference' => $locked->quotation_number,
+                    'token' => $tokenData['plain'],
+                ])
+                : route('admin.quotations.show', ['id' => $locked->id]);
 
             return [
                 'quotation' => $locked->fresh(['user', 'customer.user', 'customizationRequest:id,reference_number', 'items', 'revisions', 'statusHistories', 'deliveries']),
@@ -446,10 +449,12 @@ class AdminQuotationService
         });
 
         return [
-            'share_url' => route('customer.quotations.show', [
-                'reference' => $quotation->quotation_number,
-                'token' => $tokenData['plain'],
-            ]),
+            'share_url' => Route::has('customer.quotations.show')
+                ? route('customer.quotations.show', [
+                    'reference' => $quotation->quotation_number,
+                    'token' => $tokenData['plain'],
+                ])
+                : route('admin.quotations.show', ['id' => $quotation->id]),
             'access_token' => $tokenData['plain'],
         ];
     }

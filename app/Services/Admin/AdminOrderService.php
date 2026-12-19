@@ -2,8 +2,12 @@
 
 namespace App\Services\Admin;
 
+use App\Enums\DiscountType;
 use App\Enums\OrderStatus;
 use App\Enums\QuotationStatus;
+use App\Enums\SavedDesignStatus;
+use App\Models\BoatCustomizationDraft;
+use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderNote;
 use App\Models\OrderStatusHistory;
@@ -18,12 +22,14 @@ use App\Notifications\OrderStatusUpdatedNotification;
 use App\Services\RequestReferenceGenerator;
 use App\Support\GuestAccessTokenStore;
 use App\Support\HistoricalModelPayload;
+use App\Support\Money;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 
 class AdminOrderService
@@ -57,11 +63,13 @@ class AdminOrderService
                 'customer:id,full_name,phone_number',
                 'boatModel:id,name,model_number',
                 'customizationRequest.previewImages',
+                'savedDesign.previewImages',
             ])
             ->when($search !== '', function (Builder $query) use ($search) {
                 $term = "%{$search}%";
                 $query->where(function (Builder $sub) use ($term) {
                     $sub->where('order_number', 'like', $term)
+                        ->orWhere('design_reference', 'like', $term)
                         ->orWhereHas('quotation', fn (Builder $qq) => $qq->where('quotation_number', 'like', $term))
                         ->orWhereHas('customer', function (Builder $cq) use ($term) {
                             $cq->where('full_name', 'like', $term)
@@ -214,10 +222,12 @@ class AdminOrderService
 
             return [
                 'order' => $order->fresh(['items', 'statusHistories']),
-                'tracking_url' => route('customer.orders.show', [
-                    'reference' => $orderNumber,
-                    'token' => $tokenData['plain'],
-                ]),
+                'tracking_url' => Route::has('customer.orders.show')
+                    ? route('customer.orders.show', [
+                        'reference' => $orderNumber,
+                        'token' => $tokenData['plain'],
+                    ])
+                    : route('admin.orders.show', ['id' => $order->id]),
                 'access_token' => $tokenData['plain'],
                 'created' => true,
             ];
@@ -235,6 +245,258 @@ class AdminOrderService
         }
 
         return $result;
+    }
+
+    /**
+     * Create a confirmed Boat Yard order directly from a Saved Design (`DES-...`) with
+     * immutable design, customer, and pricing snapshots (`price`, `advance_payment`, `remaining_balance`).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function createFromSavedDesign(BoatCustomizationDraft $design, array $data, User $actor): Order
+    {
+        $design->loadMissing(['customer', 'boatModel.category', 'boatModelAsset', 'previewImages']);
+
+        if ($design->status === SavedDesignStatus::Archived) {
+            throw ValidationException::withMessages([
+                'design_id' => ['Archived designs cannot be converted into orders. Restore the design first.'],
+            ]);
+        }
+
+        $boatModel = $design->boatModel;
+        $asset = $design->boatModelAsset;
+        if ($boatModel === null || $asset === null) {
+            throw ValidationException::withMessages([
+                'design_id' => ['The saved design does not reference an active boat model or 3D asset.'],
+            ]);
+        }
+
+        $resolvedCustomerId = isset($data['customer_id']) && $data['customer_id'] !== ''
+            ? (int) $data['customer_id']
+            : $design->customer_id;
+
+        $customer = $resolvedCustomerId !== null
+            ? Customer::query()->find($resolvedCustomerId)
+            : null;
+
+        if ($customer === null) {
+            throw ValidationException::withMessages([
+                'customer_id' => ['Please select a customer before creating an order.'],
+            ]);
+        }
+
+        $priceCents = Money::toCents((string) ($data['price'] ?? '0'));
+        $advanceCents = Money::toCents((string) ($data['advance_payment'] ?? '0'));
+
+        if ($priceCents < 0) {
+            throw ValidationException::withMessages([
+                'price' => ['Order price cannot be negative.'],
+            ]);
+        }
+
+        if ($advanceCents < 0 || $advanceCents > $priceCents) {
+            throw ValidationException::withMessages([
+                'advance_payment' => ['Advance payment must be between 0 and the total order price.'],
+            ]);
+        }
+
+        $remainingCents = $priceCents - $advanceCents;
+        $priceFormatted = Money::fromCents($priceCents);
+        $advanceFormatted = Money::fromCents($advanceCents);
+        $remainingFormatted = Money::fromCents($remainingCents);
+
+        $currency = strtoupper((string) ($data['currency'] ?? config('boatcraft.default_currency', 'LKR')));
+        $orderDate = ! empty($data['order_date'])
+            ? Carbon::parse((string) $data['order_date'])->toDateString()
+            : now()->toDateString();
+        $estimatedCompletion = ! empty($data['estimated_completion_date'])
+            ? Carbon::parse((string) $data['estimated_completion_date'])->toDateString()
+            : null;
+        $notes = isset($data['customer_notes']) && trim((string) $data['customer_notes']) !== ''
+            ? trim((string) $data['customer_notes'])
+            : null;
+
+        $initialStatus = ! empty($data['status'])
+            ? (OrderStatus::tryFrom((string) $data['status']) ?? OrderStatus::Confirmed)
+            : OrderStatus::Confirmed;
+
+        $customerSnapshot = [
+            'id' => $customer->id,
+            'full_name' => $customer->full_name,
+            'phone_number' => $customer->phone_number,
+            'email' => $customer->email,
+            'address' => $customer->address,
+        ];
+
+        $boatSnapshot = [
+            'id' => $boatModel->id,
+            'name' => $boatModel->name,
+            'slug' => $boatModel->slug,
+            'model_number' => $boatModel->model_number,
+            'category' => $boatModel->category?->name,
+            'dimensions' => [
+                'length' => $boatModel->length,
+                'width' => $boatModel->width,
+                'height' => $boatModel->height,
+                'unit' => $boatModel->measurement_unit,
+            ],
+            'material' => $boatModel->material,
+            'asset_version' => $design->model_version,
+        ];
+
+        $perspectivePreview = $design->previewImages->firstWhere('preview_angle', 'perspective')
+            ?? $design->previewImages->first();
+        $previewPath = $perspectivePreview
+            ? route('admin.saved-designs.asset-preview', ['id' => $design->id, 'uuid' => $perspectivePreview->uuid], false)
+            : $design->preview_image_path;
+
+        $order = DB::transaction(function () use (
+            $design,
+            $customer,
+            $boatModel,
+            $asset,
+            $actor,
+            $initialStatus,
+            $currency,
+            $orderDate,
+            $estimatedCompletion,
+            $priceFormatted,
+            $advanceFormatted,
+            $remainingFormatted,
+            $customerSnapshot,
+            $boatSnapshot,
+            $previewPath,
+            $notes,
+        ): Order {
+            $orderNumber = $this->referenceGenerator->next(
+                null,
+                (string) config('boatcraft.order_prefix', 'ORD'),
+            );
+
+            $now = now();
+
+            $order = Order::query()->create([
+                'order_number' => $orderNumber,
+                'quotation_id' => null,
+                'quotation_revision_id' => null,
+                'customization_request_id' => null,
+                'boat_customization_draft_id' => $design->id,
+                'design_reference' => $design->reference_number,
+                'preview_image_path' => $previewPath,
+                'customer_id' => $customer->id,
+                'user_id' => $actor->id,
+                'boat_model_id' => $boatModel->id,
+                'boat_model_asset_id' => $asset->id,
+                'model_version' => $design->model_version,
+                'schema_version' => $design->schema_version,
+                'status' => $initialStatus,
+                'currency' => $currency,
+                'order_date' => $orderDate,
+                'estimated_completion_date' => $estimatedCompletion,
+                'subtotal' => $priceFormatted,
+                'discount_type' => DiscountType::None,
+                'discount_value' => '0.00',
+                'discount_amount' => '0.00',
+                'tax_rate' => null,
+                'tax_amount' => '0.00',
+                'grand_total' => $priceFormatted,
+                'advance_payment' => $advanceFormatted,
+                'remaining_balance' => $remainingFormatted,
+                'configuration' => $design->configuration,
+                'customer_snapshot' => $customerSnapshot,
+                'boat_snapshot' => $boatSnapshot,
+                'customer_notes' => $notes,
+                'confirmed_at' => $now,
+                'created_by' => $actor->id,
+            ]);
+
+            $order->items()->create([
+                'item_type' => 'base_boat',
+                'description' => "Customized {$boatModel->name} ({$design->reference_number})",
+                'quantity' => '1.00',
+                'unit_rate' => $priceFormatted,
+                'amount' => $priceFormatted,
+                'sort_order' => 0,
+            ]);
+
+            OrderStatusHistory::query()->create([
+                'order_id' => $order->id,
+                'previous_status' => null,
+                'new_status' => $initialStatus->value,
+                'changed_by_user_id' => $actor->id,
+                'remarks' => "Order created from Saved Design {$design->reference_number}.",
+                'customer_visible' => true,
+                'created_at' => $now,
+            ]);
+
+            if ($design->customer_id === null) {
+                $design->update([
+                    'customer_id' => $customer->id,
+                    'status' => SavedDesignStatus::Ordered,
+                    'updated_by' => $actor->id,
+                ]);
+            } else {
+                $design->update([
+                    'status' => SavedDesignStatus::Ordered,
+                    'updated_by' => $actor->id,
+                ]);
+            }
+
+            return $order->fresh(['items', 'statusHistories', 'customer', 'boatModel', 'savedDesign']);
+        });
+
+        $admins = User::query()->activeAdmins()->get();
+        if ($admins->isNotEmpty()) {
+            Notification::send($admins, new OrderCreatedNotification($order));
+        }
+
+        return $order;
+    }
+
+    /**
+     * Update order price or advance payment and recompute exact remaining balance.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updatePayment(Order $order, array $data, User $actor): Order
+    {
+        return DB::transaction(function () use ($order, $data, $actor): Order {
+            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            $priceCents = array_key_exists('price', $data) && $data['price'] !== null && $data['price'] !== ''
+                ? Money::toCents((string) $data['price'])
+                : Money::toCents((string) $locked->grand_total);
+            $advanceCents = Money::toCents((string) ($data['advance_payment'] ?? $locked->advance_payment));
+
+            if ($priceCents < 0 || $advanceCents < 0 || $advanceCents > $priceCents) {
+                throw ValidationException::withMessages([
+                    'advance_payment' => ['Advance payment must be between 0 and total order price.'],
+                ]);
+            }
+
+            $remainingFormatted = Money::fromCents($priceCents - $advanceCents);
+            $priceFormatted = Money::fromCents($priceCents);
+            $advanceFormatted = Money::fromCents($advanceCents);
+
+            $locked->update([
+                'subtotal' => $priceFormatted,
+                'grand_total' => $priceFormatted,
+                'advance_payment' => $advanceFormatted,
+                'remaining_balance' => $remainingFormatted,
+            ]);
+
+            OrderStatusHistory::query()->create([
+                'order_id' => $locked->id,
+                'previous_status' => $locked->status->value,
+                'new_status' => $locked->status->value,
+                'changed_by_user_id' => $actor->id,
+                'remarks' => "Payment updated: Price {$locked->currency} {$priceFormatted}, Advance {$locked->currency} {$advanceFormatted}, Balance {$locked->currency} {$remainingFormatted}.",
+                'customer_visible' => true,
+                'created_at' => now(),
+            ]);
+
+            return $locked->fresh(['items', 'statusHistories.changedBy', 'notes.author']);
+        });
     }
 
     /**
@@ -367,10 +629,12 @@ class AdminOrderService
         $order->update(['access_token_hash' => $tokenData['hash']]);
 
         return [
-            'tracking_url' => route('customer.orders.show', [
-                'reference' => $order->order_number,
-                'token' => $tokenData['plain'],
-            ]),
+            'tracking_url' => Route::has('customer.orders.show')
+                ? route('customer.orders.show', [
+                    'reference' => $order->order_number,
+                    'token' => $tokenData['plain'],
+                ])
+                : route('admin.orders.show', ['id' => $order->id]),
             'access_token' => $tokenData['plain'],
         ];
     }
@@ -383,6 +647,7 @@ class AdminOrderService
         $order->loadMissing([
             'quotation',
             'customizationRequest.assets',
+            'savedDesign.previewImages',
             'customer',
             'boatModel.category',
             'boatModelAsset',
@@ -399,6 +664,24 @@ class AdminOrderService
             boatSnapshot: is_array($order->boat_snapshot) ? $order->boat_snapshot : [],
             useSignedCustomerUrls: false,
         );
+
+        if ($historical['previewImages'] === [] && $order->savedDesign !== null) {
+            $historical['previewImages'] = $order->savedDesign->previewImages->map(fn ($asset) => [
+                'uuid' => $asset->uuid,
+                'angle' => $asset->preview_angle ?? 'perspective',
+                'mimeType' => $asset->mime_type,
+                'url' => route('admin.saved-designs.asset-preview', ['id' => $order->savedDesign->id, 'uuid' => $asset->uuid], false),
+                'downloadUrl' => route('admin.saved-designs.asset-preview', ['id' => $order->savedDesign->id, 'uuid' => $asset->uuid], false),
+            ])->values()->all();
+        }
+
+        if ($historical['customLogo'] === null && ! empty($order->configuration['customLogo']['assetId'])) {
+            $historical['customLogo'] = [
+                'uuid' => (string) $order->configuration['customLogo']['assetId'],
+                'mimeType' => (string) ($order->configuration['customLogo']['mimeType'] ?? 'image/png'),
+                'url' => route('admin.logos.file', ['uuid' => (string) $order->configuration['customLogo']['assetId']], false),
+            ];
+        }
 
         $allowedTransitions = array_map(
             static fn (OrderStatus $status): array => [
@@ -420,6 +703,9 @@ class AdminOrderService
             'quotationNumber' => $order->quotation?->quotation_number,
             'customizationRequestId' => $order->customization_request_id,
             'customizationRequestReference' => $order->customizationRequest?->reference_number,
+            'boatCustomizationDraftId' => $order->boat_customization_draft_id,
+            'designReference' => $order->design_reference,
+            'previewImagePath' => $order->preview_image_path,
             'currency' => $order->currency,
             'orderDate' => $order->order_date?->toDateString(),
             'estimatedProductionStartDate' => $order->estimated_production_start_date?->toDateString(),
@@ -438,6 +724,8 @@ class AdminOrderService
             'taxRate' => $order->tax_rate !== null ? (string) $order->tax_rate : null,
             'taxAmount' => (string) $order->tax_amount,
             'grandTotal' => (string) $order->grand_total,
+            'advancePayment' => (string) ($order->advance_payment ?? '0.00'),
+            'remainingBalance' => (string) ($order->remaining_balance ?? $order->grand_total),
             'termsAndConditions' => $order->terms_and_conditions,
             'customerNotes' => $order->customer_notes,
             'customerId' => $order->customer_id,

@@ -212,20 +212,28 @@ test('published boat exposes dynamic parts, approved swatches, patterns, sticker
         ]),
     ]);
 
-    // Customer Inertia configurator page loads dynamic options and saved defaults
-    $this->get("/boats/{$boat->slug}/customize")
+    // Public customer configurator & unauthenticated APIs are disabled
+    $this->get("/boats/{$boat->slug}/customize")->assertNotFound();
+    $this->getJson("/api/v1/boat-models/{$boat->slug}/customization-options")->assertUnauthorized();
+
+    // Yard Studio loads dynamic options, strict neutral plain defaults, parts, swatches, patterns, and stickers
+    $admin = p79Admin();
+    $this->actingAs($admin)
+        ->get("/admin/studio?boat={$boat->slug}")
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->component('customer/boat-configurator')
-            ->where('boatModel.defaultCameraView', 'left')
-            ->where('boatModel.defaultConfiguration.boatName.text', 'Yard Spec')
+            ->component('admin/studio/index')
+            ->where('boatModel.defaultCameraView', 'perspective')
+            ->where('boatModel.defaultConfiguration.designPattern.patternId', 'plain')
+            ->where('boatModel.defaultConfiguration.boatName.text', '')
             ->where('boatModel.parts.0.allowCustomHex', false)
             ->has('boatModel.parts.0.allowedColors', 1)
             ->where('boatModel.supportedPatterns', ['wave'])
             ->has('boatModel.stickers', 1)
         );
 
-    // Mobile REST APIs expose identical dynamic catalog, defaults, patterns, and stickers
+    // Authenticated Internal Admin REST APIs expose identical dynamic catalog, patterns, and stickers
+    Sanctum::actingAs($admin);
     $this->getJson("/api/v1/boat-models/{$boat->slug}/customization-options")
         ->assertOk()
         ->assertJsonPath('data.default_camera_view', 'left')
@@ -285,8 +293,11 @@ test('customization validation enforces dynamic color restrictions, patterns, st
     $sailfish = Sticker::factory()->create(['code' => 'fish-sailfish', 'is_active' => true]);
     $boat->stickers()->attach($sailfish->id, ['boat_model_asset_id' => $asset->id]);
 
+    $admin = p79Admin();
+    $this->postJson('/api/customization-drafts', [])->assertNotFound();
+
     // 1. Disallowed HEX when allow_custom_hex = false fails validation
-    $this->postJson('/api/customization-drafts', [
+    $this->actingAs($admin)->postJson('/admin/studio/save', [
         'boat_model_slug' => $boat->slug,
         'configuration' => p79SampleConfiguration($boat->slug, '1.0.0', [
             'colors' => ['Hull_Main' => '#FF00FF'],
@@ -295,7 +306,7 @@ test('customization validation enforces dynamic color restrictions, patterns, st
     ])->assertUnprocessable()->assertJsonValidationErrors(['configuration.colors.Hull_Main']);
 
     // 2. Unassigned pattern fails validation
-    $this->postJson('/api/customization-drafts', [
+    $this->actingAs($admin)->postJson('/admin/studio/save', [
         'boat_model_slug' => $boat->slug,
         'configuration' => p79SampleConfiguration($boat->slug, '1.0.0', [
             'colors' => ['Hull_Main' => '#172554'],
@@ -304,7 +315,7 @@ test('customization validation enforces dynamic color restrictions, patterns, st
     ])->assertUnprocessable()->assertJsonValidationErrors(['configuration.designPattern.patternId']);
 
     // 3. Unassigned sticker fails validation
-    $this->postJson('/api/customization-drafts', [
+    $this->actingAs($admin)->postJson('/admin/studio/save', [
         'boat_model_slug' => $boat->slug,
         'configuration' => p79SampleConfiguration($boat->slug, '1.0.0', [
             'colors' => ['Hull_Main' => '#172554'],
@@ -324,8 +335,8 @@ test('customization validation enforces dynamic color restrictions, patterns, st
         ]),
     ])->assertUnprocessable()->assertJsonValidationErrors(['configuration.stickers.0.stickerId']);
 
-    // 4. Valid draft saves cleanly and existing historical request snapshot stays immutable after admin changes default/colors
-    $this->postJson('/api/customization-drafts', [
+    // 4. Valid design saves cleanly and existing historical request snapshot stays immutable after admin changes default/colors
+    $this->actingAs($admin)->postJson('/admin/studio/save', [
         'boat_model_slug' => $boat->slug,
         'configuration' => p79SampleConfiguration($boat->slug, '1.0.0', [
             'colors' => ['Hull_Main' => '#172554'],

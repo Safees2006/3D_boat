@@ -181,6 +181,48 @@ class AdminBoatPartService
         $createdCount = 0;
 
         DB::transaction(function () use ($asset, $detectedMeshes, &$createdCount) {
+            $detectedMeshNames = collect($detectedMeshes)
+                ->map(fn ($m) => strtolower(trim((string) ($m['name'] ?? $m['meshName'] ?? ''))))
+                ->filter()
+                ->values()
+                ->all();
+
+            $isFrp21Asset = in_array('outer shell  /  port', $detectedMeshNames, true)
+                || in_array('channelled self-draining sole', $detectedMeshNames, true);
+
+            if ($isFrp21Asset) {
+                $frpParts = $this->detectFrp21Parts($detectedMeshes);
+                foreach ($frpParts as $idx => $partDef) {
+                    $exists = BoatPart::query()
+                        ->where('boat_model_asset_id', $asset->id)
+                        ->where('part_key', $partDef['key'])
+                        ->exists();
+
+                    if ($exists) {
+                        continue;
+                    }
+
+                    BoatPart::query()->create([
+                        'boat_model_asset_id' => $asset->id,
+                        'part_key' => $partDef['key'],
+                        'display_name' => $partDef['name'],
+                        'mesh_names' => $partDef['meshes'],
+                        'material_names' => $partDef['materials'],
+                        'default_color' => $partDef['color'],
+                        'allow_custom_hex' => true,
+                        'is_customizable' => true,
+                        'sort_order' => $idx + 1,
+                        'is_active' => true,
+                    ]);
+
+                    $createdCount++;
+                }
+
+                $this->syncAssetCustomizationSchema($asset);
+
+                return;
+            }
+
             $presets = [
                 [
                     'key' => 'Hull_Main',
@@ -307,6 +349,158 @@ class AdminBoatPartService
         });
 
         return $createdCount;
+    }
+
+    /**
+     * Build verified primitive/material-aware customizable parts for the FRP 21 GLB asset.
+     *
+     * @param  array<int, array<string, mixed>>  $detectedMeshes
+     * @return list<array{key: string, name: string, color: string, meshes: list<string>, materials: list<string>}>
+     */
+    private function detectFrp21Parts(array $detectedMeshes): array
+    {
+        $allNames = collect($detectedMeshes)
+            ->map(fn ($m) => (string) ($m['name'] ?? $m['meshName'] ?? ''))
+            ->filter()
+            ->values()
+            ->all();
+
+        $findMeshes = function (callable $predicate) use ($allNames): array {
+            return array_values(array_filter($allNames, $predicate));
+        };
+
+        $defs = [
+            [
+                'key' => 'hull_port',
+                'name' => 'Outer shell / port',
+                'color' => '#F4F7FA',
+                'meshes' => $findMeshes(fn (string $n) => strcasecmp($n, 'Outer shell  /  port') === 0),
+                'materials' => ['01  |  Hull port'],
+            ],
+            [
+                'key' => 'hull_starboard',
+                'name' => 'Outer shell / starboard',
+                'color' => '#F4F7FA',
+                'meshes' => $findMeshes(fn (string $n) => strcasecmp($n, 'Outer shell  /  starboard') === 0),
+                'materials' => ['01  |  Hull starboard'],
+            ],
+            [
+                'key' => 'keel',
+                'name' => 'Keel',
+                'color' => '#CBD5E1',
+                'meshes' => $findMeshes(fn (string $n) => stripos($n, 'Outer shell') === 0),
+                'materials' => ['01  |  Keel'],
+            ],
+            [
+                'key' => 'transom',
+                'name' => 'Moulded transom',
+                'color' => '#F4F7FA',
+                'meshes' => $findMeshes(fn (string $n) => stripos($n, 'Moulded transom') === 0 || strcasecmp($n, 'Foot of transom') === 0),
+                'materials' => ['01  |  Transom'],
+            ],
+            [
+                'key' => 'rubbing_strake',
+                'name' => 'Continuous perimeter rubbing strake',
+                'color' => '#1C1F25',
+                'meshes' => $findMeshes(fn (string $n) => stripos($n, 'Continuous perimeter rubbing strake') === 0),
+                'materials' => ['01  |  D fender', '01  |  Fender bead'],
+            ],
+            [
+                'key' => 'inside_hull_port',
+                'name' => 'Inside hull / PORT',
+                'color' => '#E2E8F0',
+                'meshes' => $findMeshes(fn (string $n) => in_array($n, ['Inside hull  /  PORT', 'Foredeck return  /  PORT', 'Foredeck underside', 'Peak closure', 'Outboard load pad'], true)),
+                'materials' => ['01  |  Liner'],
+            ],
+            [
+                'key' => 'inside_hull_stb',
+                'name' => 'Inside hull / STB',
+                'color' => '#E2E8F0',
+                'meshes' => $findMeshes(fn (string $n) => in_array($n, ['Inside hull  /  STB', 'Foredeck return  /  STB'], true)),
+                'materials' => ['01  |  Liner'],
+            ],
+            [
+                'key' => 'sole',
+                'name' => 'Channelled self-draining sole',
+                'color' => '#CBD5E1',
+                'meshes' => $findMeshes(fn (string $n) => stripos($n, 'Channelled self-draining sole') === 0),
+                'materials' => ['01  |  Sole'],
+            ],
+            [
+                'key' => 'interior_frames',
+                'name' => 'Interior frames',
+                'color' => '#E2E8F0',
+                'meshes' => $findMeshes(fn (string $n) => str_starts_with($n, 'Frame ')
+                    || str_starts_with($n, 'Side stringer')
+                    || str_starts_with($n, 'Motor knee')
+                    || in_array($n, ['Motor well doubler', 'Aft deck support', 'Inner motor board'], true)),
+                'materials' => ['01  |  Frames', '01  |  Sump', '01  |  Inner transom'],
+            ],
+            [
+                'key' => 'locker',
+                'name' => 'Locker',
+                'color' => '#F1F5F9',
+                'meshes' => $findMeshes(fn (string $n) => in_array($n, ['Forepeak locker base', 'Locker cover'], true)),
+                'materials' => ['01  |  Locker'],
+            ],
+            [
+                'key' => 'rolled_gunwale',
+                'name' => 'Rolled gunwale',
+                'color' => '#F8FAFC',
+                'meshes' => $findMeshes(fn (string $n) => str_starts_with($n, 'Rolled gunwale')
+                    || str_starts_with($n, 'Inside gunwale bead')
+                    || in_array($n, ['Stem end', 'Recurved prow tip'], true)),
+                'materials' => ['01  |  Gunwale aft', '01  |  Gunwale fore'],
+            ],
+            [
+                'key' => 'brow_pinline',
+                'name' => 'Brow pinline',
+                'color' => '#94A3B8',
+                'meshes' => $findMeshes(fn (string $n) => str_starts_with($n, 'Brow pinline') || str_starts_with($n, 'Brow traction inlay')),
+                'materials' => ['01  |  Racing stripe', '01  |  Coaming inlay'],
+            ],
+            [
+                'key' => 'spray_deflector',
+                'name' => 'Spray deflector',
+                'color' => '#F8FAFC',
+                'meshes' => $findMeshes(fn (string $n) => str_starts_with($n, 'Spray deflector')),
+                'materials' => ['01  |  Fairing', '01  |  Fairing graphics'],
+            ],
+            [
+                'key' => 'cambered_foredeck',
+                'name' => 'Cambered foredeck',
+                'color' => '#E2E8F0',
+                'meshes' => $findMeshes(fn (string $n) => str_starts_with($n, 'Cambered foredeck') || str_starts_with($n, 'Forepeak anti-slip panel')),
+                'materials' => ['01  |  Foredeck', '01  |  Non skid'],
+            ],
+            [
+                'key' => 'flared_bow_rail',
+                'name' => 'Flared bow rail',
+                'color' => '#F8FAFC',
+                'meshes' => $findMeshes(fn (string $n) => str_starts_with($n, 'Flared bow rail')),
+                'materials' => ['01  |  Bow registration'],
+            ],
+            [
+                'key' => 'stern_wings',
+                'name' => 'Stern wings',
+                'color' => '#F8FAFC',
+                'meshes' => $findMeshes(fn (string $n) => str_starts_with($n, 'Transom wing')
+                    || str_starts_with($n, 'Splashwell  /  traction pad')
+                    || $n === 'Stern step  /  non-skid'),
+                'materials' => ['01  |  Stern wing PORT', '01  |  Stern wing STB', '01  |  Gunwale aft', '01  |  Scuff pads'],
+            ],
+            [
+                'key' => 'motor_splashwell',
+                'name' => 'Moulded motor splashwell',
+                'color' => '#E2E8F0',
+                'meshes' => $findMeshes(fn (string $n) => in_array($n, ['Moulded motor splashwell', 'Stern bridge  /  rolled edge'], true)
+                    || str_starts_with($n, 'Splashwell shoulders')
+                    || str_starts_with($n, 'Rounded taffrail corner')),
+                'materials' => ['01  |  Gunwale aft'],
+            ],
+        ];
+
+        return array_values(array_filter($defs, fn (array $d) => $d['meshes'] !== []));
     }
 
     public function syncAssetCustomizationSchema(BoatModelAsset $asset): void

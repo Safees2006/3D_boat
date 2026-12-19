@@ -2,21 +2,18 @@
 
 use App\Models\User;
 
-test('guests are redirected to the login page', function () {
-    $this->get('/dashboard')->assertRedirect('/login');
+test('guests are redirected to the admin login page', function () {
+    $this->get('/dashboard')->assertRedirect('/admin/login');
 });
 
-test('authenticated users can visit the dashboard', function () {
-    $this->actingAs($user = User::factory()->create());
+test('non-admin users are redirected from dashboard back to admin login', function () {
+    $this->actingAs(User::factory()->create(['role' => User::ROLE_CUSTOMER]));
 
-    $this->get('/dashboard')->assertOk();
+    $this->get('/dashboard')->assertRedirect(route('admin.login', absolute: false));
 });
 
 test('active admins visiting dashboard are redirected to admin dashboard', function () {
-    $admin = User::factory()->create([
-        'role' => User::ROLE_ADMIN,
-        'is_active' => true,
-    ]);
+    $admin = User::factory()->admin()->create();
 
     $this->actingAs($admin)
         ->get('/dashboard')
